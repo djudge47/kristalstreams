@@ -8,7 +8,21 @@
       }
     },
     {
-      "src": "^/(?:downloads/.*|test/?|original/?|fix/?)$",
+      "src": "^/downloads/(?!KristalStreams\\.apk$).*$",
+      "status": 403
+    },
+    {
+      "src": "^/downloads/KristalStreams\\.apk$",
+      "headers": {
+        "Content-Disposition": "attachment; filename=\"KristalStreams.apk\"",
+        "Content-Type": "application/vnd.android.package-archive",
+        "Cache-Control": "no-store",
+        "X-Robots-Tag": "noindex, nofollow"
+      },
+      "continue": true
+    },
+    {
+      "src": "^/(?:test/?|original/?|fix/?)$",
       "status": 403
     },
     {
