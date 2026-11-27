@@ -381,18 +381,11 @@ const CRMOperationsCenter: React.FC = () => {
     setHistoryActivities((result.data||[]) as ActivityRow[]);setHistoryLoading(false);
   };
 
-  const openCreate = () => {
-    setEditing(null);
-    setForm(emptyForm);
-    setShowForm(true);
-    setError(null);
-  };
-
   const openEdit = (c: Customer) => {
     if (isPreviewPaidCustomer(c)) { setError('Verified Preview setup is read-only. Its login stays encrypted and it has no live billing.'); return; }
     setEditing(c);
     setForm({
-      external_id: String(c.external_id || ''), customer_name: c.customer_name || '', username: c.username || '', iptv_password: c.iptv_password || '',
+      external_id: String(c.external_id || ''), customer_name: c.customer_name || '', username: c.username || '', iptv_password: '',
       owner: c.owner || '', email: c.email || '', phone: c.phone || '', package_name: c.package_name || '', monthly_price: String(c.monthly_price || ''),
       payment_status: c.payment_status || 'unpaid', last_payment_at: inputDate(c.last_payment_at), renewal_at: inputDate(c.renewal_at), expiration_at: inputDate(c.expiration_at),
       account_status: c.account_status || 'active', online: Boolean(c.online), trial: Boolean(c.trial), active_connections: String(c.active_connections || 0),
@@ -411,42 +404,27 @@ const CRMOperationsCenter: React.FC = () => {
 
   const saveCustomer = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!form.external_id.trim() || !form.username.trim()) {
-      setError('Panel ID and IPTV username are required.');
-      return;
-    }
+    if (!editing || saving || isPreviewPaidCustomer(editing)) return;
     setSaving(true);
     setError(null);
-    const payload = {
-      external_id: Number(form.external_id), customer_name: form.customer_name.trim() || null, username: form.username.trim(), iptv_password: form.iptv_password.trim() || null,
-      owner: form.owner.trim() || null, email: form.email.trim() || null, phone: form.phone.trim() || null, package_name: form.package_name.trim() || null,
-      monthly_price: form.payment_status === 'personal' ? 0 : Number(form.monthly_price || 0), payment_status: form.payment_status, last_payment_at: form.last_payment_at ? new Date(form.last_payment_at).toISOString() : null,
-      renewal_at: form.renewal_at ? new Date(form.renewal_at).toISOString() : null, expiration_at: form.expiration_at ? new Date(form.expiration_at).toISOString() : null,
-      account_status: form.account_status, online: form.online, trial: form.trial, active_connections: Number(form.active_connections || 0),
-      connections_allowed: Number(form.connections_allowed || 1), device_name: form.device_name.trim() || null, device_type: form.device_type.trim() || null,
-      device_notes: form.device_notes.trim() || null, notes: form.notes.trim() || null, xui_line_url: form.xui_line_url.trim() || null, updated_at: new Date().toISOString(),
-    };
-    const result = editing
-      ? await supabase.from('iptv_customers').update(payload).eq('id', editing.id)
-      : await supabase.from('iptv_customers').insert(payload);
-    if (result.error) setError(result.error.message);
-    else {
-      setMessage(editing ? 'Customer account updated.' : 'Customer account added.');
+    const fields = ['customer_name','email','phone','device_name','device_type','device_notes','notes'] as const;
+    const payload: Partial<Record<(typeof fields)[number],string|null>> = {};
+    for (const key of fields) {
+      if (form[key] !== (editing[key] || '')) payload[key] = form[key].trim() || null;
+    }
+    try {
+      if (!Object.keys(payload).length) { closeForm(); return; }
+      const result = await supabase.from('iptv_customers').update(payload).eq('id',editing.id).select('id').maybeSingle();
+      if (result.error || result.data?.id !== editing.id) {
+        setError('Customer details could not be saved. Confirm administrator access and refresh before retrying.');
+        return;
+      }
+      setMessage('Customer details saved. Billing, password and streaming service were not changed.');
       closeForm();
       await refresh();
-    }
-    setSaving(false);
-  };
-
-  const removeCustomer = async (c: Customer) => {
-    if (!window.confirm(`Delete ${c.customer_name || c.username}? This cannot be undone.`)) return;
-    const { error: e } = await supabase.from('iptv_customers').delete().eq('id', c.id);
-    if (e) setError(e.message);
-    else {
-      setMessage('Customer removed.');
-      closeForm();
-      await refresh();
-    }
+    } catch {
+      setError('Save outcome could not be confirmed. Refresh the record before retrying.');
+    } finally { setSaving(false); }
   };
 
   const field = (key: keyof FormState, label: string, type = 'text', required = false) => (
@@ -509,11 +487,11 @@ const CRMOperationsCenter: React.FC = () => {
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.24em] text-red-400">Kristal Streams CRM</p>
           <h1 className="mt-2 text-2xl font-bold text-white sm:text-3xl">{mobile ? 'Customers' : 'IPTV Subscriber Operations Center'}</h1>
-          <p className="mt-2 hidden max-w-3xl text-sm leading-6 text-gray-400 lg:block">Review customer records, record payments, update CRM dates, manage follow-ups, and review customer history. Renew streaming service separately in Roomba.</p>
+          <p className="mt-2 hidden max-w-3xl text-sm leading-6 text-gray-400 lg:block">Review customer records and edit contact or device details. Billing, renewal and account creation remain restricted during recovery.</p>
         </div>
         <div className="flex gap-2">
           <button onClick={() => void refresh()} className="inline-flex flex-1 items-center justify-center rounded-xl border border-gray-700 bg-gray-800 px-4 py-2.5 text-sm font-semibold text-gray-200 sm:flex-none"><RefreshCw className="mr-2 h-4 w-4" />Refresh</button>
-          <button onClick={openCreate} className="inline-flex flex-1 items-center justify-center rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white sm:flex-none"><Plus className="mr-2 h-4 w-4" />Add Customer</button>
+          <button disabled title="Customer creation remains disabled during recovery" className="inline-flex flex-1 items-center justify-center rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white sm:flex-none"><Plus className="mr-2 h-4 w-4" />Add Customer</button>
         </div>
       </header>
 
@@ -599,11 +577,13 @@ const CRMOperationsCenter: React.FC = () => {
       {paymentCustomer && <RenewalPaymentForm customer={paymentCustomer} onClose={() => setPaymentCustomer(null)} onSaved={refresh} onReview={(receipt) => { if (receipt.customerId !== paymentCustomer.id) return; setPaymentReview({ customer: paymentCustomer, receipt }); setPaymentCustomer(null); }} />}
       {paymentReview && <PaidRenewalReview key={paymentReview.receipt.receiptId} customer={paymentReview.customer} receipt={paymentReview.receipt} onClose={() => setPaymentReview(null)} />}
 
-      {showForm && <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 sm:items-center sm:p-4"><div className="max-h-[94vh] w-full overflow-y-auto rounded-t-3xl border border-gray-700 bg-gray-900 sm:max-w-4xl sm:rounded-3xl"><div className="sticky top-0 z-10 flex items-center justify-between border-b border-gray-800 bg-gray-900/95 px-4 py-4 sm:px-6"><div><p className="text-xs font-semibold uppercase tracking-widest text-red-400">Customer Record</p><h2 className="mt-1 text-xl font-bold text-white">{editing ? 'Edit IPTV Customer' : 'Add IPTV Customer'}</h2></div><button onClick={closeForm} className="rounded-xl bg-gray-800 p-2 text-gray-400"><X className="h-5 w-5" /></button></div><form onSubmit={saveCustomer} className="space-y-6 p-4 sm:p-6">
-        <div><h3 className="mb-3 text-sm font-semibold text-white">Customer and panel account</h3><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{field('external_id', 'Panel ID', 'number', true)}{field('customer_name', 'Customer name')}{field('username', 'IPTV username', 'text', true)}{field('iptv_password', 'IPTV password', 'password')}{field('owner', 'Panel owner')}{field('email', 'Email', 'email')}{field('phone', 'Phone', 'tel')}{field('package_name', 'Package')}{field('monthly_price', 'Monthly price', 'number')}</div></div>
-        <div><h3 className="mb-3 text-sm font-semibold text-white">Billing and renewal</h3><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"><label><span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-400">Payment status</span><select value={form.payment_status} onChange={(e) => setForm((f) => ({ ...f, payment_status: e.target.value }))} className="w-full rounded-xl border border-gray-700 bg-gray-950 px-3 py-2.5 text-sm text-white"><option value="personal">Personal account · provider credits</option><option value="trial">Trial · no payment due</option><option value="unpaid">Unpaid</option><option value="paid">Paid</option>{editing && isLegacyPaidCustomer(editing) && <option value="legacy_paid">Paid under old pricing · owner confirmed</option>}<option value="past_due">Past due</option><option value="refunded">Refunded</option></select></label>{field('last_payment_at', 'Last payment', 'datetime-local')}{field('renewal_at', 'Renewal date', 'datetime-local')}{field('expiration_at', 'Stored panel expiration', 'datetime-local')}<label><span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-400">Account status</span><select value={form.account_status} onChange={(e) => setForm((f) => ({ ...f, account_status: e.target.value }))} className="w-full rounded-xl border border-gray-700 bg-gray-950 px-3 py-2.5 text-sm text-white"><option value="active">Active</option><option value="inactive">Inactive</option><option value="expired">Expired</option><option value="suspended">Suspended</option></select></label>{field('xui_line_url', 'Direct XUI line URL', 'url')}</div></div>
-        <div><h3 className="mb-3 text-sm font-semibold text-white">Connections and device</h3><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{field('active_connections', 'Saved stream count (not live)', 'number')}{field('connections_allowed', 'Connections allowed', 'number')}{field('device_name', 'Device name')}{field('device_type', 'Device type')}<label className="flex items-center gap-3 rounded-xl border border-gray-700 bg-gray-950 px-3 py-3 text-sm text-gray-200"><input type="checkbox" checked={form.online} onChange={(e) => setForm((f) => ({ ...f, online: e.target.checked }))} />Saved online flag (not live)</label><label className="flex items-center gap-3 rounded-xl border border-gray-700 bg-gray-950 px-3 py-3 text-sm text-gray-200"><input type="checkbox" checked={form.trial} onChange={(e) => setForm((f) => ({ ...f, trial: e.target.checked }))} />Trial account</label></div><div className="mt-4 grid gap-4 sm:grid-cols-2"><label><span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-400">Device notes</span><textarea value={form.device_notes} onChange={(e) => setForm((f) => ({ ...f, device_notes: e.target.value }))} rows={3} className="w-full rounded-xl border border-gray-700 bg-gray-950 px-3 py-2.5 text-sm text-white" /></label><label><span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-400">Internal notes</span><textarea value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} rows={3} className="w-full rounded-xl border border-gray-700 bg-gray-950 px-3 py-2.5 text-sm text-white" /></label></div></div>
-        <div className="flex flex-col-reverse gap-2 border-t border-gray-800 pt-5 sm:flex-row sm:items-center sm:justify-between"><div>{editing && <button type="button" disabled={editing.source === 'roomba_preview_trial'} title={editing.source === 'roomba_preview_trial' ? 'This customer is linked to the verified provider receipt.' : undefined} onClick={() => void removeCustomer(editing)} className="inline-flex items-center justify-center rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-sm font-semibold text-red-300"><Trash2 className="mr-2 h-4 w-4" />Delete Customer</button>}</div><div className="flex flex-col-reverse gap-2 sm:flex-row"><button type="button" onClick={closeForm} className="rounded-xl border border-gray-700 px-4 py-2.5 text-sm font-semibold text-gray-300">Cancel</button><button disabled={saving} type="submit" className="rounded-xl bg-red-600 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{saving ? 'Saving...' : editing ? 'Save Changes' : 'Add Customer'}</button></div></div>
+      {showForm && editing && <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 sm:items-center sm:p-4"><div className="max-h-[94vh] w-full overflow-y-auto rounded-t-3xl border border-gray-700 bg-gray-900 sm:max-w-4xl sm:rounded-3xl"><div className="sticky top-0 z-10 flex items-center justify-between border-b border-gray-800 bg-gray-900/95 px-4 py-4 sm:px-6"><div><p className="text-xs font-semibold uppercase tracking-widest text-red-400">Customer Record</p><h2 className="mt-1 text-xl font-bold text-white">Edit IPTV Customer</h2></div><button type="button" disabled={saving} onClick={closeForm} className="rounded-xl bg-gray-800 p-2 text-gray-400"><X className="h-5 w-5" /></button></div><form onSubmit={saveCustomer} className="space-y-6 p-4 sm:p-6">
+        <p className="text-sm text-gray-300">{editing.username} · Panel ID {editing.external_id}</p>
+        <p className="text-sm text-amber-200">Recovery: contact details, device information and notes can be edited. IPTV password, billing, account identity and streaming service dates remain protected.</p>
+        <div><h3 className="mb-3 text-sm font-semibold text-white">Customer details</h3><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{field('customer_name','Customer name')}{field('email','Email','email')}{field('phone','Phone','tel')}{field('device_name','Device name')}{field('device_type','Device type')}</div></div>
+        <div className="grid gap-4 sm:grid-cols-2"><label><span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-400">Device notes</span><textarea value={form.device_notes} onChange={e=>setForm(f=>({...f,device_notes:e.target.value}))} rows={3} className="w-full rounded-xl border border-gray-700 bg-gray-950 px-3 py-2.5 text-sm text-white" /></label><label><span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-400">Internal notes</span><textarea value={form.notes} onChange={e=>setForm(f=>({...f,notes:e.target.value}))} rows={3} className="w-full rounded-xl border border-gray-700 bg-gray-950 px-3 py-2.5 text-sm text-white" /></label></div>
+        {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
+        <div className="flex justify-end gap-2 border-t border-gray-800 pt-5"><button type="button" disabled={saving} onClick={closeForm} className="rounded-xl border border-gray-700 px-4 py-2.5 text-sm font-semibold text-gray-300">Cancel</button><button disabled={saving} type="submit" className="rounded-xl bg-red-600 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{saving?'Saving...':'Save Changes'}</button></div>
       </form></div></div>}
 
       {extendCustomer && <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/70 sm:items-center sm:p-4"><div className="w-full rounded-t-3xl border border-gray-700 bg-gray-900 p-5 sm:max-w-md sm:rounded-3xl"><div className="flex items-start justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-widest text-blue-400">Update CRM Dates</p><h2 className="mt-1 text-xl font-bold text-white">{extendCustomer.customer_name || extendCustomer.username}</h2><p className="mt-2 text-sm text-gray-400">Stored renewal: {dateOnly(extendCustomer.renewal_at)}</p><p className="mt-2 text-sm text-amber-300">Updates this CRM record only. Renew streaming service separately in Roomba.</p></div><button onClick={() => setExtendCustomer(null)} className="rounded-xl bg-gray-800 p-2 text-gray-400"><X className="h-5 w-5" /></button></div><div className="mt-5 grid grid-cols-2 gap-3">{[1, 3, 6, 12].map((months) => <button key={months} disabled={busy === `extend-${extendCustomer.id}`} onClick={() => void extendService(extendCustomer, months)} className="rounded-2xl border border-gray-700 bg-gray-800 px-4 py-4 text-left hover:border-blue-500/60 disabled:opacity-50"><p className="text-lg font-bold text-white">+{months} month{months === 1 ? '' : 's'}</p><p className="mt-1 text-xs text-gray-500">Update CRM renewal and expiration</p></button>)}</div></div></div>}

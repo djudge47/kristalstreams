@@ -2,7 +2,19 @@ import { createClient } from '@supabase/supabase-js';
 
 const configuredUrl = 'https://jvmaliylbifeboxavrox.supabase.co';
 const configuredAnonKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imp2bWFsaXlsYmlmZWJveGF2cm94Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDY4OTI1OTYsImV4cCI6MjA2MjQ2ODU5Nn0._Ovok_k91_J2I4A5juSLfI7wuagGGI4bXuuAKBTsuvc';
-// Recovery Preview: permit password authentication and read-only REST queries only.
+// Recovery Preview: permit authentication, reads and narrowly scoped CRM contact/device edits.
+const recoveryCustomerFields = new Set(['customer_name','email','phone','device_name','device_type','device_notes','notes']);
+const isRecoveryCustomerPatch = async (request: Request, url: URL) => {
+  if (request.method !== 'PATCH' || url.pathname !== '/rest/v1/iptv_customers') return false;
+  if (Array.from(url.searchParams.keys()).sort().join(',') !== 'id,select' || url.searchParams.get('select') !== 'id' ||
+      !/^eq\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(url.searchParams.get('id') || '')) return false;
+  try {
+    const body = await request.clone().json();
+    return !!body && typeof body === 'object' && !Array.isArray(body) && Object.keys(body).length > 0 &&
+      Object.entries(body).every(([key,value]) => recoveryCustomerFields.has(key) && (value === null || typeof value === 'string'));
+  } catch { return false; }
+};
+
 const recoveryFetch: typeof fetch = async (input, init) => {
   const request = new Request(input, init);
   const url = new URL(request.url);
@@ -11,8 +23,8 @@ const recoveryFetch: typeof fetch = async (input, init) => {
     (url.pathname === '/auth/v1/user' && method === 'GET') ||
     (url.pathname === '/auth/v1/logout' && method === 'POST');
   const allowedRead = url.pathname.startsWith('/rest/v1/') && !url.pathname.startsWith('/rest/v1/rpc/') && ['GET','HEAD'].includes(method);
-  if (url.origin !== 'https://jvmaliylbifeboxavrox.supabase.co' || !(allowedAuth || allowedRead)) {
-    return new Response(JSON.stringify({message:'Unavailable in read-only recovery Preview'}), {status:403,headers:{'Content-Type':'application/json'}});
+  if (url.origin !== 'https://jvmaliylbifeboxavrox.supabase.co' || !(allowedAuth || allowedRead || await isRecoveryCustomerPatch(request,url))) {
+    return new Response(JSON.stringify({message:'Unavailable in restricted recovery Preview'}), {status:403,headers:{'Content-Type':'application/json'}});
   }
   return fetch(request, {redirect:'error'});
 };
