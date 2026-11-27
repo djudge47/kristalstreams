@@ -27,6 +27,14 @@ if (!hasSupabaseConfig) {
   console.warn('Supabase preview variables are missing. Public pages will load, but account features are unavailable in this preview.');
 }
 
+
+ // Recovery-only read route. Publishable key; never a service-role key.
+export const readRecoveryCrmService = (token: string, query: URLSearchParams, signal: AbortSignal) => {
+  const url = new URL('/functions/v1/recovery-crm-service-read', supabaseUrl);
+  url.search = query.toString();
+  return fetch(url, {method:'GET',cache:'no-store',signal,redirect:'error',headers:{apikey:supabaseAnonKey,Authorization:`Bearer ${token}`,Accept:'application/json'}});
+};
+
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   auth: {
     persistSession: hasSupabaseConfig,

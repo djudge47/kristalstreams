@@ -1,6 +1,6 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {Link} from 'react-router-dom';
-import {supabase} from '../lib/supabase';
+import {supabase,readRecoveryCrmService} from '../lib/supabase';
 import {readCustomerCrm,savedServiceLabel,type CustomerCrmSnapshot,type PaymentCursor} from '../../_shared/ks-customer-crm.js';
 import {paymentMethodLabel} from '../../_shared/ks-crm-renewal-payment.js';
 
@@ -23,13 +23,12 @@ export default function CustomerCrmService({accountId,onServiceStateChange,view=
       const {data,error:authError}=await supabase.auth.getSession();
       if(controller.signal.aborted||request.current!==controller)return;
       if(authError||!data.session?.access_token||data.session.user.id!==accountId){setSignedOut(true);setSnapshot(null);return;}
-      const query=new URLSearchParams({view:'crm-service',...(cursor?{beforeAt:cursor.paidAt,beforeId:cursor.id}:{})});
-      const response=await fetch(`/api/ks-customer-setup?${query}`,{method:'GET',cache:'no-store',signal:controller.signal,
-        headers:{Authorization:`Bearer ${data.session.access_token}`,Accept:'application/json'}});
+      const query=new URLSearchParams(cursor?{beforeAt:cursor.paidAt,beforeId:cursor.id}:{});
+      const response=await readRecoveryCrmService(data.session.access_token,query,controller.signal);
       if(controller.signal.aborted||request.current!==controller)return;
       if(response.status===404){setHidden(true);setSnapshot(null);return;}
       if(response.status===401){setSignedOut(true);setSnapshot(null);return;}
-      if(response.status===403){setSnapshot(null);setError('Saved streaming service and payment details are not connected in this recovery Preview. Existing streaming service is unchanged.');return;}
+      if(response.status===403){setSnapshot(null);setError('Your saved service details are not available for this account. Existing streaming service is unchanged.');return;}
       const payload=await response.json().catch(()=>null);
       if(controller.signal.aborted||request.current!==controller)return;
       if(!response.ok)throw Error('Your saved service and payment details could not be checked. Please try again or contact support.');
