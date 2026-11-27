@@ -29,7 +29,7 @@ export default function CustomerCrmService({accountId,onServiceStateChange,view=
       if(controller.signal.aborted||request.current!==controller)return;
       if(response.status===404){setHidden(true);setSnapshot(null);return;}
       if(response.status===401){setSignedOut(true);setSnapshot(null);return;}
-      if(response.status===403)setSnapshot(null);
+      if(response.status===403){setSnapshot(null);setError('Saved streaming service and payment details are not connected in this recovery Preview. Existing streaming service is unchanged.');return;}
       const payload=await response.json().catch(()=>null);
       if(controller.signal.aborted||request.current!==controller)return;
       if(!response.ok)throw Error('Your saved service and payment details could not be checked. Please try again or contact support.');

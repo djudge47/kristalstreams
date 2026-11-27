@@ -114,7 +114,7 @@ const SupportTickets: React.FC = () => {
     try {
       const { data, error: fetchError } = await supabase
         .from('support_tickets')
-        .select('*')
+        .select('id,user_id,source,customer_name,customer_email,subject,message,description,status,priority,category,reply_to,created_at,updated_at')
         .order('created_at', { ascending: false });
 
       if (fetchError) throw fetchError;

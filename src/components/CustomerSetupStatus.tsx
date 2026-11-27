@@ -35,7 +35,7 @@ const CustomerSetupStatus: React.FC<{ accountId: string }> = ({ accountId }) => 
       if (response.status === 401) { setView({ kind: 'signed_out' }); return; }
       const payload = await response.json().catch(() => null);
       if (controller.signal.aborted || request.current !== controller) return;
-      if (!response.ok) throw new Error(payload?.error || 'Your saved order status is temporarily unavailable.');
+      if (!response.ok) throw new Error(response.status === 403 ? 'Saved order status is not connected in this recovery Preview. Your existing streaming service is unchanged.' : typeof payload?.error === 'string' ? payload.error : 'Your saved order status is temporarily unavailable.');
       const result = readSetupHelpOrders(payload, accountId);
       setView({ kind: 'ready', ...result });
     } catch (failure) {
