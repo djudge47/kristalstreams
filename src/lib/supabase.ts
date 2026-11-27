@@ -35,6 +35,8 @@ export const readRecoveryCrmService = (token: string, query: URLSearchParams, si
   return fetch(url, {method:'GET',cache:'no-store',signal,redirect:'error',headers:{apikey:supabaseAnonKey,Authorization:`Bearer ${token}`,Accept:'application/json'}});
 };
 
+export const requestRecoveryPortalLink = (token: string, body: unknown, signal: AbortSignal) => fetch(new URL('/functions/v1/recovery-crm-portal-link',supabaseUrl), {method:'POST',cache:'no-store',signal,redirect:'error',headers:{apikey:supabaseAnonKey,Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify(body)});
+
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   auth: {
     persistSession: hasSupabaseConfig,

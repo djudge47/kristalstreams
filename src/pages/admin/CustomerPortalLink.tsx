@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-import {supabase} from '../../lib/supabase';
+import {supabase,requestRecoveryPortalLink} from '../../lib/supabase';
 import {readPortalLink,type PortalLink} from '../../../_shared/ks-customer-crm.js';
 
 type Customer={id:string;external_id:number;username:string;customer_name:string|null};
@@ -15,12 +15,10 @@ export default function CustomerPortalLink({customer,onClose}:{customer:Customer
       const {data,error:authError}=await supabase.auth.getSession();
       if(controller.signal.aborted||request.current!==controller)return;
       if(authError||!data.session?.access_token)throw Error('Sign in to your administrator account again.');
-      const response=await fetch('/api/ks-roomba-crm?view=portal-link',{method:'POST',cache:'no-store',signal:controller.signal,
-        headers:{Authorization:`Bearer ${data.session.access_token}`,'Content-Type':'application/json'},
-        body:JSON.stringify(save?{action:'link',review,confirmed:true}:{action:'review',customerId:customer.id,email:email.trim().toLowerCase()})});
+      const response=await requestRecoveryPortalLink(data.session.access_token,save?{action:'link',review,confirmed:true}:{action:'review',customerId:customer.id,email:email.trim().toLowerCase()},controller.signal);
       const payload=await response.json().catch(()=>null);
       if(controller.signal.aborted||request.current!==controller)return;
-      if(!response.ok)throw Error(payload?.error||'The link result could not be verified. Review the same account again before saving.');
+      if(!response.ok)throw Error(typeof payload?.error==='string'?payload.error:'The link result could not be verified. Review the same account again before saving.');
       const next=readPortalLink(payload?.review,customer.id);
       if(next.panelId!==customer.external_id||next.username!==customer.username)throw Error('The service identity changed. Close this form and refresh the customer record.');
       setReview(next);setConfirmed(false);
