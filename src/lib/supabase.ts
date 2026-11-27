@@ -1,7 +1,22 @@
 import { createClient } from '@supabase/supabase-js';
 
-const configuredUrl = import.meta.env.VITE_SUPABASE_URL;
-const configuredAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+const configuredUrl = 'https://jvmaliylbifeboxavrox.supabase.co';
+const configuredAnonKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imp2bWFsaXlsYmlmZWJveGF2cm94Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDY4OTI1OTYsImV4cCI6MjA2MjQ2ODU5Nn0._Ovok_k91_J2I4A5juSLfI7wuagGGI4bXuuAKBTsuvc';
+// Recovery Preview: permit password authentication and read-only REST queries only.
+const recoveryFetch: typeof fetch = async (input, init) => {
+  const request = new Request(input, init);
+  const url = new URL(request.url);
+  const method = request.method.toUpperCase();
+  const allowedAuth = (url.pathname === '/auth/v1/token' && method === 'POST' && ['password','refresh_token'].includes(url.searchParams.get('grant_type') || '')) ||
+    (url.pathname === '/auth/v1/user' && method === 'GET') ||
+    (url.pathname === '/auth/v1/logout' && method === 'POST');
+  const allowedRead = url.pathname.startsWith('/rest/v1/') && !url.pathname.startsWith('/rest/v1/rpc/') && ['GET','HEAD'].includes(method);
+  if (url.origin !== 'https://jvmaliylbifeboxavrox.supabase.co' || !(allowedAuth || allowedRead)) {
+    return new Response(JSON.stringify({message:'Unavailable in read-only recovery Preview'}), {status:403,headers:{'Content-Type':'application/json'}});
+  }
+  return fetch(request, {redirect:'error'});
+};
+
 
 export const hasSupabaseConfig = Boolean(configuredUrl && configuredAnonKey);
 
@@ -22,6 +37,7 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
     storageKey: 'supabase.auth.token',
   },
   global: {
+    fetch: recoveryFetch,
     headers: {
       'X-Client-Info': 'supabase-js@2.x',
     },
@@ -40,6 +56,7 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
 export const createPasswordVerificationClient = () => {
   if (!hasSupabaseConfig) throw new Error('Website account services are unavailable.');
   return createClient(supabaseUrl, supabaseAnonKey, {
+    global: { fetch: recoveryFetch },
     auth: {
       persistSession: false,
       autoRefreshToken: false,

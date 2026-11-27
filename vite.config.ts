@@ -1,17 +1,8 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
-import { loadApprovedAndroidApk } from './scripts/ks-android-release.mjs';
-import { loadApprovedAndroidApk as loadImageTestApk } from './scripts/ks-android-image-test-release.mjs';
 
 export default defineConfig({
-  plugins: [react(), {
-    name: 'approved-android-installer',
-    apply: 'build',
-    async generateBundle() {
-      this.emitFile({ type: 'asset', fileName: 'downloads/KristalStreams.apk', source: await loadApprovedAndroidApk() });
-      this.emitFile({ type: 'asset', fileName: 'downloads/KristalStreams-Test.apk', source: await loadImageTestApk() });
-    },
-  }],
+  plugins: [react()],
   optimizeDeps: {
     include: ['react', 'react-dom', 'react-router-dom'],
   },

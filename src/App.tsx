@@ -156,15 +156,15 @@ function App() {
             <Route path="pricing/silver" element={<P.SilverPlan />} />
             <Route path="pricing/gold" element={<P.GoldPlan />} />
             <Route path="pricing/platinum" element={<P.PlatinumPlan />} />
-            <Route path="checkout" element={<P.CheckoutPage />} />
-            <Route path="payment-success" element={<P.PaymentSuccess />} />
+            <Route path="checkout" element={<RecoveryUnavailable />} />
+            <Route path="payment-success" element={<RecoveryUnavailable />} />
             <Route path="support" element={<P.Support />} />
             <Route path="knowledge-base" element={<P.KnowledgeBase />} />
-            <Route path="free-trial" element={<P.FreeTrial />} />
+            <Route path="free-trial" element={<RecoveryUnavailable />} />
             <Route path="login" element={<P.Login />} />
-            <Route path="register" element={<P.Register />} />
-            <Route path="reset-password" element={<P.ResetPassword />} />
-            <Route path="forgot-password" element={<P.ForgotPassword />} />
+            <Route path="register" element={<RecoveryUnavailable />} />
+            <Route path="reset-password" element={<RecoveryUnavailable />} />
+            <Route path="forgot-password" element={<RecoveryUnavailable />} />
             <Route path="dashboard" element={<P.Dashboard />} />
             <Route path="landing" element={<P.LandingPage />} />
             <Route path="standalone-landing" element={<P.StandaloneLanding />} />
@@ -181,8 +181,8 @@ function App() {
             <Route path="services" element={<P.OurServices />} />
             <Route path="download-app" element={<P.DownloadApp />} />
             <Route path="news" element={<P.News />} />
-            <Route path="support/ai-chat" element={<S.AIChat />} />
-            <Route path="support/ai-faq" element={<S.AIFaq />} />
+            <Route path="support/ai-chat" element={<RecoveryUnavailable />} />
+            <Route path="support/ai-faq" element={<RecoveryUnavailable />} />
             <Route path="support/chat-history" element={<S.ChatHistory />} />
             <Route path="support/ai-help" element={<S.AIHelp />} />
             <Route path="support/getting-started" element={<S.GettingStarted />} />
@@ -265,3 +265,5 @@ function App() {
 }
 
 export default App;
+
+function RecoveryUnavailable(){return <div className="min-h-screen bg-dark-300 p-10 text-white"><h1 className="text-2xl font-bold">Recovery Preview — temporarily unavailable</h1><p className="mt-4">Payments, new accounts, trials, and other write operations are disabled during recovery. Existing streaming accounts are unchanged.</p><a href="/" className="underline mt-4 inline-block">Return home</a></div>;}
