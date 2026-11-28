@@ -30,19 +30,21 @@ export function createPrivateTransport({env=process.env,ClientClass=Client}={}){
    await client.query('begin read only');
    const {rows:[r]}=await client.query("select session_user::text as session_role,current_user::text as active_role,has_function_privilege(current_user,'ks_saved_execution_gateway.preflight(uuid,uuid,bigint)','EXECUTE') as can_preflight,has_function_privilege(current_user,'ks_saved_execution_gateway.prepare_saved(uuid,uuid,bigint,uuid,text,uuid,integer[],jsonb,text)','EXECUTE') as can_prepare,current_setting('transaction_read_only')='on' as read_only");
    if(r?.session_role!==role||r.active_role!==role||r.can_preflight!==true||r.can_prepare!==false||r.read_only!==true)throw Error('worker_boundary');
+   const {rows:[g]}=await client.query("select count(*)::integer as installed, count(*) filter(where has_function_privilege(current_user,p.oid,'EXECUTE'))::integer as callable from pg_catalog.pg_proc p join pg_catalog.pg_namespace n on n.oid=p.pronamespace where n.nspname='ks_saved_execution_gateway' and p.proname in ('assert_saved_attempt_candidate','reserve_saved_candidate','load_saved_candidate','handoff_saved_candidate','record_saved_candidate','reconcile_saved_candidate','complete_saved_candidate')");
+   if(g?.installed!==7||g.callable!==0)throw Error('candidate_boundary');
    return await fn(client);
   }finally{try{await client.query('rollback');}catch{}try{await client.end();}catch{}}
  };
  return {
   probe:()=>connect(async client=>{
-   try{await client.query('select ks_saved_execution_gateway.preflight($1::uuid,$2::uuid,$3::bigint)', ['00000000-0000-0000-0000-000000000000','00000000-0000-0000-0000-000000000000',0]);}catch(e){if(e.code==='42501')return {connected:true,tlsVerified:true,roleVerified:true,readOnly:true,prepareDenied:true,invalidSessionDenied:true};throw e;}
+   try{await client.query('select ks_saved_execution_gateway.preflight($1::uuid,$2::uuid,$3::bigint)', ['00000000-0000-0000-0000-000000000000','00000000-0000-0000-0000-000000000000',0]);}catch(e){if(e.code==='42501')return {connected:true,tlsVerified:true,roleVerified:true,readOnly:true,prepareDenied:true,invalidSessionDenied:true,installedCandidateFunctions:7,callableCandidateFunctions:0};throw e;}
    throw Error('invalid_session_accepted');
   }),
   preflight:(claims)=>{if(!validClaims(claims))throw Error('invalid_claims');return connect(async client=>{
    const {rows:[r]}=await client.query('select ks_saved_execution_gateway.preflight($1::uuid,$2::uuid,$3::bigint) as result',[claims.sub,claims.session_id,claims.exp]);
    const d=r?.result;
    if(d?.mode!=='read-only'||d.directWorkerVerified!==true||d.administratorSessionVerified!==true||d.sandboxOrderReady!==true||d.inactiveGuards!==3||d.executionEnabled!==false||d.prepareAllowed!==false||d.mayDispatch!==false||d.providerWrites!==0||d.databaseWrites!==0)throw Error('worker_preflight_blocked');
-   return {directWorkerVerified:true,workerTlsVerified:true,workerReadOnly:true,privateGatewayVerified:true,inactiveGuards:3};
+   return {directWorkerVerified:true,workerTlsVerified:true,workerReadOnly:true,privateGatewayVerified:true,inactiveGuards:3,installedCandidateFunctions:7,callableCandidateFunctions:0};
   });}
  };
 }
