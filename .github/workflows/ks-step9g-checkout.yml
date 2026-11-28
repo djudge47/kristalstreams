@@ -17,3 +17,63 @@ jobs:
           node-version: '24'
           package-manager-cache: false
       - run: node --experimental-strip-types review-only/step9g/test-checkout.mjs
+
+  recovered-website-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: draft
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: '7fa7f2baed576c4c6b8a19899ece06a4b0595bff'
+          path: source
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Overlay only the proposed checkout source
+        working-directory: source
+        run: |
+          test "$(git rev-parse HEAD)" = '7fa7f2baed576c4c6b8a19899ece06a4b0595bff'
+          test "$(git rev-parse HEAD^{tree})" = '55cd7aa2a4d55fbca84f2ded638cfb881d9cc915'
+          cp ../draft/src/lib/stripe.ts src/lib/stripe.ts
+          cp ../draft/src/pages/pricing/CheckoutPage.tsx src/pages/pricing/CheckoutPage.tsx
+          git diff --stat
+          test "$(git diff --name-only | sort)" = "$(printf '%s\n' src/lib/stripe.ts src/pages/pricing/CheckoutPage.tsx | sort)"
+      - name: Install pinned dependencies
+        working-directory: source
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Typecheck recovered frontend and build configuration
+        working-directory: source
+        run: |
+          npx --no-install tsc -p tsconfig.app.json --noEmit
+          npx --no-install tsc -p tsconfig.node.json --noEmit
+      - name: Verify default and explicitly enabled checkout initial rendering
+        working-directory: source
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import {readFile,writeFile} from 'node:fs/promises';
+          const original=await readFile('scripts/test-ks-checkout-view.mjs','utf8');
+          let copy=original;
+          const replace=(a,b)=>{assert.equal(copy.split(a).length,2);copy=copy.replace(a,b)};
+          replace('.length,3);','.length,1);');
+          replace("['New streaming service','Renew or upgrade my service','Help with my account']","['New streaming service']");
+          replace("assert.ok(!markup.includes('checked=", "assert.ok(!markup.includes('Renew or upgrade my service'));assert.ok(!markup.includes('Help with my account'));assert.ok(!markup.includes('checked=");
+          await writeFile('scripts/test-ks-checkout-view-step9g.mjs',copy);
+          NODE
+          node scripts/test-ks-checkout-view-step9g.mjs
+      - name: Build complete recovered website with default checkout
+        working-directory: source
+        env:
+          VITE_KS_NEW_SERVICE_SANDBOX: '0'
+        run: npm run build
+      - name: Build complete recovered website with explicit sandbox checkout
+        working-directory: source
+        env:
+          VITE_KS_NEW_SERVICE_SANDBOX: '1'
+        run: npm run build
