@@ -39,7 +39,8 @@ export async function requestSupportMail(input:Intake|Reply):Promise<SupportMail
    if(!result||result.requestId!==requestId||!['sending','sent','failed','unknown'].includes(result.state)||result.success!==(result.state==='sent')||result.ticketId&&!uuid(result.ticketId)||input.type==='ticket_reply'&&result.ticketId!==input.ticketId)
     return{success:false,error:'The result could not be verified. Check the same request again.'};
    const safe:SupportMailResult={success:result.success,state:result.state,requestId,ticketId:result.ticketId||null};
-   if(result.state==='sent')sessionStorage.removeItem(key);
+   // Retain the request ID even after acceptance, so repeating the identical reply cannot dispatch again in this browser.
+   if(result.state==='sent' && input.type!=='ticket_reply')sessionStorage.removeItem(key);
    else safe.error=result.state==='failed'?'Your message was saved, but the email was rejected. Contact support before sending it again.':'Your message was saved. Email delivery is not confirmed; check this same request again instead of sending another copy.';
    return safe;
   }catch{return{success:false,error:'The request outcome is unknown. Check the same request again before sending another message.'};}

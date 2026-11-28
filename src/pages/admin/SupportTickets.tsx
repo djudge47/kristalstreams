@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../../lib/supabase';
+import { requestSupportMail } from '../../lib/support-mail';
 import { Bot, CheckCircle, Mail, RefreshCw, Search, Send, TicketCheck, X } from 'lucide-react';
 
 type SupportTicket = {
@@ -172,35 +173,15 @@ const SupportTickets: React.FC = () => {
     activeReply.current = true;
     setReplyState(previous => ({ ...previous, sending: true, result: '', error: '' }));
     try {
-      const verified = await supabase.auth.getUser();
-      const actor = verified.data.user;
       const message = replyState.message.trim();
-      if (verified.error || !actor?.email_confirmed_at || actor.is_anonymous || !selectedTicket.user_id || message.length > 4000) throw new Error('A confirmed staff account and registered customer ticket are required.');
-      const result = await supabase.from('ticket_replies').insert({ticket_id:ticketId,user_id:actor.id,message,is_staff:true}).select('id,ticket_id,user_id,message,is_staff,delivery_status,created_at').retry(false).maybeSingle();
-      if (result.error || !result.data || result.data.ticket_id!==ticketId || result.data.user_id!==actor.id || result.data.message!==message || result.data.is_staff!==true) throw new Error('Reply outcome could not be confirmed. Reopen the ticket to check before sending again.');
-      setThread(previous=>[...previous,result.data]);
-      setReplyState({message:'',sending:false,result:'Reply saved in the ticket thread. Email notifications are disabled.',error:''});
+      if (!selectedTicket.user_id || message.length > 4000) throw new Error('A registered customer ticket and a reply of up to 4000 characters are required.');
+      const result = await requestSupportMail({type:'ticket_reply',ticketId,message});
+      if (!result.success) throw new Error(result.error || 'Reply outcome could not be confirmed. Check the same request before sending another message.');
+      setReplyState({message:'',sending:false,result:'Reply saved and accepted by the email provider. Reopen the ticket to refresh the conversation.',error:''});
       await fetchTickets();
     } catch (error) {
       setReplyState(previous => ({...previous,sending:false,error:error instanceof Error ? error.message : 'Reply outcome could not be confirmed.'}));
     } finally { activeReply.current = false; }
-  };
-
-  const sendRecoveryTest = async () => {
-    if (activeReply.current || selectedTicket?.id !== 'd8eca3fd-654b-4f34-a19e-0fe44ff0f721') return;
-    activeReply.current=true;
-    setReplyState(previous=>({...previous,sending:true,result:'',error:''}));
-    try {
-      const {data,error}=await supabase.auth.getSession();
-      if(error||!data.session?.access_token) throw new Error('Sign in again.');
-      const response=await fetch('https://jvmaliylbifeboxavrox.supabase.co/functions/v1/recovery-support-email-test',{method:'POST',redirect:'error',cache:'no-store',headers:{Authorization:'Bearer '+data.session.access_token,'Content-Type':'application/json'},body:'{}',signal:AbortSignal.timeout(25000)});
-      const result=await response.json();
-      if(response.ok&&result.state==='sent'&&result.success===true&&result.requestId==='d9704fea-7b25-4552-9d44-dcf8529db35f'&&result.ticketId===selectedTicket.id) {
-        setReplyState(previous=>({...previous,sending:false,result:'Test email accepted by Resend. Check the test customer inbox. Reopen this ticket to refresh its conversation.',error:''}));
-        await fetchTickets();
-      } else throw new Error('Email delivery not confirmed. This test uses one fixed request ID; check the same test again, not a new reply.');
-    } catch (error) { setReplyState(previous=>({...previous,sending:false,error:error instanceof Error?error.message:'Test outcome unavailable.'})); }
-    finally {activeReply.current=false;}
   };
 
   const filtered = useMemo(() => tickets.filter(ticket => {
@@ -384,7 +365,7 @@ const SupportTickets: React.FC = () => {
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-3">
                   <div>
                     <h3 className="text-white font-semibold">Reply System</h3>
-                    <p className="text-gray-400 text-sm">Use the agent draft or write a reply. It will appear in the customer ticket thread.</p>
+                    <p className="text-gray-400 text-sm">Write a reply to save it in the ticket and notify the confirmed customer by email.</p>
                   </div>
                   <button
                     onClick={createAgentDraft}
@@ -407,7 +388,6 @@ const SupportTickets: React.FC = () => {
                   className="w-full bg-gray-800 border border-gray-700 rounded-lg p-3 text-white placeholder-gray-500 focus:outline-none focus:border-red-500"
                 />
 
-                {selectedTicket.id==='d8eca3fd-654b-4f34-a19e-0fe44ff0f721' && <div className="mt-3 rounded-lg border border-amber-700 p-3"><p className="text-sm text-amber-200">Recovery test only: send one fixed test reply to the verified test customer. Other automatic email notifications remain disabled.</p><button type="button" onClick={sendRecoveryTest} disabled={replyState.sending} className="mt-2 rounded-lg border border-amber-600 px-4 py-2 text-amber-200 disabled:opacity-50">Send test email</button></div>}
                 {replyState.result && (
                   <div className="mt-3 flex items-center gap-2 text-green-300 text-sm">
                     <CheckCircle size={16} />
@@ -422,14 +402,14 @@ const SupportTickets: React.FC = () => {
                 )}
 
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between mt-4">
-                  <p className="text-gray-500 text-xs">Replies are saved in the ticket. Email notifications are disabled during recovery.</p>
+                  <p className="text-gray-500 text-xs">Replies are saved in the ticket and emailed to the customer's confirmed address. Provider acceptance does not guarantee inbox delivery.</p>
                   <button
                     onClick={sendReply}
                     disabled={replyState.sending || !selectedTicket.id || !selectedTicket.user_id || !replyState.message.trim() || replyState.message.trim().length > 4000}
                     className="inline-flex items-center justify-center gap-2 bg-red-600 hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed text-white px-4 py-2 rounded-lg transition-colors"
                   >
                     <Send size={16} />
-                    {replyState.sending ? 'Saving...' : 'Save Reply'}
+                    {replyState.sending ? 'Sending...' : 'Send Reply'}
                   </button>
                 </div>
               </div>
