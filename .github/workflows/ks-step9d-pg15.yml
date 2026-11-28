@@ -1,0 +1,63 @@
+name: Step 9D PostgreSQL 15.14 compatibility
+on:
+  push:
+    branches: ['test/ks-step9d-pg15-20261128']
+permissions:
+  contents: read
+jobs:
+  disposable-native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:15.14-bookworm@sha256:496f07cd16dff6406cee521a66b37080be917ea063f017336affdfcb1c61f90e
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: fictional-native-fixture
+          POSTGRES_DB: ks_disposable_handoff_test
+        ports:
+          - '127.0.0.1:5432:5432'
+        options: >-
+          --health-cmd "pg_isready -U postgres -d ks_disposable_handoff_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: checks
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: '7fa7f2baed576c4c6b8a19899ece06a4b0595bff'
+          path: source
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Verify pinned recovery sources and prepare compatibility copy
+        working-directory: source
+        run: node ../checks/prepare-native.mjs
+      - name: Run 48 native handoff checks
+        working-directory: source
+        env:
+          KS_NATIVE_PG_URL: postgresql://postgres:fictional-native-fixture@127.0.0.1:5432/ks_disposable_handoff_test
+          KS_NATIVE_DISPOSABLE_ACK: reviewed-handoff-fixtures
+          KS_NATIVE_REPORT: native-handoff-pg15.json
+        run: |
+          command -v psql
+          node scripts/test-ks-reviewed-handoff-native-pg15.mjs
+          node -e "const r=require('./native-handoff-pg15.json');if(r.passed!==true||r.tests.length!==48||r.server.version!=='150014')process.exit(1)"
+      - name: Test current six-way guard in separate minimal fixture
+        run: |
+          psql postgresql://postgres:fictional-native-fixture@127.0.0.1:5432/postgres -v ON_ERROR_STOP=1 -c 'create database ks_disposable_six_slot_test;'
+          psql postgresql://postgres:fictional-native-fixture@127.0.0.1:5432/ks_disposable_six_slot_test -v ON_ERROR_STOP=1 -f checks/six-slot-guard.sql
+          node checks/test-six-slot-native.mjs
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: step9d-native-pg15-report
+          path: source/native-handoff-pg15.json
+          retention-days: 14
+          if-no-files-found: warn

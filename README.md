@@ -1,2 +1,1 @@
-# kristal-streams
-# kristal-streams
+CI-only test tree; not a website branch. Do not merge. Checks use pinned recovery source, fictional local database records, no provider writes, no production credentials. Six-slot tests are minimal guard fixtures, not full renewal integration.
