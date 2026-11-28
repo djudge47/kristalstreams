@@ -1,0 +1,3 @@
+import {createPrivateTransport} from '../_server/ks-private-worker-transport.js';
+try{const result=await createPrivateTransport().probe();console.log('KS_PRIVATE_WORKER_RESULT '+JSON.stringify({...result,providerWrites:0,databaseWrites:0,mayDispatch:false}));}
+catch(e){const code=typeof e?.code==='string'&&/^[A-Z0-9_]{2,48}$/.test(e.code)?e.code:null;const stage=['worker_config','worker_tls_required','worker_boundary','invalid_session_accepted'].includes(e.message)?e.message:'connection_or_probe_failed';console.log('KS_PRIVATE_WORKER_RESULT '+JSON.stringify({connected:false,stage,code,providerWrites:0,databaseWrites:0,mayDispatch:false}));process.exitCode=1;}
