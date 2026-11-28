@@ -28,7 +28,7 @@ do $t$ declare x jsonb;begin
  raise notice 'PASS: fresh balance below reserve floor rolls back entire transfer';
  perform fixture_handoff(24);perform capture_fixture(24);
  update public.ks_setup_review_policies set revoked_at=clock_timestamp() where policy_id=fixture_policy(24);
- perform expect_failure('select transfer_fixture(24)','saved_handoff_scope_required');
+ perform expect_failure('select transfer_fixture(24)','saved_current_policy_required');
  raise notice 'PASS: revoked authorization stops handoff';
  perform fixture_handoff(25);perform capture_fixture(25);
  update public.ks_paid_order_routes set destination='manual_review' where checkout_session_id='cs_test_Fixture25';
