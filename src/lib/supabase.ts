@@ -33,7 +33,7 @@ const isRecoveryProfileInsert = async (request: Request, url: URL) => {
 
 const isRecoverySupportInsert = async (request: Request, url: URL) => {
   if (request.method === 'PATCH' && url.pathname === '/rest/v1/support_tickets') {
-    if (Array.from(url.searchParams.keys()).sort().join(',') !== 'id,select' || url.searchParams.get('select') !== 'id,status' || !/^eq\.[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(url.searchParams.get('id')||'')) return false;
+    if (Array.from(url.searchParams.keys()).sort().join(',') !== 'id,select' || url.searchParams.get('select') !== 'id,status,updated_at' || !/^eq\.[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(url.searchParams.get('id')||'')) return false;
     try { const b=await request.clone().json(); return !!b && !Array.isArray(b) && Object.keys(b).join(',')==='status' && ['open','pending','resolved','closed'].includes(b.status); } catch { return false; }
   }
   if (request.method !== 'POST') return false;
@@ -63,7 +63,7 @@ const recoveryFetch: typeof fetch = async (input, init) => {
     (['/auth/v1/signup','/auth/v1/recover'].includes(url.pathname) && method === 'POST') ||
     (url.pathname === '/auth/v1/user' && method === 'PUT' && await isWebsitePasswordUpdate(request));
   const allowedRead = url.pathname.startsWith('/rest/v1/') && !url.pathname.startsWith('/rest/v1/rpc/') && ['GET','HEAD'].includes(method);
-  if (url.origin !== 'https://jvmaliylbifeboxavrox.supabase.co' || !(allowedAuth || allowedRead || (url.pathname === '/functions/v1/resend-email' && ['GET','POST'].includes(method)) || await isRecoverySupportInsert(request,url) || await isRecoveryProfileInsert(request,url) || await isRecoveryCustomerPatch(request,url))) {
+  if (url.origin !== 'https://jvmaliylbifeboxavrox.supabase.co' || !(allowedAuth || allowedRead || (url.pathname === '/functions/v1/recovery-support-notifications' && method === 'POST') || (url.pathname === '/functions/v1/resend-email' && ['GET','POST'].includes(method)) || await isRecoverySupportInsert(request,url) || await isRecoveryProfileInsert(request,url) || await isRecoveryCustomerPatch(request,url))) {
     return new Response(JSON.stringify({message:'Unavailable in restricted recovery Preview'}), {status:403,headers:{'Content-Type':'application/json'}});
   }
   return fetch(request, {redirect:'error'});

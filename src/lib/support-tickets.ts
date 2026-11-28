@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { notifySavedSupportEvent } from './support-notifications';
 import { portalUuid } from '../../_shared/ks-customer-crm.js';
 
 export const TICKET_COLUMNS = 'id,user_id,subject,description,status,priority,category,created_at';
@@ -73,6 +74,7 @@ export async function saveSupportReply(client: SupabaseClient, accountId: string
   if (result.error || !result.data) throw new SupportFailure('uncertain');
   let saved; try { saved = reply(result.data, accountId, ticketId); } catch { throw new SupportFailure('uncertain'); }
   if (saved.staff || saved.owner !== accountId || saved.message !== normalized) throw new SupportFailure('uncertain');
+  await notifySavedSupportEvent(client,accountId,'customer_reply',saved.id);
   return saved;
 }
 
@@ -90,6 +92,7 @@ export async function createSupportTicket(client: SupabaseClient, accountId: str
   if (result.error || !result.data) throw new SupportFailure('uncertain');
   let saved; try { saved = ticket(result.data, accountId); } catch { throw new SupportFailure('uncertain'); }
   if (saved.subject !== subject || saved.description !== description || saved.category !== input.category || saved.priority !== input.priority || saved.status !== 'open') throw new SupportFailure('uncertain');
+  await notifySavedSupportEvent(client,accountId,'new_ticket',saved.id);
   return saved;
 }
 

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../../lib/supabase';
+import { notifySavedSupportEvent } from '../../lib/support-notifications';
 import { requestSupportMail } from '../../lib/support-mail';
 import { Bot, CheckCircle, Mail, RefreshCw, Search, Send, TicketCheck, X } from 'lucide-react';
 
@@ -131,11 +132,14 @@ const SupportTickets: React.FC = () => {
   };
 
   const updateStatus = async (id: string | undefined, status: string) => {
-    if (!id || !['open','pending','resolved','closed'].includes(status)) return;
-    const result = await supabase.from('support_tickets').update({ status }).eq('id', id).select('id,status').maybeSingle();
+    if (!id || !['open','pending','resolved','closed'].includes(status) || selectedTicket?.status===status) return;
+    const before=await supabase.auth.getUser();
+    if(before.error||!before.data.user?.email_confirmed_at)return;
+    const result = await supabase.from('support_tickets').update({ status }).eq('id', id).select('id,status,updated_at').maybeSingle();
     if (result.error || result.data?.id !== id || result.data.status !== status) { setError('Status update could not be confirmed. Refresh before retrying.'); return; }
     setTickets(previous => previous.map(ticket => ticket.id === id ? { ...ticket, status } : ticket));
     setSelectedTicket(previous => previous?.id === id ? { ...previous, status } : previous);
+    if(status==='resolved' && !(await notifySavedSupportEvent(supabase,before.data.user.id,'resolved',id,result.data.updated_at))) setError('Ticket resolved. Email acceptance could not be confirmed; do not repeat the status change just to resend.');
   };
 
   const selectedId = selectedTicket?.id;
