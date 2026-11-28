@@ -5,6 +5,7 @@ import { restoreSessionAfterStripe } from '../lib/stripe';
 import { readWebsitePlan } from '../lib/website-plan';
 import type { SupportScope } from '../lib/support-tickets';
 import { useSupportRead } from '../lib/useSupportRead';
+import RecoveryPaymentHistory from './RecoveryPaymentHistory';
 import CustomerCrmService, { type CustomerServiceState } from './CustomerCrmService';
 
 const date = (value: string | null) => value ? new Date(value).toLocaleString([], { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'Not recorded';
@@ -23,6 +24,7 @@ export default function SubscriptionWorkspace({ accountId }: { accountId: string
   const refresh = () => { generation.current += 1; setService(null); setRevision(generation.current); };
   return <div className="min-w-0 space-y-5">
     <header className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-2xl font-bold text-white sm:text-3xl">Subscription Details</h1><button type="button" onClick={refresh} className="min-h-12 rounded-xl border border-gray-600 px-4 text-sm font-semibold text-white">Refresh subscription</button></header>
+    <RecoveryPaymentHistory key={'payments:'+accountId+':'+revision} accountId={accountId}/>
     <CustomerCrmService key={`${accountId}:${revision}`} accountId={accountId} onServiceStateChange={serviceChanged} />
     {showWebsite && <section aria-label="Saved website plan" className="min-w-0 rounded-xl border border-gray-800 bg-dark-100 p-5 sm:p-8">
       <h2 className="text-xl font-semibold text-white">Saved website plan</h2>

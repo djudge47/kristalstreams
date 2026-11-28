@@ -13,6 +13,8 @@ interface LocationState {
 }
 
 const formatPlanName = (plan: string) => {
+  const names:Record<string,string>={basic:'Bronze',standard:'Silver',premium:'Gold',ultimate:'Platinum'};
+  if(names[plan])return names[plan];
   if (!plan) return 'Streaming Plan';
   return plan.charAt(0).toUpperCase() + plan.slice(1).replace(/-/g, ' ');
 };
@@ -80,14 +82,14 @@ const CheckoutPage: React.FC = () => {
           <section className="rounded-3xl border border-white/10 bg-dark-100/80 p-6 shadow-2xl shadow-black/40 backdrop-blur md:p-10">
             <div className="mb-8 inline-flex items-center gap-2 rounded-full bg-primary/10 px-4 py-2 text-sm font-medium text-primary">
               <Sparkles className="h-4 w-4" />
-              Kristal Streams secure checkout
+              Kristal Streams secure checkout — SANDBOX ONLY
             </div>
 
             <h1 className="mb-4 text-3xl font-bold leading-tight sm:text-4xl lg:text-5xl">
               Review your order
             </h1>
             <p className="mb-8 max-w-2xl text-base leading-relaxed text-gray-300 sm:text-lg">
-              Confirm your plan below, then continue to Stripe’s secure payment page to complete your purchase.
+              Recovery test: sign in as the existing test customer before choosing your plan. This is a simulated, one-time payment. No real money or streaming activation. One additional test purchase is permitted; return to Subscription to check existing payments.
             </p>
 
             <div className="grid gap-4 sm:grid-cols-3">
@@ -98,13 +100,13 @@ const CheckoutPage: React.FC = () => {
               </div>
               <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
                 <CreditCard className="mb-3 h-6 w-6 text-primary" />
-                <h3 className="font-semibold">Fast setup</h3>
-                <p className="mt-1 text-sm text-gray-400">Complete payment online</p>
+                <h3 className="font-semibold">Test payment</h3>
+                <p className="mt-1 text-sm text-gray-400">No live charges</p>
               </div>
               <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
                 <ShieldCheck className="mb-3 h-6 w-6 text-primary" />
-                <h3 className="font-semibold">Account ready</h3>
-                <p className="mt-1 text-sm text-gray-400">Plan details confirmed</p>
+                <h3 className="font-semibold">Receipt only</h3>
+                <p className="mt-1 text-sm text-gray-400">Streaming setup disabled</p>
               </div>
             </div>
 
@@ -133,7 +135,7 @@ const CheckoutPage: React.FC = () => {
                 className="flex w-full items-center justify-center gap-3 rounded-xl bg-primary px-6 py-4 text-base font-semibold text-white shadow-xl shadow-primary/20 transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-70 sm:text-lg"
               >
                 {loading ? <Loader className="h-5 w-5 animate-spin" /> : <Lock className="h-5 w-5" />}
-                {loading ? 'Opening secure payment...' : 'Continue to Secure Payment'}
+                {loading ? 'Opening secure payment...' : 'Continue to Sandbox Payment'}
               </button>
 
               <p className="mt-4 text-center text-sm text-gray-300">

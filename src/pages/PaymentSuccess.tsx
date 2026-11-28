@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { CheckCircle, Loader, AlertCircle } from 'lucide-react';
-import { supabase } from '../lib/supabase';
+import { callRecoveryCheckout } from '../lib/stripe';
 import { paymentConfirmationView } from '../../_shared/ks-payment-confirmation-view.js';
 import type { PaymentConfirmationView } from '../../_shared/ks-payment-confirmation-view.js';
 import { completeCheckoutAttempt } from '../lib/checkoutAttempt';
@@ -23,20 +23,12 @@ const PaymentSuccess: React.FC = () => {
       setTitle('Verifying payment');
       setMessage('Checking your payment with Stripe...');
       try {
-        if (!sessionId) throw new Error('Missing checkout session. Contact support if you completed payment.');
-        const { data: { session } } = await supabase.auth.getSession();
-        if (!session?.access_token) throw new Error('Please sign in to the account used for this purchase, then return to this page.');
-        const response = await fetch('/api/confirm-checkout', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
-          body: JSON.stringify({ sessionId }),
-          signal: controller.signal,
-        });
-        const payload = await response.json().catch(() => ({}));
-        if (controller.signal.aborted) return;
-        if (!response.ok || !payload.ok) throw new Error(payload.error || 'Payment verification could not finish. Contact support; do not pay again.');
-        const view = paymentConfirmationView(payload, sessionId);
-        try { completeCheckoutAttempt(window.sessionStorage, sessionId); } catch { /* Receipt display must survive unavailable browser storage. */ }
+        if(sessionId&&!/^cs_test_[A-Za-z0-9]+$/.test(sessionId))throw new Error('Invalid sandbox payment reference. Do not pay again.');
+        const payload=await callRecoveryCheckout(sessionId?{action:'verify',sessionId}:{action:'verify'});
+        if(controller.signal.aborted)return;
+        if(payload.test_mode!==true||payload.payment_recorded!==true||payload.provider_activated!==false||payload.activated!==false||!/^cs_test_[A-Za-z0-9]+$/.test(payload.receipt_reference||'')||(sessionId&&payload.receipt_reference!==sessionId))throw new Error('Payment verification needs review. Do not pay again.');
+        const view=paymentConfirmationView(payload,payload.receipt_reference);
+        try{completeCheckoutAttempt(window.sessionStorage,payload.receipt_reference);}catch{}
         setStatus(view.kind);
         setTitle(view.title);
         setMessage(view.message);
@@ -70,7 +62,7 @@ const PaymentSuccess: React.FC = () => {
           <button onClick={() => navigate('/support')} className="rounded-lg bg-white/10 px-6 py-3 font-medium text-white hover:bg-white/15">Contact Support</button>
         </div>}
         {status !== 'checking' && status !== 'error' && <div className="flex flex-col gap-3 sm:flex-row sm:justify-center">
-          <button onClick={() => navigate('/dashboard')} className="rounded-lg bg-primary px-6 py-3 font-medium text-white hover:bg-red-700">Go to Dashboard</button>
+          <button onClick={() => navigate('/client/subscription')} className="rounded-lg bg-primary px-6 py-3 font-medium text-white hover:bg-red-700">View Payment History</button>
           {(status === 'review' || status === 'expired') && <button onClick={() => navigate('/support')} className="rounded-lg bg-white/10 px-6 py-3 font-medium text-white hover:bg-white/15">Contact Support</button>}
         </div>}
       </div>

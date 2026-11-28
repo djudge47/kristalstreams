@@ -157,9 +157,9 @@ function App() {
             <Route path="pricing/silver" element={<P.SilverPlan />} />
             <Route path="pricing/gold" element={<P.GoldPlan />} />
             <Route path="pricing/platinum" element={<P.PlatinumPlan />} />
-            <Route path="checkout" element={<RecoveryUnavailable />} />
+            <Route path="checkout" element={<P.CheckoutPage />} />
             <Route path="recovery-checkout" element={<P.RecoveryCheckout />} />
-            <Route path="payment-success" element={<RecoveryUnavailable />} />
+            <Route path="payment-success" element={<P.PaymentSuccess />} />
             <Route path="support" element={<P.Support />} />
             <Route path="knowledge-base" element={<P.KnowledgeBase />} />
             <Route path="free-trial" element={<RecoveryUnavailable />} />
