@@ -1,0 +1,42 @@
+name: Step 10C saved order preparation fixture
+on:
+  push:
+    branches: ['test/ks-step10c-prepare-20261128']
+permissions:
+  contents: read
+jobs:
+  native-saved-order:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    services:
+      postgres:
+        image: postgres:15.14-bookworm@sha256:496f07cd16dff6406cee521a66b37080be917ea063f017336affdfcb1c61f90e
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: fictional-native-fixture
+          POSTGRES_DB: ks_disposable_saved_order_test
+        ports:
+          - '127.0.0.1:5432:5432'
+        options: >-
+          --health-cmd "pg_isready -U postgres -d ks_disposable_saved_order_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Test restricted saved-order claim in disposable PostgreSQL 15
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: '5432'
+          PGDATABASE: ks_disposable_saved_order_test
+          PGUSER: postgres
+          PGPASSWORD: fictional-native-fixture
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -f review-only/step10b/fixture-bootstrap.sql
+          psql -X -v ON_ERROR_STOP=1 -f review-only/step10b/saved-order-review-bridge.draft.sql
+          psql -X -v ON_ERROR_STOP=1 -f review-only/step10b/test-saved-order.sql
+          psql -X -v ON_ERROR_STOP=1 -f review-only/step10c/fixture-extension.sql
+          psql -X -v ON_ERROR_STOP=1 -f review-only/step10c/prepare-saved-order-attempt.draft.sql
+          psql -X -v ON_ERROR_STOP=1 -f review-only/step10c/test-prepare.sql
