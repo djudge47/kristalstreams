@@ -26,7 +26,6 @@ import {
   Plus,
   RefreshCw,
   Search,
-  Trash2,
   Users,
   Wifi,
   X,
