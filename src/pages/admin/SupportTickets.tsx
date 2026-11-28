@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../../lib/supabase';
-import { requestSupportMail } from '../../lib/support-mail';
 import { Bot, CheckCircle, Mail, RefreshCw, Search, Send, TicketCheck, X } from 'lucide-react';
 
 type SupportTicket = {
@@ -37,7 +36,7 @@ const INFO_EMAIL = 'info@kristalstream.com';
 const BILLING_EMAIL = 'billing@kristalstream.com';
 
 const getTicketName = (ticket: SupportTicket) =>
-  ticket.customer_name || ticket.user_name || ticket.from_name || 'Website Visitor';
+  ticket.customer_name || ticket.user_name || ticket.from_name || (ticket.user_id ? ticket.customer_email || 'Registered website customer' : 'Website Visitor');
 
 const getTicketEmail = (ticket: SupportTicket) =>
   ticket.customer_email || ticket.user_email || ticket.from_email || ticket.reply_to || '';
@@ -95,6 +94,8 @@ const SupportTickets: React.FC = () => {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const activeReply = useRef(false);
+  const [thread, setThread] = useState<{id:string;message:string;is_staff:boolean;created_at:string}[]>([]);
+  const [threadError,setThreadError] = useState('');
   const [selectedTicket, setSelectedTicket] = useState<SupportTicket | null>(null);
   const [replyState, setReplyState] = useState<ReplyState>({
     message: '',
@@ -129,21 +130,25 @@ const SupportTickets: React.FC = () => {
   };
 
   const updateStatus = async (id: string | undefined, status: string) => {
-    if (!id) return;
-
-    const { error: updateError } = await supabase
-      .from('support_tickets')
-      .update({ status, updated_at: new Date().toISOString() })
-      .eq('id', id);
-
-    if (updateError) {
-      setError(updateError.message);
-      return;
-    }
-
+    if (!id || !['open','pending','resolved','closed'].includes(status)) return;
+    const result = await supabase.from('support_tickets').update({ status }).eq('id', id).select('id,status').maybeSingle();
+    if (result.error || result.data?.id !== id || result.data.status !== status) { setError('Status update could not be confirmed. Refresh before retrying.'); return; }
     setTickets(previous => previous.map(ticket => ticket.id === id ? { ...ticket, status } : ticket));
-    if (selectedTicket?.id === id) setSelectedTicket({ ...selectedTicket, status });
+    setSelectedTicket(previous => previous?.id === id ? { ...previous, status } : previous);
   };
+
+  const selectedId = selectedTicket?.id;
+  useEffect(() => {
+    let current = true;
+    setThread([]); setThreadError('');
+    if (selectedId) void (async () => {
+      const result = await supabase.from('ticket_replies').select('id,ticket_id,user_id,message,is_staff,delivery_status,created_at').eq('ticket_id',selectedId).order('created_at',{ascending:true}).limit(100);
+      if (!current) return;
+      if (result.error) setThreadError('Ticket replies could not be loaded.');
+      else setThread(result.data || []);
+    })();
+    return () => { current=false; };
+  },[selectedId]);
 
   const selectTicket = (ticket: SupportTicket) => {
     if (activeReply.current) return;
@@ -167,9 +172,14 @@ const SupportTickets: React.FC = () => {
     activeReply.current = true;
     setReplyState(previous => ({ ...previous, sending: true, result: '', error: '' }));
     try {
-      const result = await requestSupportMail({type:'ticket_reply',ticketId,message:replyState.message.trim()});
-      if (!result.success) throw new Error(result.error || 'Your reply was saved, but email delivery is not confirmed. Check the same request again.');
-      setReplyState({message:'',sending:false,result:'Reply saved in the ticket thread and accepted by the email provider.',error:''});
+      const verified = await supabase.auth.getUser();
+      const actor = verified.data.user;
+      const message = replyState.message.trim();
+      if (verified.error || !actor?.email_confirmed_at || actor.is_anonymous || !selectedTicket.user_id || message.length > 4000) throw new Error('A confirmed staff account and registered customer ticket are required.');
+      const result = await supabase.from('ticket_replies').insert({ticket_id:ticketId,user_id:actor.id,message,is_staff:true}).select('id,ticket_id,user_id,message,is_staff,delivery_status,created_at').retry(false).maybeSingle();
+      if (result.error || !result.data || result.data.ticket_id!==ticketId || result.data.user_id!==actor.id || result.data.message!==message || result.data.is_staff!==true) throw new Error('Reply outcome could not be confirmed. Reopen the ticket to check before sending again.');
+      setThread(previous=>[...previous,result.data]);
+      setReplyState({message:'',sending:false,result:'Reply saved in the ticket thread. Email notifications are disabled.',error:''});
       await fetchTickets();
     } catch (error) {
       setReplyState(previous => ({...previous,sending:false,error:error instanceof Error ? error.message : 'Reply outcome could not be confirmed.'}));
@@ -357,7 +367,7 @@ const SupportTickets: React.FC = () => {
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-3">
                   <div>
                     <h3 className="text-white font-semibold">Reply System</h3>
-                    <p className="text-gray-400 text-sm">Use the agent draft, edit it, then send the reply to the customer.</p>
+                    <p className="text-gray-400 text-sm">Use the agent draft or write a reply. It will appear in the customer ticket thread.</p>
                   </div>
                   <button
                     onClick={createAgentDraft}
@@ -368,7 +378,10 @@ const SupportTickets: React.FC = () => {
                   </button>
                 </div>
 
+                {threadError && <p className="text-red-300 text-sm">{threadError}</p>}
+                {thread.map(reply=><div key={reply.id} className="mb-3 rounded-lg border border-gray-700 p-3"><p className="text-xs text-gray-400">{reply.is_staff?'Support staff':'Customer'} · {new Date(reply.created_at).toLocaleString()}</p><p className="text-white whitespace-pre-wrap">{reply.message}</p></div>)}
                 <textarea
+                  maxLength={4000}
                   disabled={replyState.sending}
                   value={replyState.message}
                   onChange={event => setReplyState(previous => ({ ...previous, message: event.target.value, result: '', error: '' }))}
@@ -391,14 +404,14 @@ const SupportTickets: React.FC = () => {
                 )}
 
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between mt-4">
-                  <p className="text-gray-500 text-xs">Replies are saved in the ticket. Website customers receive email at their confirmed account address.</p>
+                  <p className="text-gray-500 text-xs">Replies are saved in the ticket. Email notifications are disabled during recovery.</p>
                   <button
                     onClick={sendReply}
-                    disabled={replyState.sending || !selectedTicket.id || !replyState.message.trim()}
+                    disabled={replyState.sending || !selectedTicket.id || !selectedTicket.user_id || !replyState.message.trim() || replyState.message.trim().length > 4000}
                     className="inline-flex items-center justify-center gap-2 bg-red-600 hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed text-white px-4 py-2 rounded-lg transition-colors"
                   >
                     <Send size={16} />
-                    {replyState.sending ? 'Sending...' : 'Send Reply'}
+                    {replyState.sending ? 'Saving...' : 'Save Reply'}
                   </button>
                 </div>
               </div>

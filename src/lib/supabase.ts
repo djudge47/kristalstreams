@@ -32,6 +32,10 @@ const isRecoveryProfileInsert = async (request: Request, url: URL) => {
 };
 
 const isRecoverySupportInsert = async (request: Request, url: URL) => {
+  if (request.method === 'PATCH' && url.pathname === '/rest/v1/support_tickets') {
+    if (Array.from(url.searchParams.keys()).sort().join(',') !== 'id,select' || url.searchParams.get('select') !== 'id,status' || !/^eq\.[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(url.searchParams.get('id')||'')) return false;
+    try { const b=await request.clone().json(); return !!b && !Array.isArray(b) && Object.keys(b).join(',')==='status' && ['open','pending','resolved','closed'].includes(b.status); } catch { return false; }
+  }
   if (request.method !== 'POST') return false;
   const ticket = url.pathname === '/rest/v1/support_tickets';
   const reply = url.pathname === '/rest/v1/ticket_replies';
@@ -45,7 +49,7 @@ const isRecoverySupportInsert = async (request: Request, url: URL) => {
     if (!b || typeof b !== 'object' || Array.isArray(b) || !uuid(b.user_id)) return false;
     return ticket ? Object.keys(b).sort().join(',') === 'category,description,priority,status,subject,user_id' &&
       b.status === 'open' && ['low','normal','high'].includes(b.priority) && ['Technical Issue','Billing','Account','Streaming','Content','Other'].includes(b.category) && bounded(b.subject,200) && bounded(b.description,12000) :
-      Object.keys(b).sort().join(',') === 'is_staff,message,ticket_id,user_id' && b.is_staff === false && uuid(b.ticket_id) && bounded(b.message,4000);
+      Object.keys(b).sort().join(',') === 'is_staff,message,ticket_id,user_id' && typeof b.is_staff === 'boolean' && uuid(b.ticket_id) && bounded(b.message,4000);
   } catch { return false; }
 };
 
