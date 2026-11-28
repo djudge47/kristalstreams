@@ -3,7 +3,7 @@
     "deploymentEnabled": false
   },
   "installCommand": "npm ci --ignore-scripts --no-audit --no-fund",
-  "buildCommand": "node scripts/ks-step10a-provider-read.mjs",
+  "buildCommand": "node scripts/ks-step10l-connection.mjs",
   "outputDirectory": "dist",
   "routes": [
     {
