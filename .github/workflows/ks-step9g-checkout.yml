@@ -60,6 +60,19 @@ jobs:
           await writeFile(path,source.replace(/^  Trash2,\r?\n/m,''));
           NODE
           git diff -- src/pages/admin/CRMOperationsCenter.tsx
+      - name: Add missing pinned Node 24 type declarations in disposable build only
+        working-directory: source
+        run: |
+          npm install --save-dev --save-exact --ignore-scripts --no-audit --no-fund @types/node@24.10.1
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import {readFile} from 'node:fs/promises';
+          const p=JSON.parse(await readFile('package.json','utf8'));
+          const l=JSON.parse(await readFile('package-lock.json','utf8'));
+          assert.equal(p.devDependencies['@types/node'],'24.10.1');
+          assert.equal(l.packages['node_modules/@types/node'].version,'24.10.1');
+          NODE
+          git diff --stat -- package.json package-lock.json
       - name: Typecheck recovered frontend and build configuration
         working-directory: source
         run: |
