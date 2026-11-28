@@ -41,5 +41,6 @@
       "src": "/.*",
       "dest": "/index.html"
     }
-  ]
+  ],
+  "buildCommand": "node scripts/verify-ks-sandbox-config.mjs && vite build"
 }
