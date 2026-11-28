@@ -47,6 +47,19 @@ jobs:
       - name: Install pinned dependencies
         working-directory: source
         run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Remove pre-existing unused icon import in disposable source only
+        working-directory: source
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import {readFile,writeFile} from 'node:fs/promises';
+          const path='src/pages/admin/CRMOperationsCenter.tsx';
+          const source=await readFile(path,'utf8');
+          assert.equal((source.match(/\bTrash2\b/g)||[]).length,1);
+          assert.match(source,/^  Trash2,\r?$/m);
+          await writeFile(path,source.replace(/^  Trash2,\r?\n/m,''));
+          NODE
+          git diff -- src/pages/admin/CRMOperationsCenter.tsx
       - name: Typecheck recovered frontend and build configuration
         working-directory: source
         run: |
