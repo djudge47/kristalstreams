@@ -1,4 +1,18 @@
 import pg from 'pg';
+import {X509Certificate} from 'node:crypto';
+function readTrustedCa(value){
+ if(typeof value!=='string'||value.length<100||value.length>65536||!/^[A-Za-z0-9+/]+={0,2}$/.test(value))throw Error('worker_ca_required');
+ const bytes=Buffer.from(value,'base64');
+ if(bytes.toString('base64')!==value)throw Error('worker_ca_invalid');
+ const raw=bytes.toString('utf8').trim();
+ const blocks=raw.match(/-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/g);
+ if(blocks&&raw.replace(/-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/g,'').trim())throw Error('worker_ca_invalid');
+ let certs;
+ try{certs=(blocks||[bytes]).map(b=>new X509Certificate(b));}catch{throw Error('worker_ca_invalid');}
+ if(!certs.length||certs.length>8||certs.some(c=>!c.ca||Date.parse(c.validFrom)>Date.now()||Date.parse(c.validTo)<=Date.now()))throw Error('worker_ca_invalid');
+ return certs.map(c=>c.toString());
+}
+
 const {Client}=pg;
 const host='aws-0-us-east-2.pooler.supabase.com',user='ks_saved_order_worker.jvmaliylbifeboxavrox',role='ks_saved_order_worker';
 const uuid=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
@@ -7,7 +21,7 @@ export function readVerifiedTokenClaims(token){const parts=token.split('.');if(p
 export function createPrivateTransport({env=process.env,ClientClass=Client}={}){
  const connect=async(fn)=>{
   if(env.VERCEL_ENV!=='preview'||!/^([a-f0-9]{64})$/.test(env.KS_SAVED_WORKER_DB_PASSWORD||''))throw Error('worker_config');
-  const client=new ClientClass({host,port:5432,database:'postgres',user,password:env.KS_SAVED_WORKER_DB_PASSWORD,ssl:{rejectUnauthorized:true,servername:host},connectionTimeoutMillis:8000,query_timeout:8000,application_name:'ks-preview-readiness'});
+  const client=new ClientClass({host,port:5432,database:'postgres',user,password:env.KS_SAVED_WORKER_DB_PASSWORD,ssl:{rejectUnauthorized:true,servername:host,ca:readTrustedCa(env.KS_SAVED_WORKER_DB_CA_B64)},connectionTimeoutMillis:8000,query_timeout:8000,application_name:'ks-preview-readiness'});
   client.on('error',()=>{});
   try {
    await client.connect();
