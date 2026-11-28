@@ -1,0 +1,22 @@
+name: KS worker PostgreSQL driver lock
+on:
+  push:
+    branches: [test/ks-step11f-pg-lock-20261128]
+permissions:
+  contents: read
+jobs:
+  lock:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Generate and audit isolated lock
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          mkdir ks-worker-lock && cd ks-worker-lock
+          printf '%s\n' '{"name":"ks-worker-driver","version":"1.0.0","private":true,"dependencies":{"pg":"8.23.1"}}' > package.json
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm audit --omit=dev --audit-level=high
+          node -e 'const {Client}=require("pg");if(typeof Client!=="function")process.exit(1); console.log("KS_PG_LOCK "+JSON.stringify(require("./package-lock.json")))'
