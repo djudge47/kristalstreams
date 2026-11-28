@@ -186,6 +186,23 @@ const SupportTickets: React.FC = () => {
     } finally { activeReply.current = false; }
   };
 
+  const sendRecoveryTest = async () => {
+    if (activeReply.current || selectedTicket?.id !== 'd8eca3fd-654b-4f34-a19e-0fe44ff0f721') return;
+    activeReply.current=true;
+    setReplyState(previous=>({...previous,sending:true,result:'',error:''}));
+    try {
+      const {data,error}=await supabase.auth.getSession();
+      if(error||!data.session?.access_token) throw new Error('Sign in again.');
+      const response=await fetch('https://jvmaliylbifeboxavrox.supabase.co/functions/v1/recovery-support-email-test',{method:'POST',redirect:'error',cache:'no-store',headers:{Authorization:'Bearer '+data.session.access_token,'Content-Type':'application/json'},body:'{}',signal:AbortSignal.timeout(25000)});
+      const result=await response.json();
+      if(response.ok&&result.state==='sent'&&result.success===true&&result.requestId==='d9704fea-7b25-4552-9d44-dcf8529db35f'&&result.ticketId===selectedTicket.id) {
+        setReplyState(previous=>({...previous,sending:false,result:'Test email accepted by Resend. Check the test customer inbox. Reopen this ticket to refresh its conversation.',error:''}));
+        await fetchTickets();
+      } else throw new Error('Email delivery not confirmed. This test uses one fixed request ID; check the same test again, not a new reply.');
+    } catch (error) { setReplyState(previous=>({...previous,sending:false,error:error instanceof Error?error.message:'Test outcome unavailable.'})); }
+    finally {activeReply.current=false;}
+  };
+
   const filtered = useMemo(() => tickets.filter(ticket => {
     const searchText = [
       ticket.subject,
@@ -390,6 +407,7 @@ const SupportTickets: React.FC = () => {
                   className="w-full bg-gray-800 border border-gray-700 rounded-lg p-3 text-white placeholder-gray-500 focus:outline-none focus:border-red-500"
                 />
 
+                {selectedTicket.id==='d8eca3fd-654b-4f34-a19e-0fe44ff0f721' && <div className="mt-3 rounded-lg border border-amber-700 p-3"><p className="text-sm text-amber-200">Recovery test only: send one fixed test reply to the verified test customer. Other automatic email notifications remain disabled.</p><button type="button" onClick={sendRecoveryTest} disabled={replyState.sending} className="mt-2 rounded-lg border border-amber-600 px-4 py-2 text-amber-200 disabled:opacity-50">Send test email</button></div>}
                 {replyState.result && (
                   <div className="mt-3 flex items-center gap-2 text-green-300 text-sm">
                     <CheckCircle size={16} />
