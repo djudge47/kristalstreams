@@ -1,0 +1,30 @@
+name: Step 10I isolated worker and encryption
+on:
+  push:
+    branches: ['test/ks-step10i-worker-20261128']
+permissions:
+  contents: read
+jobs:
+  isolated-worker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: checks
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: '7fa7f2baed576c4c6b8a19899ece06a4b0595bff'
+          path: source
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Run fixture only; no provider transport or database
+        run: |
+          cp checks/review-only/step10i/ks-saved-worker-rehearsal.js source/_server/
+          cp checks/review-only/step10i/test-worker.mjs source/scripts/
+          cd source
+          node scripts/test-worker.mjs
