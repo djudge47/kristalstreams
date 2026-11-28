@@ -39,6 +39,11 @@ function validSession(s:any,r:any,uid:string){
 function validIntent(i:any,r:any){
  return i?.checkout_session_id===r.checkout_session_id&&i.user_id===r.user_id&&i.kind==='requires_review'&&i.new_service_attested===false&&i.source==='authenticated_checkout'&&Number.isFinite(Date.parse(r.bound_at))&&Date.parse(i.captured_at)===Date.parse(r.bound_at);
 }
+async function routeVerifiedSandbox(admin:any,s:any,uid:string){
+ const {data:route,error:routeError}=await admin.rpc('ks_route_sandbox_receipt',{p_session:s.id,p_owner:uid,p_intent:s.payment_intent});
+ if(routeError||route?.ok!==true||route.reference!==s.id||route.account_id!==uid||route.test_mode!==true||route.request_kind!=='requires_review'||route.destination!=='manual_review'||!['review_requested','receipt_requires_review'].includes(route.reason)||typeof route.replayed!=='boolean'||typeof route.routed_at!=='string'||!Number.isFinite(Date.parse(route.routed_at)))throw Error('route_needs_review');
+ return {review_destination:route.destination,review_reason:route.reason,route_replayed:route.replayed};
+}
 async function verifyAndRecord(admin:any,r:any,uid:string){
  if(!validRow(r,uid)||!sessionId(r.checkout_session_id))throw Error('binding_unverified');
  const {data:i,error}=await admin.from('ks_setup_purchase_intents').select('checkout_session_id,user_id,kind,new_service_attested,source,captured_at').eq('checkout_session_id',r.checkout_session_id).eq('user_id',uid).maybeSingle();
@@ -49,7 +54,8 @@ async function verifyAndRecord(admin:any,r:any,uid:string){
  if(pi.id!==s.payment_intent||pi.status!=='succeeded'||pi.amount_received!==r.amount_cents||pi.currency!=='usd')throw Error('payment_intent_unconfirmed');
  const {data:receipt,error:receiptError}=await admin.rpc('ks_record_paid_checkout',{p_session_id:s.id,p_payment_intent_id:s.payment_intent,p_user_id:uid,p_livemode:false,p_tier:r.tier,p_connections:r.connections,p_duration_days:r.duration_days,p_amount_cents:r.amount_cents,p_currency:'usd'});
  if(receiptError||receipt?.ok!==true||receipt.payment_recorded!==true||receipt.receipt_reference!==s.id||receipt.account_id!==uid||receipt.test_mode!==true||receipt.activated!==false||receipt.provider_activated!==false||receipt.order_queued!==true)throw Error('receipt_needs_review');
- return {ok:true,payment_recorded:true,test_mode:true,activated:false,provider_activated:false,receipt_reference:s.id,order_status:receipt.order_status,replayed:receipt.replayed===true,queue_replayed:receipt.queue_replayed===true};
+ const review=await routeVerifiedSandbox(admin,s,uid);
+ return {ok:true,payment_recorded:true,test_mode:true,activated:false,provider_activated:false,receipt_reference:s.id,order_status:receipt.order_status,replayed:receipt.replayed===true,queue_replayed:receipt.queue_replayed===true,...review};
 }
 
 const signingSecret=Deno.env.get('STRIPE_SANDBOX_WEBHOOK_SECRET');
