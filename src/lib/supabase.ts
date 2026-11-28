@@ -18,7 +18,7 @@ const isRecoveryCustomerPatch = async (request: Request, url: URL) => {
 const isWebsitePasswordUpdate = async (request: Request) => {
   try {
     const body = await request.clone().json();
-    return !!body && typeof body === 'object' && !Array.isArray(body) && Object.keys(body).join(',') === 'password' && typeof body.password === 'string' && body.password.length >= 8;
+    return !!body && typeof body === 'object' && !Array.isArray(body) && Object.keys(body).every(key => key === 'password' || (['code_challenge','code_challenge_method'].includes(key) && body[key] === null)) && typeof body.password === 'string' && body.password.length >= 8;
   } catch { return false; }
 };
 const isRecoveryProfileInsert = async (request: Request, url: URL) => {
