@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import { createStreamingLoginHandler, createCustomerSetupRouter } from '../_server/ks-streaming-login.js';
 import { createPaidFoundationHandler } from '../_server/ks-paid-foundation.js';
 import { sealStreamingLogin } from '../_server/ks-login-envelope.js';
@@ -10,7 +11,7 @@ const login = { username: 'ks_fixture_user', password: 'synthetic_password_only_
 const user = { id, email: 'djudge47@gmail.com', email_confirmed_at: '2026-01-01', is_anonymous: false };
 const envelope = sealStreamingLogin(login, { environment: 'preview', ownerId: id, sessionId: reference, attemptId: attempt }, env);
 const row = { attempt_id: attempt, checkout_session_id: reference, user_id: id, created_at: '2026-10-17T12:00:00Z',
-  attempt: { attempt_id: attempt, checkout_session_id: reference, user_id: id, state: 'credentials_ready', login_envelope: envelope, provider_expires_at: '2026-11-17T12:00:00Z' }, receipt: { user_id: id, livemode: false } };
+  attempt: { attempt_id: attempt, checkout_session_id: reference, user_id: id, state: 'credentials_ready', username_hash:createHash('sha256').update(login.username).digest('hex'),provider_line_id:'999999',login_envelope: envelope, provider_expires_at: '2026-11-17T12:00:00Z' }, receipt: { checkout_session_id: reference,user_id: id, livemode: false,activated:false }, fulfillment:{attempt_id:attempt,checkout_session_id:reference,user_id:id,crm_customer_id:other,customer:{id:other,external_id:'999999',source:'roomba_preview_paid',trial:false,expiration_at:'2026-11-17T12:00:00Z'}} };
 const request = { method: 'POST', headers: { authorization: 'Bearer synthetic-token' }, body: { sessionId: reference, userId: other }, query: {} };
 const response = () => ({ headers: {}, setHeader(k, v) { this.headers[k] = v; }, status(code) { this.code = code; return this; }, json(body) { this.body = body; return this; } });
 let reads = 0, authCalls = 0, foundationReads = 0, count = 0;
@@ -18,14 +19,14 @@ const make = (patch = {}) => createStreamingLoginHandler({ env: patch.env || env
   createClient: (_url, apiKey) => apiKey === 'fake-anon' ? { auth: { getUser: async () => { authCalls++; return { data: { user: patch.user === undefined ? user : patch.user }, error: null }; } } } : {
     from: table => {
       reads++; assert.equal(table, 'ks_preview_streaming_logins'); const filters = [];
-      const query = { select(columns) { assert.ok(columns.includes('!inner')); return this; }, eq(k, v) { filters.push([k, v]); return this; },
+      const query = { select(columns) { assert.ok(columns.includes('!ks_preview_streaming_logins_attempt_id_fkey!inner')); assert.ok(columns.includes('!ks_preview_login_fulfillment_fk!inner')); assert.equal(columns.includes('login_envelope'),patch.reveal!==false); return this; }, eq(k, v) { filters.push([k, v]); return this; },
         gt(k, v) { assert.equal(k, 'attempt.provider_expires_at'); assert.equal(v, '2026-10-18T00:00:00.000Z'); return this; },
         order(k, options) { assert.equal(k, 'created_at'); assert.equal(options.ascending, false); return this; },
         async limit(n) {
-          for (const owner of ['user_id', 'attempt.user_id', 'receipt.user_id']) assert.ok(filters.some(([k, v]) => k === owner && v === id));
+          for (const owner of ['user_id', 'attempt.user_id', 'receipt.user_id','fulfillment.user_id']) assert.ok(filters.some(([k, v]) => k === owner && v === id));
           assert.ok(filters.some(([k, v]) => k === 'receipt.livemode' && v === false));
           assert.ok(filters.some(([k, v]) => k === 'attempt.state' && v === 'credentials_ready'));
-          if (n === 1) assert.ok(filters.some(([k, v]) => k === 'checkout_session_id' && v === reference));
+          if (n === 2) assert.ok(filters.some(([k, v]) => k === 'checkout_session_id' && v === reference));
           else assert.equal(n, 5);
           return { data: patch.rows || [row], error: patch.storageFail ? {} : null };
         } }; return query;
@@ -60,6 +61,10 @@ await check('wrong owner, receipt environment, attempt, state, order or expiry f
   }
 });
 await check('missing records, key failures, ciphertext tampering and database failures never disclose a login', async () => {
+  for(const changed of [{...row,fulfillment:null},{...row,fulfillment:{...row.fulfillment,user_id:other}},{...row,fulfillment:{...row.fulfillment,customer:{...row.fulfillment.customer,external_id:'123'}}},{...row,attempt:{...row.attempt,username_hash:'a'.repeat(64)}},{...row,receipt:{...row.receipt,activated:true}}]){
+    const res=response();await make({rows:[changed]})(request,res);assert.equal(res.code,503);assert.equal(res.body.login,undefined);
+  }
+  const duplicate=response();await make({rows:[row,row]})(request,duplicate);assert.equal(duplicate.code,503);
   const empty = response(); await make({ rows: [] })(request, empty); assert.equal(empty.code, 404);
   for (const patch of [{ env: { ...env, KS_LOGIN_ENCRYPTION_KEY: undefined } }, { storageFail: true },
     { rows: [{ ...row, attempt: { ...row.attempt, login_envelope: { ...envelope, tag: Buffer.alloc(16).toString('base64') } } }] }]) {
