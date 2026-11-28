@@ -28,7 +28,7 @@ begin
     or(tg_table_name<>'ks_crm_order_renewal_reseller_slots' and exists(select 1 from public.ks_crm_order_renewal_reseller_slots where reseller_id=new.reseller_id))
     or(tg_table_name<>'ks_paid_renewal_send_reseller_slots' and exists(select 1 from public.ks_paid_renewal_send_reseller_slots where reseller_id=new.reseller_id))
     then raise exception 'reseller_reserved_for_other_work';end if;return new;
-end; $function$
+end; $function$;
 
 grant select,insert,update,delete on public.ks_preview_reseller_dispatches to ks_slot_fixture_actor;
 create trigger guard before insert or update on public.ks_preview_reseller_dispatches for each row execute function public.ks_guard_reseller_reservation_exclusion();
