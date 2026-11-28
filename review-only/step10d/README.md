@@ -1,0 +1,3 @@
+# Step 10D scoped handoff draft
+
+No connected migration, no grants, no real provider adapter. Adapt prior isolated prototype to explicit saved-order scope; validate the same approver, payment route, checkout binding, one credit, fresh evidence and current policy. Atomically transfer review slot to dispatch slot, retaining reserved budget, and reject stale commits. Every returned may_dispatch remains false. Pending-only deferred guard intentionally blocks CRM completion until the full settlement integration is adapted and tested. Minimal disposable fixture, not full production schema or credential/auth integration. Native independent-session race testing and least-privilege worker deployment remain necessary. Existing prototype and sources preserved.
