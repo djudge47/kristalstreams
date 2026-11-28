@@ -162,9 +162,9 @@ function App() {
             <Route path="knowledge-base" element={<P.KnowledgeBase />} />
             <Route path="free-trial" element={<RecoveryUnavailable />} />
             <Route path="login" element={<P.Login />} />
-            <Route path="register" element={<RecoveryUnavailable />} />
-            <Route path="reset-password" element={<RecoveryUnavailable />} />
-            <Route path="forgot-password" element={<RecoveryUnavailable />} />
+            <Route path="register" element={<P.Register />} />
+            <Route path="reset-password" element={<P.ResetPassword />} />
+            <Route path="forgot-password" element={<P.ForgotPassword />} />
             <Route path="dashboard" element={<P.Dashboard />} />
             <Route path="landing" element={<P.LandingPage />} />
             <Route path="standalone-landing" element={<P.StandaloneLanding />} />

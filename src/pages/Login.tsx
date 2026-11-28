@@ -37,6 +37,20 @@ const Login: React.FC = () => {
         setError('Sign-in did not complete. Please try again.');
         return;
       }
+      // A confirmed account may not yet have a recovered website profile. Create only
+      // its own inactive profile, with database defaults and ownership checks.
+      const verified = await supabase.auth.getUser();
+      const owner = verified.data.user;
+      if (verified.error || !owner?.email_confirmed_at || owner.is_anonymous || owner.id !== data.session.user.id || !owner.email) {
+        setError('Confirm your website email before continuing.');
+        return;
+      }
+      const existing = await supabase.from('profiles').select('id').eq('id',owner.id).maybeSingle();
+      if (existing.error) { setError('Website profile could not be checked. Please try again.'); return; }
+      if (!existing.data) {
+        const created = await supabase.from('profiles').insert({id:owner.id,email:owner.email});
+        if (created.error) { setError('Website profile could not be created. Please contact support.'); return; }
+      }
       navigate(loginDestination((location.state as { from?: unknown } | null)?.from), { replace: true });
     } catch {
       setError('Could not connect to account sign-in. Check your connection and try again.');

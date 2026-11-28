@@ -15,15 +15,33 @@ const isRecoveryCustomerPatch = async (request: Request, url: URL) => {
   } catch { return false; }
 };
 
+const isWebsitePasswordUpdate = async (request: Request) => {
+  try {
+    const body = await request.clone().json();
+    return !!body && typeof body === 'object' && !Array.isArray(body) && Object.keys(body).join(',') === 'password' && typeof body.password === 'string' && body.password.length >= 8;
+  } catch { return false; }
+};
+const isRecoveryProfileInsert = async (request: Request, url: URL) => {
+  if (request.method !== 'POST' || url.pathname !== '/rest/v1/profiles' || url.searchParams.toString()) return false;
+  try {
+    const body = await request.clone().json();
+    return !!body && typeof body === 'object' && !Array.isArray(body) && Object.keys(body).sort().join(',') === 'email,id' &&
+      typeof body.id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.id) &&
+      typeof body.email === 'string' && body.email.length <= 254;
+  } catch { return false; }
+};
+
 const recoveryFetch: typeof fetch = async (input, init) => {
   const request = new Request(input, init);
   const url = new URL(request.url);
   const method = request.method.toUpperCase();
-  const allowedAuth = (url.pathname === '/auth/v1/token' && method === 'POST' && ['password','refresh_token'].includes(url.searchParams.get('grant_type') || '')) ||
+  const allowedAuth = (url.pathname === '/auth/v1/token' && method === 'POST' && ['password','refresh_token','pkce'].includes(url.searchParams.get('grant_type') || '')) ||
     (url.pathname === '/auth/v1/user' && method === 'GET') ||
-    (url.pathname === '/auth/v1/logout' && method === 'POST');
+    (url.pathname === '/auth/v1/logout' && method === 'POST') ||
+    (['/auth/v1/signup','/auth/v1/recover'].includes(url.pathname) && method === 'POST') ||
+    (url.pathname === '/auth/v1/user' && method === 'PUT' && await isWebsitePasswordUpdate(request));
   const allowedRead = url.pathname.startsWith('/rest/v1/') && !url.pathname.startsWith('/rest/v1/rpc/') && ['GET','HEAD'].includes(method);
-  if (url.origin !== 'https://jvmaliylbifeboxavrox.supabase.co' || !(allowedAuth || allowedRead || await isRecoveryCustomerPatch(request,url))) {
+  if (url.origin !== 'https://jvmaliylbifeboxavrox.supabase.co' || !(allowedAuth || allowedRead || await isRecoveryProfileInsert(request,url) || await isRecoveryCustomerPatch(request,url))) {
     return new Response(JSON.stringify({message:'Unavailable in restricted recovery Preview'}), {status:403,headers:{'Content-Type':'application/json'}});
   }
   return fetch(request, {redirect:'error'});

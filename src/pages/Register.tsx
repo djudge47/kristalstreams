@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
-import { sendWelcomeEmail } from '../lib/emailjs';
 
 const Register: React.FC = () => {
   const navigate = useNavigate();
@@ -17,6 +16,7 @@ const Register: React.FC = () => {
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (loading) return;
     setError(null);
 
     if (password.length < 8) {
@@ -30,40 +30,26 @@ const Register: React.FC = () => {
     }
 
     setLoading(true);
-    const { data, error: signUpError } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        emailRedirectTo: `${window.location.origin}/login`,
-      },
-    });
-
-    if (signUpError) {
-      setLoading(false);
-      if (/already registered|already exists/i.test(signUpError.message)) {
-        navigate('/login', { state: { message: 'This email is already registered. Sign in instead.' } });
+    try {
+      const { data, error: signUpError } = await supabase.auth.signUp({
+        email: email.trim(),
+        password,
+        options: { emailRedirectTo: `${window.location.origin}/login` },
+      });
+      if (signUpError) {
+        setError('Account creation could not be completed. Check your details or try again later. If you already registered, sign in.');
         return;
       }
-      setError(signUpError.message);
-      return;
-    }
+      if (data.session) {
+        await supabase.auth.signOut({scope:'local'});
+        navigate('/login', { state: { message: 'Check your email and sign in to your website account. Registration does not activate streaming service.' } });
+      } else {
+        navigate('/login', { state: { message: 'If registration was accepted, check your email to confirm the account, then sign in. Registration does not activate streaming service.' } });
+      }
+    } catch {
+      setError('Registration outcome could not be confirmed. Check your inbox before trying again.');
+    } finally { setLoading(false); }
 
-    try {
-      await sendWelcomeEmail({
-        user_name: email.split('@')[0],
-        user_email: email,
-        subscription_plan: 'Free Trial',
-      });
-    } catch (emailError) {
-      console.error('Welcome email failed:', emailError);
-    }
-
-    setLoading(false);
-    if (data.session) {
-      navigate('/dashboard');
-    } else {
-      navigate('/login', { state: { message: 'Account created. Check your email to confirm the account, then sign in.' } });
-    }
   };
 
   return (
@@ -71,7 +57,7 @@ const Register: React.FC = () => {
       <div className="mx-auto max-w-md">
         <h1 className="mb-6 text-3xl font-bold text-white">Create Account</h1>
         <div className="rounded-xl border border-gray-800 bg-dark-100 p-8">
-          <form onSubmit={handleSubmit} className="space-y-6">
+          <form onSubmit={handleSubmit} className="space-y-6"><p className="text-sm text-gray-300">Create a website account only. Streaming service and payments are separate and remain disabled in this recovery Preview. Open your confirmation email in this same browser.</p>
             <div>
               <label htmlFor="email" className="mb-2 block text-sm font-medium text-gray-300">Email Address</label>
               <input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" className="w-full rounded-lg border border-gray-700 bg-dark-200 px-4 py-2 text-white focus:border-primary focus:outline-none" required />
