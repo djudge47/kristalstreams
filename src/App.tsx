@@ -45,6 +45,7 @@ const pages = {
   ResetPassword: lazyRetry(() => import('./pages/ResetPassword')),
   ForgotPassword: lazyRetry(() => import('./pages/ForgotPassword')),
   Dashboard: lazyRetry(() => import('./pages/Dashboard')),
+  RecoveryCheckout: lazyRetry(() => import('./pages/RecoveryCheckout')),
   PaymentSuccess: lazyRetry(() => import('./pages/PaymentSuccess')),
   LandingPage: lazyRetry(() => import('./pages/LandingPage')),
   StandaloneLanding: lazyRetry(() => import('./pages/StandaloneLanding')),
@@ -157,6 +158,7 @@ function App() {
             <Route path="pricing/gold" element={<P.GoldPlan />} />
             <Route path="pricing/platinum" element={<P.PlatinumPlan />} />
             <Route path="checkout" element={<RecoveryUnavailable />} />
+            <Route path="recovery-checkout" element={<P.RecoveryCheckout />} />
             <Route path="payment-success" element={<RecoveryUnavailable />} />
             <Route path="support" element={<P.Support />} />
             <Route path="knowledge-base" element={<P.KnowledgeBase />} />
