@@ -30,8 +30,29 @@ try{
  }
  const stripe=env.STRIPE_SANDBOX_SECRET_KEY||env.STRIPE_SECRET_KEY;
  result.sandboxStripeKey=typeof stripe==='string'&&/^[sr]k_test_[A-Za-z0-9]+$/.test(stripe);
+ result.stripeKeySource=env.STRIPE_SANDBOX_SECRET_KEY?'sandbox_specific':'generic_preview';
+ result.stripeCheck='not_attempted';
  if(result.sandboxStripeKey&&receipt){
-  try{const u=new URL('https://api.stripe.com/v1/checkout/sessions/'+receipt.checkout_session_id);u.searchParams.append('expand[]','payment_intent.latest_charge');const r=await get(u,{Authorization:'Bearer '+stripe});if(!r.ok)throw Error('stripe_read');const s=await r.json();const p=validatePaidSession(s,false,owner);verifySettledPaidIntent(s,p,false);if(p.intentId!==receipt.payment_intent_id||p.sessionId!==receipt.checkout_session_id||s.metadata.checkout_request_id!==request||s.metadata.purchase_kind!=='new_service')throw Error('stripe_binding');result.sandboxSettlementVerified=true;}catch{}
+  try{
+   const u=new URL('https://api.stripe.com/v1/checkout/sessions/'+receipt.checkout_session_id);
+   u.searchParams.append('expand[]','payment_intent.latest_charge');
+   result.stripeCheck='session_http';
+   const r=await get(u,{Authorization:'Bearer '+stripe});
+   result.stripeHttpStatus=r.status;
+   const s=await r.json();
+   if(!r.ok){const c=s?.error?.code;result.stripeErrorCategory=['resource_missing','api_key_expired','permission_denied','secret_key_required','account_invalid'].includes(c)?c:'other';}
+   else {
+    result.stripeCheck='session_validation';
+    const p=validatePaidSession(s,false,owner);
+    result.stripeCheck='settlement_validation';
+    const i=s.payment_intent,c=i?.latest_charge;
+    result.settlementChecks={intentExpanded:!!i&&typeof i==='object',intentSucceeded:i?.status==='succeeded',intentSandbox:i?.livemode===false,intentAmount:i?.amount===2000&&i?.amount_received===2000,intentCurrency:i?.currency==='usd',chargeExpanded:!!c&&typeof c==='object',chargeMatchesIntent:c?.payment_intent===i?.id,chargeSandbox:c?.livemode===false,chargeAmount:c?.amount===2000&&c?.currency==='usd',chargePaid:c?.paid===true,chargeCaptured:c?.captured===true,chargeNotRefunded:c?.refunded===false&&c?.amount_refunded===0,chargeNotDisputed:c?.disputed===false};
+    verifySettledPaidIntent(s,p,false);
+    result.stripeCheck='receipt_binding';
+    if(p.intentId!==receipt.payment_intent_id||p.sessionId!==receipt.checkout_session_id||s.metadata.checkout_request_id!==request||s.metadata.purchase_kind!=='new_service')throw Error('stripe_binding');
+    result.sandboxSettlementVerified=true;result.stripeCheck='passed';
+   }
+  }catch{}
  }
  try{loginEncryptionKey(env);result.encryptionKeyAvailable=true;const ctx={environment:'preview',ownerId:randomUUID(),attemptId:randomUUID(),sessionId:'cs_test_FictionalDiagnostic'};const l=generateStreamingLogin();const e=sealStreamingLogin(l,ctx,env);const d=openStreamingLogin(e,ctx,env);result.encryptionRoundTrip=d.username===l.username&&d.password===l.password;}catch{}
  console.log('KS_SERVER_CONFIG_RESULT '+JSON.stringify(result));
