@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {readFile,readdir} from 'node:fs/promises';
+const read=p=>readFile(p,'utf8');
+const app=await read('src/App.tsx'),sup=await read('src/lib/supabase.ts'),stripe=await read('src/lib/stripe.ts'),config=JSON.parse(await read('vercel.json'));
+for(const p of ['checkout','recovery-checkout','payment-success'])assert(app.includes('<Route path="'+p+'" element={<PaymentUnavailable />} />'));
+assert(!sup.includes("url.pathname === '/functions/v1/recovery-package-checkout'"));assert(!sup.includes("url.pathname === '/functions/v1/recovery-sandbox-checkout'"));
+assert(stripe.includes('checkoutIntentEnabled=false')&&stripe.includes('checkoutIntentLive=false'));assert(!stripe.includes('.invoke(')&&!stripe.includes('location.assign'));
+assert(config.git.deploymentEnabled===false);assert(config.routes[0].status===403&&config.routes[0].src==='^/api(?:/.*)?$');assert(!config.buildCommand.includes('VITE_KS_NEW_SERVICE_SANDBOX=1'));
+const api=await readdir('api').catch(e=>{if(e.code==='ENOENT')return [];throw e;});assert(api.length===0,'API routes must remain absent');
+console.log('PASS: customer-access release checkout locked; no provisioning API; automatic deployments disabled');
