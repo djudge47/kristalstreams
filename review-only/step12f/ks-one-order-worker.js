@@ -2,12 +2,11 @@
 import {randomUUID} from 'node:crypto';
 import {createSavedExecutionDb,armed} from './ks-execution-db.js';
 import {createSavedOperationalStore} from '../step12e/ks-operational-store.js';
-import {issueSavedConsent,bindFreshExecution} from '../step12b/ks-saved-consent.js';
+import {issueSavedConsent} from '../step12b/ks-saved-consent.js';
 import {createReadinessWorker} from '../../_server/ks-saved-readiness-worker.js';
 import {readVerifiedTokenClaims} from '../../_server/ks-private-worker-transport.js';
 import {reviewSavedProviderSnapshot} from '../../_server/ks-saved-provider-review.js';
 import {createPaidProviderAdapter} from '../../_server/ks-paid-provider.js';
-import {createGuardedPaidExecutor} from '../../_server/ks-guarded-paid-executor.js';
 import {creditUnits,issuePaidApproval} from '../../_server/ks-paid-approval.js';
 import {buildPaidPlanMapping,validateMappedPackage} from '../../_server/ks-roomba-plan-mapping.js';
 import {validatePaidSession} from '../../_server/ks-payment-validation.js';
@@ -52,43 +51,33 @@ export function createOneOrderWorker({env=process.env}={}){
   // Lock checked before constructing any provider or database adapter.
   if(!armed(env))return {state:'locked',mayDispatch:false};
   if(confirmation!=='SPEND 1 CREDIT'||typeof expectedBalanceUnits!=='string'||!/^[1-9]\d{0,12}$/.test(expectedBalanceUnits))return {state:'approval_required',mayDispatch:false};
-  let reservationStarted=false;
+  let stage='administrator_readiness';
   try{
    const gate=await createReadinessWorker({env})({method:'GET',authorization});
    if(gate.status!==200||gate.body.administratorVerified!==true||gate.body.sandboxSettlementVerified!==true||gate.body.sandboxOrderReady!==true)return {state:'authorization_or_order_unavailable',mayDispatch:false};
+   stage='administrator_token';
    const claims=readVerifiedTokenClaims(authorization.slice(7));
+   stage='administrator_session_lifetime';
    if(claims.sub===owner||claims.exp*1000<=Date.now()+180000)stop();
-   const backend=api(env),db=createSavedExecutionDb({env}),provider=createPaidProviderAdapter({env});
-   const order=await backend.order(),session=await backend.payment(order);
-   await backend.assertNewCustomer();
-   const first=await provider.snapshot(),now=Date.now(),review=selectedSnapshot(first,now);
+   stage='backend_configuration'; const backend=api(env);
+   stage='worker_configuration'; const db=createSavedExecutionDb({env});
+   stage='provider_configuration'; const provider=createPaidProviderAdapter({env});
+   stage='saved_order'; const order=await backend.order();
+   stage='exact_stripe_binding'; const session=await backend.payment(order);
+   stage='new_customer'; await backend.assertNewCustomer();
+   stage='provider_snapshot'; const first=await provider.snapshot(),now=Date.now();
+   stage='provider_package_binding'; const review=selectedSnapshot(first,now);
    if(review.evidence.balanceUnits!==expectedBalanceUnits) return {state:'balance_changed',mayDispatch:false};
    const scope={ownerId:owner,approverId:claims.sub,authSessionId:claims.session_id,requestId:request,policyId:randomUUID(),attemptId:randomUUID(),...order,resellerId:String(first.account.id),packageId:'2',packageFingerprint:fingerprint,amountCents:2000,tier:'bronze',connections:1,costUnits:'1000000',environment:'preview',origin};
+   stage='consent_binding';
    const consent=issueSavedConsent({scope,evidence:review.evidence,confirmation},env,now);
+   stage='approval_binding';
    const approval=issuePaidApproval({session,ownerId:owner,approverId:claims.sub,entry:review.entry,currentPackage:review.currentPackage,account:first.account,checkedAt:first.checkedAt},env,now);
    const approvalPayload=JSON.parse(Buffer.from(approval.token.split('.')[0],'base64url').toString('utf8'));
+   stage='operational_store_configuration';
    const storage=createSavedOperationalStore({db,claims,scope,consentToken:consent.token,env});
-   reservationStarted=true;
-   const reserved=await storage.reserve(review.evidence,review.selected.bouquetIds);
-   let latest,authorized=false,sent=false;
-   const exec=createGuardedPaidExecutor({env,store:{
-     load:()=>storage.load(),assertNewCustomer:()=>backend.assertNewCustomer(),
-     async begin(attempt,a){
-      if(!latest||attempt.attempt_id!==scope.attemptId||a.approverId!==scope.approverId||a.resellerId!==scope.resellerId||a.costUnits!=='1000000'||a.balanceUnits!==expectedBalanceUnits)stop();
-      const proof=bindFreshExecution({token:consent.token,scope,evidence:latest,approvalToken:approval.token,claimId:reserved.claimId},env).proof;
-      const h=await storage.handoff({evidence:latest,approvalToken:approval.token,proof,approvalId:approvalPayload.nonce,approvalExpiry:approvalPayload.expires});
-      authorized=h.state==='dispatching'&&h.replayed===false&&h.mayDispatch===true;
-      return authorized;
-     },
-     verified:(attempt,line)=>storage.record(line,attempt.username_hash),reconcile:()=>storage.reconcile(),complete:(_attempt,username)=>storage.complete(username)
-    },payments:{retrieve:id=>{if(id!==order.sessionId)stop();return backend.payment(order);}},
-    provider:{
-     async snapshot(){const s=await provider.snapshot();latest=selectedSnapshot(s,Date.now()).evidence;if(String(s.account.id)!==scope.resellerId||latest.balanceUnits!==expectedBalanceUnits)stop();return s;},
-     async create(selected,login){if(!authorized||sent||!armed(env)||Date.now()>=consent.expiresAt||claims.exp*1000<=Date.now())stop();sent=true;return provider.create(selected,login);},
-     line:(...args)=>provider.line(...args),account:()=>provider.account()
-    }});
-   const out=await exec({attemptId:scope.attemptId,ownerId:owner,approverId:claims.sub,approvalToken:approval.token,confirmed:true});
-   return {state:out.state,replayed:out.replayed===true,providerRequestAttempted:sent,mayDispatch:false};
-  }catch{return {state:reservationStarted?'reconciliation_required':'preflight_blocked',mayDispatch:false};}
+   // Diagnostic deployment: never reserve, hand off, create or complete.
+   return {state:'preflight_passed',diagnosticOnly:true,mayDispatch:false,providerWrites:0,databaseWrites:0};
+  }catch{return {state:'preflight_blocked',stage,diagnosticOnly:true,mayDispatch:false};}
  };
 }
