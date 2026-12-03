@@ -1,6 +1,8 @@
 name: Native paid worker recovery checks
 
 on:
+  push:
+    branches: ['test/ks-native-owner-delivery-20261203']
   pull_request:
     types: [opened, synchronize, reopened]
     paths:
@@ -25,7 +27,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: paid-recovery-native-${{ github.event.pull_request.number }}
+  group: paid-recovery-native-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -55,7 +57,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:

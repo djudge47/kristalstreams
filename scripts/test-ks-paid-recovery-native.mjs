@@ -12,6 +12,8 @@ import { sealStreamingLogin } from '../_server/ks-login-envelope.js';
 import { loadPreviewCompletions } from '../_server/ks-preview-completion-status.js';
 import { customerSetupSnapshot } from '../_server/ks-customer-setup.js';
 import { readSetupHelpOrders, setupHelpDetails } from '../_shared/ks-setup-help.js';
+import { createStreamingLoginHandler } from '../_server/ks-streaming-login.js';
+import { parseStreamingLogin } from '../_shared/ks-streaming-login-response.js';
 import { paymentConfirmationView } from '../_shared/ks-payment-confirmation-view.js';
 
 // This harness cannot target Supabase or construct a real provider adapter.
@@ -296,6 +298,42 @@ try{
     const expiry=await admin.query(`select extract(epoch from provider_expires_at)*1000 from public.ks_preview_provisioning_attempts where attempt_id=${literal(t.f.attempt)}`);
     const result=await completedOwnerView(t,Number(expiry));assert.equal(result.order.status,'setup_expired');assert.equal(result.order.providerActivated,false);assert.equal(result.view.kind,'expired');assert.match(result.help,/service period ended/);
     assert.deepEqual(await summary(admin,t.f),before);assert.equal(t.calls.creates,1);
+  });
+  await check('native completed CRM and receipt unlock only the owning customer login; replay creates nothing',async()=>{
+    const t=await workerFixture();
+    assert.equal((await t.run(t.input)).state,'credentials_ready');
+    await completed(t);
+    const state=await summary(admin,t.f);
+    const env={VERCEL_ENV:'preview',VITE_SUPABASE_URL:'https://fixture.example.invalid',VITE_SUPABASE_ANON_KEY:'fictional-anon',SUPABASE_SERVICE_ROLE_KEY:'fictional-service',KS_LOGIN_ENCRYPTION_KEY:Buffer.alloc(32,7).toString('base64')};
+    const make=(id,reveal)=>createStreamingLoginHandler({env,reveal,createClient:(_url,key)=>key==='fictional-anon'?{auth:{getUser:async()=>({data:{user:{id,email_confirmed_at:'2026-01-01',is_anonymous:false}},error:null})}}:{from(table){
+      assert.equal(table,'ks_preview_streaming_logins');const filters=new Map();let cutoff;
+      return {select(columns){assert.ok(columns.includes('!inner'));return this;},eq(k,v){filters.set(k,v);return this;},gt(k,v){assert.equal(k,'attempt.provider_expires_at');cutoff=v;return this;},order(k,opt){assert.equal(k,'created_at');assert.equal(opt.ascending,false);return this;},async limit(n){
+        assert.equal(filters.get('user_id'),id);assert.equal(filters.get('attempt.user_id'),id);assert.equal(filters.get('receipt.user_id'),id);
+        assert.equal(filters.get('receipt.livemode'),false);assert.equal(filters.get('attempt.state'),'credentials_ready');assert.equal(n,reveal?1:5);
+        if(reveal)assert.equal(filters.get('checkout_session_id'),t.f.session);
+        const extra=reveal?' and l.checkout_session_id='+literal(t.f.session):'';
+        const data=await admin.json(`select coalesce(jsonb_agg(to_jsonb(proof)),'[]'::jsonb) from (
+          select l.attempt_id,l.checkout_session_id,l.user_id,l.created_at,to_jsonb(a) as attempt,to_jsonb(r) as receipt
+          from public.ks_preview_streaming_logins l join public.ks_preview_provisioning_attempts a using(attempt_id)
+          join public.ks_payment_receipts r on r.checkout_session_id=l.checkout_session_id
+          where l.user_id=${literal(id)} and a.user_id=${literal(id)} and r.user_id=${literal(id)}
+          and r.livemode=false and a.state='credentials_ready' and a.provider_expires_at>${literal(cutoff)}${extra}
+          order by l.created_at desc limit ${n}) proof`);
+        return {data,error:null};
+      }};
+    }}});
+    const invoke=async(id,reveal)=>{
+      const res={headers:{},setHeader(k,v){this.headers[k]=v;},status(code){this.code=code;return this;},json(body){this.body=body;return this;}};
+      await make(id,reveal)({method:reveal?'POST':'GET',headers:{authorization:'Bearer fictional-token'},body:{sessionId:t.f.session}},res);
+      assert.equal(res.headers['Cache-Control'],'private, no-store');return res;
+    };
+    const list=await invoke(t.f.owner,false);assert.equal(list.code,200);assert.equal(list.body.logins.length,1);
+    assert.equal(list.body.logins[0].reference,t.f.session);assert.ok(!JSON.stringify(list.body).includes(t.f.username));assert.ok(!JSON.stringify(list.body).includes(t.f.envelope.ciphertext));
+    const reveal=await invoke(t.f.owner,true);assert.equal(reveal.code,200);
+    assert.deepEqual(parseStreamingLogin(reveal.body,t.f.owner,t.f.session),{username:t.f.username,password:'fictional_native_password_0123456789'});
+    const denied=await invoke(adminId,true);assert.equal(denied.code,404);assert.equal(denied.body.login,undefined);
+    assert.equal((await t.other(t.input)).state,'credentials_ready');assert.equal(t.calls.creates,1);
+    assert.deepEqual(await summary(admin,t.f),state);
   });
   report.passed=true;
   console.log(`${report.tests.length} native worker recovery checks passed. Provider/Auth/Stripe are fictional; only the named loopback database was used.`);
