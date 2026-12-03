@@ -2,11 +2,12 @@
 import {randomUUID} from 'node:crypto';
 import {createSavedExecutionDb,armed} from './ks-execution-db.js';
 import {createSavedOperationalStore} from '../step12e/ks-operational-store.js';
-import {issueSavedConsent} from '../step12b/ks-saved-consent.js';
+import {issueSavedConsent,bindFreshExecution} from '../step12b/ks-saved-consent.js';
 import {createReadinessWorker} from '../../_server/ks-saved-readiness-worker.js';
 import {readVerifiedTokenClaims} from '../../_server/ks-private-worker-transport.js';
 import {reviewSavedProviderSnapshot} from '../../_server/ks-saved-provider-review.js';
 import {createPaidProviderAdapter} from '../../_server/ks-paid-provider.js';
+import {createGuardedPaidExecutor} from '../../_server/ks-guarded-paid-executor.js';
 import {creditUnits,issuePaidApproval} from '../../_server/ks-paid-approval.js';
 import {buildPaidPlanMapping,validateMappedPackage} from '../../_server/ks-roomba-plan-mapping.js';
 import {validatePaidSession} from '../../_server/ks-payment-validation.js';
@@ -51,7 +52,7 @@ export function createOneOrderWorker({env=process.env}={}){
   // Lock checked before constructing any provider or database adapter.
   if(!armed(env))return {state:'locked',mayDispatch:false};
   if(confirmation!=='SPEND 1 CREDIT'||typeof expectedBalanceUnits!=='string'||!/^[1-9]\d{0,12}$/.test(expectedBalanceUnits))return {state:'approval_required',mayDispatch:false};
-  let stage='administrator_readiness';
+  let reservationStarted=false,sent=false,stage='administrator_readiness';
   try{
    const gate=await createReadinessWorker({env})({method:'GET',authorization});
    if(gate.status!==200||gate.body.administratorVerified!==true||gate.body.sandboxSettlementVerified!==true||gate.body.sandboxOrderReady!==true)return {state:'authorization_or_order_unavailable',mayDispatch:false};
@@ -76,8 +77,29 @@ export function createOneOrderWorker({env=process.env}={}){
    const approvalPayload=JSON.parse(Buffer.from(approval.token.split('.')[0],'base64url').toString('utf8'));
    stage='operational_store_configuration';
    const storage=createSavedOperationalStore({db,claims,scope,consentToken:consent.token,env});
-   // Diagnostic deployment: never reserve, hand off, create or complete.
-   return {state:'preflight_passed',diagnosticOnly:true,mayDispatch:false,providerWrites:0,databaseWrites:0};
-  }catch{return {state:'preflight_blocked',stage,diagnosticOnly:true,mayDispatch:false};}
+   stage='reservation_commit'; reservationStarted=true;
+   const reserved=await storage.reserve(review.evidence,review.selected.bouquetIds);
+   let latest,authorized=false;
+   const exec=createGuardedPaidExecutor({env,store:{
+     load:()=>{stage='load_reserved_candidate';return storage.load();},assertNewCustomer:()=>{stage='customer_recheck';return backend.assertNewCustomer();},
+     async begin(attempt,a){
+      stage='fresh_approval_binding';
+      if(!latest||attempt.attempt_id!==scope.attemptId||a.approverId!==scope.approverId||a.resellerId!==scope.resellerId||a.costUnits!=='1000000'||a.balanceUnits!==expectedBalanceUnits)stop();
+      const proof=bindFreshExecution({token:consent.token,scope,evidence:latest,approvalToken:approval.token,claimId:reserved.claimId},env).proof;
+      stage='handoff_commit';
+      const h=await storage.handoff({evidence:latest,approvalToken:approval.token,proof,approvalId:approvalPayload.nonce,approvalExpiry:approvalPayload.expires});
+      authorized=h.state==='dispatching'&&h.replayed===false&&h.mayDispatch===true;
+      return authorized;
+     },
+     verified:(attempt,line)=>{stage='provider_proof_commit';return storage.record(line,attempt.username_hash);},reconcile:()=>storage.reconcile(),complete:(_attempt,username)=>{stage='completion_commit';return storage.complete(username);}
+    },payments:{retrieve:id=>{stage='payment_recheck';if(id!==order.sessionId)stop();return backend.payment(order);}},
+    provider:{
+     async snapshot(){stage='fresh_provider_snapshot';const s=await provider.snapshot();latest=selectedSnapshot(s,Date.now()).evidence;if(String(s.account.id)!==scope.resellerId||latest.balanceUnits!==expectedBalanceUnits)stop();return s;},
+     async create(selected,login){stage='single_provider_request';if(!authorized||sent||!armed(env)||Date.now()>=consent.expiresAt||claims.exp*1000<=Date.now())stop();sent=true;return provider.create(selected,login);},
+     line:(...args)=>{stage='provider_line_verification';return provider.line(...args);},account:()=>{stage='provider_balance_verification';return provider.account();}
+    }});
+   const out=await exec({attemptId:scope.attemptId,ownerId:owner,approverId:claims.sub,approvalToken:approval.token,confirmed:true});
+   return {state:out.state,replayed:out.replayed===true,providerRequestAttempted:sent,mayDispatch:false,...(out.state==='credentials_ready'?{}:{stage})};
+  }catch{return {state:reservationStarted?'reconciliation_required':'preflight_blocked',stage,providerRequestAttempted:sent,mayDispatch:false};}
  };
 }
