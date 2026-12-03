@@ -46,3 +46,30 @@ export function createSavedExecutionDb({env=process.env,ClientClass=Client}={}){
   finally{try{await client.end()}catch{}}
  }};
 }
+
+export async function completeVerifiedOrder({env=process.env,claims,ClientClass=Client}={}){
+ if(env.VERCEL_ENV!=='preview'||env.KS_SAVED_EXECUTION_ARMED!=='locked-after-provider-verified')throw Error('completion_locked');
+ const b=JSON.parse(env.KS_SAVED_COMPLETION_BINDING||'null');
+ const uuid=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+ if(!b||!uuid(b.claim_id)||!uuid(b.attempt_id)||!/^[a-f0-9]{64}$/.test(b.consent_hash)||!/^[A-Za-z0-9_.-]{8,64}$/.test(b.username)||!uuid(claims?.sub)||!uuid(claims?.session_id)||!Number.isSafeInteger(claims.exp)||claims.exp*1000<=Date.now())throw Error('completion_binding_required');
+ if(!/^[a-f0-9]{64}$/.test(env.KS_SAVED_WORKER_DB_PASSWORD||''))throw Error('worker_config');
+ const client=new ClientClass({host,port:5432,database:'postgres',user:role+'.jvmaliylbifeboxavrox',password:env.KS_SAVED_WORKER_DB_PASSWORD,ssl:{rejectUnauthorized:true,servername:host,ca:readTrustedCa(env.KS_SAVED_WORKER_DB_CA_B64)},connectionTimeoutMillis:8000,query_timeout:15000,application_name:'ks-completion-only'});
+ client.on('error',()=>{});
+ try{
+  await client.connect();
+  if(client.connection?.stream?.encrypted!==true||client.connection?.stream?.authorized!==true)throw Error('worker_tls_required');
+  await client.query('begin');
+  await client.query("set local statement_timeout='12s'");
+  await client.query("set local lock_timeout='3s'");
+  const {rows:[r]}=await client.query("select session_user::text as session_role,current_user::text as active_role,current_setting('transaction_read_only')='off' as writable");
+  if(r?.session_role!==role||r.active_role!==role||r.writable!==true)throw Error('worker_boundary');
+  const {rows:[g]}=await client.query("select count(*)::integer as installed,count(*) filter(where has_function_privilege(current_user,p.oid,'EXECUTE'))::integer as callable,count(*) filter(where p.proname='complete_saved_candidate' and has_function_privilege(current_user,p.oid,'EXECUTE'))::integer as completion_callable from pg_catalog.pg_proc p join pg_catalog.pg_namespace n on n.oid=p.pronamespace where n.nspname='ks_saved_execution_gateway' and p.proname=any($1::text[])",[[...names,'prepare_saved','assert_saved_attempt_candidate','assert_admin_session']]);
+  if(g?.installed!==9||g.callable!==1||g.completion_callable!==1)throw Error('completion_only_gateway_required');
+  const {rows:[v]}=await client.query('select ks_saved_execution_gateway.complete_saved_candidate($1::uuid,$2::uuid,$3::bigint,$4::uuid,$5::uuid,$6::text,$7::text) as result',[claims.sub,claims.session_id,claims.exp,b.claim_id,b.attempt_id,b.consent_hash,b.username]);
+  const result=v?.result;
+  if(result?.ok!==true||result.state!=='credentials_ready'||result.claim_id!==b.claim_id||result.attempt_id!==b.attempt_id||result.may_dispatch!==false)throw Error('completion_result_required');
+  await client.query('commit');
+  return {state:'credentials_ready',replayed:result.replayed===true,providerRequestAttempted:false,mayDispatch:false};
+ }catch(e){try{await client.query('rollback')}catch{}throw Error('completion_transaction_unavailable');}
+ finally{try{await client.end()}catch{}}
+}
