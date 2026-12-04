@@ -1,65 +1,60 @@
 {
-  "git": {
-    "deploymentEnabled": false
-  },
-  "installCommand": "npm ci --ignore-scripts --no-audit --no-fund",
-  "buildCommand": "node scripts/ks-step12f-operational-lock-test.mjs && node scripts/ks-step11a-test.mjs && node scripts/ks-step10l-connection.mjs && node scripts/ks-step11f-private-probe.mjs && node scripts/ks-step12a-provider-review.mjs && node scripts/ks-step11a-page.mjs",
-  "outputDirectory": "dist",
   "routes": [
     {
-      "src": "/api/ks-saved-order-execute",
-      "dest": "/api/ks-saved-order-execute",
+      "src": "^/api/ks-customer-setup$",
+      "dest": "/api/ks-customer-setup",
       "headers": {
         "Cache-Control": "private, no-store",
         "X-Robots-Tag": "noindex, nofollow",
         "X-Content-Type-Options": "nosniff",
-        "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self' https://jvmaliylbifeboxavrox.supabase.co; form-action 'none'; frame-ancestors 'none'; base-uri 'none'"
+        "Referrer-Policy": "no-referrer"
       }
     },
     {
-      "src": "/api/ks-saved-worker-readiness",
-      "dest": "/api/ks-saved-worker-readiness",
+      "src": "^/api(?:/.*)?$",
+      "status": 403,
       "headers": {
-        "Cache-Control": "private, no-store",
-        "X-Robots-Tag": "noindex, nofollow",
-        "X-Content-Type-Options": "nosniff",
-        "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self' https://jvmaliylbifeboxavrox.supabase.co; form-action 'none'; frame-ancestors 'none'; base-uri 'none'"
+        "Cache-Control": "no-store"
       }
     },
     {
-      "src": "/",
-      "dest": "/index.html",
-      "headers": {
-        "Cache-Control": "private, no-store",
-        "X-Robots-Tag": "noindex, nofollow",
-        "X-Content-Type-Options": "nosniff",
-        "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self' https://jvmaliylbifeboxavrox.supabase.co; form-action 'none'; frame-ancestors 'none'; base-uri 'none'"
-      }
+      "src": "^/downloads/(?!KristalStreams\\.apk$).*$",
+      "status": 403
     },
     {
-      "src": "/review.js",
-      "dest": "/review.js",
+      "src": "^/downloads/KristalStreams\\.apk$",
       "headers": {
-        "Cache-Control": "private, no-store",
-        "X-Robots-Tag": "noindex, nofollow",
-        "X-Content-Type-Options": "nosniff",
-        "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self' https://jvmaliylbifeboxavrox.supabase.co; form-action 'none'; frame-ancestors 'none'; base-uri 'none'"
-      }
+        "Content-Disposition": "attachment; filename=\"KristalStreams.apk\"",
+        "Content-Type": "application/vnd.android.package-archive",
+        "Cache-Control": "no-store",
+        "X-Robots-Tag": "noindex, nofollow"
+      },
+      "continue": true
+    },
+    {
+      "src": "^/(?:test/?|original/?|fix/?)$",
+      "status": 403
     },
     {
       "src": "/.*",
-      "status": 403,
       "headers": {
-        "Cache-Control": "private, no-store",
         "X-Robots-Tag": "noindex, nofollow",
-        "X-Content-Type-Options": "nosniff",
-        "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self' https://jvmaliylbifeboxavrox.supabase.co; form-action 'none'; frame-ancestors 'none'; base-uri 'none'"
-      }
+        "Content-Security-Policy": "connect-src 'self' https://jvmaliylbifeboxavrox.supabase.co; form-action 'none'; frame-src 'none'; object-src 'none'; base-uri 'self'; worker-src 'none'",
+        "Referrer-Policy": "no-referrer"
+      },
+      "continue": true
+    },
+    {
+      "handle": "filesystem"
+    },
+    {
+      "src": "/.*",
+      "dest": "/index.html"
     }
   ],
-  "functions": {
-    "api/ks-saved-order-execute.js": {
-      "maxDuration": 120
-    }
-  }
+  "git": {
+    "deploymentEnabled": false
+  },
+  "installCommand": "npm ci --ignore-scripts --no-audit --no-fund && npm install --save-dev --save-exact --ignore-scripts --no-audit --no-fund @types/node@24.10.1",
+  "buildCommand": "node scripts/ks-customer-access-release-check.mjs && node scripts/test-ks-streaming-login.mjs && node scripts/test-ks-customer-setup.mjs && npm run build"
 }

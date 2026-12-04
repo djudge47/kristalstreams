@@ -63,7 +63,7 @@ const recoveryFetch: typeof fetch = async (input, init) => {
     (['/auth/v1/signup','/auth/v1/recover'].includes(url.pathname) && method === 'POST') ||
     (url.pathname === '/auth/v1/user' && method === 'PUT' && await isWebsitePasswordUpdate(request));
   const allowedRead = url.pathname.startsWith('/rest/v1/') && !url.pathname.startsWith('/rest/v1/rpc/') && ['GET','HEAD'].includes(method);
-  if (url.origin !== 'https://jvmaliylbifeboxavrox.supabase.co' || !(allowedAuth || allowedRead || (url.pathname === '/functions/v1/recovery-package-checkout' && method === 'POST') || (url.pathname === '/functions/v1/recovery-sandbox-checkout' && method === 'POST') || (url.pathname === '/functions/v1/recovery-support-notifications' && method === 'POST') || (url.pathname === '/functions/v1/resend-email' && ['GET','POST'].includes(method)) || await isRecoverySupportInsert(request,url) || await isRecoveryProfileInsert(request,url) || await isRecoveryCustomerPatch(request,url))) {
+  if (url.origin !== 'https://jvmaliylbifeboxavrox.supabase.co' || !(allowedAuth || allowedRead || (url.pathname === '/functions/v1/recovery-support-notifications' && method === 'POST') || (url.pathname === '/functions/v1/resend-email' && ['GET','POST'].includes(method)) || await isRecoverySupportInsert(request,url) || await isRecoveryProfileInsert(request,url) || await isRecoveryCustomerPatch(request,url))) {
     return new Response(JSON.stringify({message:'Unavailable in restricted recovery Preview'}), {status:403,headers:{'Content-Type':'application/json'}});
   }
   return fetch(request, {redirect:'error'});

@@ -89,7 +89,7 @@ const CheckoutPage: React.FC = () => {
               Review your order
             </h1>
             <p className="mb-8 max-w-2xl text-base leading-relaxed text-gray-300 sm:text-lg">
-              Recovery test: sign in as the existing test customer before choosing your plan. This is a simulated, one-time payment. No real money or streaming activation. One additional test purchase is permitted; return to Subscription to check existing payments.
+              {checkoutIntentEnabled ? 'Restricted new-service sandbox test: sign in as the separately approved test customer and choose Bronze, one connection. No real money or streaming activation.' : 'Recovery test: existing sandbox payments are available on the Subscription page. No real money or streaming activation.'}
             </p>
 
             <div className="grid gap-4 sm:grid-cols-3">
@@ -117,7 +117,7 @@ const CheckoutPage: React.FC = () => {
                   ['new_service', 'New streaming service', 'I do not have an existing service or trial to upgrade.'],
                   ['renewal', 'Renew or upgrade my service', 'I already have a streaming service or trial.'],
                   ['requires_review', 'Help with my account', 'I need support to review which service to use.'],
-                ] as const).map(([kind, label, description]) => <label key={kind} className="flex cursor-pointer gap-3 rounded-xl border border-white/15 bg-black/15 p-3">
+                ] as const).filter(([kind])=>checkoutIntentLive||kind==='new_service').map(([kind, label, description]) => <label key={kind} className="flex cursor-pointer gap-3 rounded-xl border border-white/15 bg-black/15 p-3">
                   <input type="radio" name="purchaseKind" value={kind} checked={purchaseKind === kind} onChange={() => { setPurchaseKind(kind); setRenewalCustomerId(undefined); }} className="mt-1 accent-red-600" />
                   <span><span className="block font-medium">{label}</span><span className="text-sm text-gray-300">{description}</span></span>
                 </label>)}

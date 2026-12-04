@@ -157,9 +157,9 @@ function App() {
             <Route path="pricing/silver" element={<P.SilverPlan />} />
             <Route path="pricing/gold" element={<P.GoldPlan />} />
             <Route path="pricing/platinum" element={<P.PlatinumPlan />} />
-            <Route path="checkout" element={<P.CheckoutPage />} />
-            <Route path="recovery-checkout" element={<P.RecoveryCheckout />} />
-            <Route path="payment-success" element={<P.PaymentSuccess />} />
+            <Route path="checkout" element={<PaymentUnavailable />} />
+            <Route path="recovery-checkout" element={<PaymentUnavailable />} />
+            <Route path="payment-success" element={<PaymentUnavailable />} />
             <Route path="support" element={<P.Support />} />
             <Route path="knowledge-base" element={<P.KnowledgeBase />} />
             <Route path="free-trial" element={<RecoveryUnavailable />} />
@@ -269,3 +269,5 @@ function App() {
 export default App;
 
 function RecoveryUnavailable(){return <div className="min-h-screen bg-dark-300 p-10 text-white"><h1 className="text-2xl font-bold">Recovery Preview — temporarily unavailable</h1><p className="mt-4">Payments, new accounts, trials, and other write operations are disabled during recovery. Existing streaming accounts are unchanged.</p><a href="/" className="underline mt-4 inline-block">Return home</a></div>;}
+
+function PaymentUnavailable(){return <main className="min-h-screen bg-dark-300 px-6 py-16 text-white"><section className="mx-auto max-w-xl rounded-xl border border-gray-700 p-8"><h1 className="text-2xl font-bold">Online payments temporarily unavailable</h1><p className="mt-4 text-gray-300">Existing streaming subscriptions are unchanged. For a new subscription, renewal, or help with a previous payment, please contact support. Do not submit another payment if you already paid.</p><a className="mt-6 inline-block rounded-lg bg-primary px-5 py-3 font-semibold" href="/support">Contact support</a><a className="mt-4 block underline" href="/login">Sign in to your website account</a></section></main>;}

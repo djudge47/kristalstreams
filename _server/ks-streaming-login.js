@@ -2,7 +2,7 @@ import { openStreamingLogin } from './ks-login-envelope.js';
 
 const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 const sessionId = value => typeof value === 'string' && value.length <= 200 && /^cs_(test_)?[A-Za-z0-9]+$/.test(value);
-const columns = 'attempt_id,checkout_session_id,user_id,created_at,attempt:ks_preview_provisioning_attempts!inner(attempt_id,checkout_session_id,user_id,state,login_envelope,provider_expires_at),receipt:ks_payment_receipts!inner(user_id,livemode)';
+const columns = 'attempt_id,checkout_session_id,user_id,created_at,attempt:ks_preview_provisioning_attempts!ks_preview_streaming_logins_attempt_id_fkey!inner(attempt_id,checkout_session_id,user_id,state,login_envelope,provider_expires_at),receipt:ks_payment_receipts!ks_preview_streaming_logins_checkout_session_id_fkey!inner(user_id,livemode)';
 export function createStreamingLoginHandler({ createClient, env = process.env, reveal = false, now = Date.now } = {}) {
   const options = { auth: { persistSession: false, autoRefreshToken: false } };
   return async function handler(req, res) {
