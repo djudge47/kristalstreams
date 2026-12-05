@@ -1,0 +1,26 @@
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { createLiveBindingReader, createPreviewHttpHandler } from '../_server/ks-preview-payment-adapter.js';
+const owner='11111111-1111-4111-8111-111111111111',id='cs_live_Fixture123';
+const row={checkout_session_id:id,user_id:owner,request_id:'22222222-2222-4222-8222-222222222222',binding_version:1,livemode:true,tier:'bronze',connections:1,duration_days:30,amount_cents:2000,currency:'usd',kind:'new_service',return_origin:'https://kristalstream.com',created_epoch:1700000000,expires_epoch:1700003600,bound_at:new Date(1700000001000).toISOString(),renewal_customer_id:null,renewal_external_id:null};
+const session={id,livemode:true,client_reference_id:owner,mode:'payment',status:'complete',payment_status:'paid',currency:'usd',amount_total:2000,amount_subtotal:2000,metadata:{user_id:owner,plan:'bronze',connections:'1',interval:'monthly',duration_days:'30',price:'20'},payment_intent:{id:'pi_Fixture',status:'succeeded',livemode:true,currency:'usd',amount:2000,amount_received:2000,latest_charge:{id:'ch_Fixture',livemode:true,payment_intent:'pi_Fixture',amount:2000,currency:'usd',paid:true,captured:true,refunded:false,amount_refunded:0,disputed:false}}};
+const event={id:'evt_Fixture',livemode:true,type:'checkout.session.completed',data:{object:{id,object:'checkout.session',livemode:true}}};
+let passed=0,reads=0,writes=0,rawSeen;
+const test=async(name,fn)=>{await fn();passed++;console.log('PASS '+name);};
+const admin=(data=row,error=null)=>({from(t){assert.equal(t,'ks_live_checkout_requests');return {select(c){assert.ok(c.includes('binding_version'));return {eq(k,v){assert.equal(k,'checkout_session_id');assert.equal(v,id);return {maybeSingle:async()=>{reads++;return {data,error};}};}};}};},rpc:async(n,p)=>{writes++;assert.equal(n,'ks_record_paid_checkout');assert.equal(p.p_livemode,true);return {data:{ok:true,payment_recorded:true,test_mode:false,activated:false,provider_activated:false,order_queued:true,receipt_reference:id,account_id:owner,order_status:'awaiting_activation'}};}});
+await test('database row mapped to exact binding',async()=>assert.deepEqual(await createLiveBindingReader(admin()).load(id),{sessionId:id,userId:owner,livemode:true,tier:'bronze',connections:1,cents:2000,days:30,interval:'monthly'}));
+for(const [name,patch] of Object.entries({'sandbox':{livemode:false},'renewal':{kind:'renewal'},'review':{kind:'requires_review'},'wrong amount':{amount_cents:1},'wrong origin':{return_origin:'https://other.invalid'},'unbound':{bound_at:null},'wrong version':{binding_version:2},'outside window':{bound_at:new Date(1700003601000).toISOString()},'renewal customer attached':{renewal_customer_id:owner}})) await test('reject '+name,async()=>assert.equal(await createLiveBindingReader(admin({...row,...patch})).load(id),null));
+await test('missing binding',async()=>assert.equal(await createLiveBindingReader(admin(null)).load(id),null));
+await test('database error',async()=>assert.equal(await createLiveBindingReader(admin(null,Error('fixture'))).load(id),null));
+const db=admin(),stripe={webhooks:{constructEventAsync:async(b,s)=>{rawSeen=b;assert.equal(s,'fixture-signature');return event;}},checkout:{sessions:{retrieve:async()=>session}}};
+const run=async(enabled,fn)=>{const srv=createServer(createPreviewHttpHandler({enabled,stripe,signingSecret:'whsec_fixture',bindings:createLiveBindingReader(db),admin:db}));await new Promise(r=>srv.listen(0,'127.0.0.1',r));try{await fn('http://127.0.0.1:'+srv.address().port);}finally{srv.closeAllConnections();await new Promise(r=>srv.close(r));}};
+const path='/api/ks-payment-webhook-preview';const body=Buffer.from(' { "fixture": true }\n');const request=(base,opts={})=>fetch(base+path,{method:'POST',headers:{'Content-Type':'application/json','Stripe-Signature':'fixture-signature'},body,...opts});
+await run(false,async base=>test('default lock no receipt calls',async()=>{const before=writes;assert.equal((await request(base)).status,503);assert.equal(writes,before);}));
+await run(true,async base=>{
+ await test('raw HTTP transport preserves exact bytes',async()=>{const before=writes;const r=await request(base);assert.equal(r.status,200);assert.deepEqual(rawSeen,body);assert.equal(writes,before+1);assert.equal(r.headers.get('cache-control'),'no-store');});
+ await test('GET blocked',async()=>assert.equal((await fetch(base+path)).status,405));
+ await test('wrong content type blocked',async()=>assert.equal((await request(base,{headers:{'Content-Type':'text/plain','Stripe-Signature':'fixture-signature'}})).status,415));
+ await test('missing signature blocked',async()=>assert.equal((await request(base,{headers:{'Content-Type':'application/json'}})).status,400));
+ await test('wrong path blocked',async()=>assert.equal((await fetch(base+'/other',{method:'POST'})).status,404));
+});
+console.log(`PASS ${passed} fixture integration tests; no remote calls.`);
