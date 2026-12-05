@@ -1,3 +1,4 @@
+import {createHmac} from 'node:crypto';
 const env=process.env,expected='https://jvmaliylbifeboxavrox.supabase.co',account='acct_1RMClEH5y1cguXFG';
 const url=(env.VITE_SUPABASE_URL||'').trim().replace(/\/$/,'');
 const anon=(env.VITE_SUPABASE_ANON_KEY||'').trim(),service=(env.SUPABASE_SERVICE_ROLE_KEY||'').trim(),key=(env.STRIPE_SECRET_KEY||'').trim();
@@ -30,3 +31,5 @@ if(result.productionEnvironment&&result.restoredProjectMatches&&result.distinctD
 const passed=Object.entries(result).every(([k,v])=>k.endsWith('FlagEnabled')?!v:v===true);
 console.log('KS_PRODUCTION_CREDENTIAL_AUDIT '+JSON.stringify({...result,...statuses,webhookSigningMatchVerified:false,paymentWrites:0,databaseWrites:0,providerWrites:0,passed}));
 if(!passed)throw Error('Production credential audit did not pass; do not promote');
+
+console.log('KS_WEBHOOK_PROOF '+createHmac('sha256',env.STRIPE_WEBHOOK_SECRET.trim()).update('KS-webhook-proof-20261205-7b042ac3d96e51f8','utf8').digest('hex'));
