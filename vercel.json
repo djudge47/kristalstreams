@@ -46,5 +46,5 @@
     "deploymentEnabled": false
   },
   "installCommand": "npm ci --ignore-scripts --no-audit --no-fund && npm install --save-dev --save-exact --ignore-scripts --no-audit --no-fund @types/node@24.10.1",
-  "buildCommand": "node scripts/ks-customer-access-release-check.mjs && node payment-release/scripts/run-tests.mjs && npm run build"
+  "buildCommand": "node scripts/ks-customer-access-release-check.mjs && node payment-release/scripts/run-tests.mjs && node payment-release/scripts/audit-production-credentials.mjs && npm run build"
 }
