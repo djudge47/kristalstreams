@@ -37,7 +37,7 @@ export function createLiveWorkerContract({env={},store,provider,payments,review,
   if(!['reserved','provider_verified'].includes(a.state))return {state:'reconciliation_required',replayed:true};
   const session=await payments.retrieve(a.sessionId,{expand:['payment_intent.latest_charge']});
   const p=validatePaidSession(session,true,ownerId);verifySettledPaidIntent(session,p,true);
-  if(p.sessionId!==a.sessionId||p.intentId!==a.paymentIntentId)throw Error('live_payment_changed');
+  if(session.client_reference_id!==ownerId||p.userId!==ownerId||p.sessionId!==a.sessionId||p.intentId!==a.paymentIntentId)throw Error('live_payment_changed');
   const login=await store.openLogin(a);
   if(!/^[A-Za-z0-9_.-]{8,64}$/.test(login?.username||'')||!/^[A-Za-z0-9_-]{24,64}$/.test(login?.password||'')||sha(login.username)!==a.usernameHash)throw Error('live_login_binding_changed');
   if(a.state==='provider_verified'){
