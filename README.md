@@ -1,2 +1,1 @@
-# kristal-streams
-# kristal-streams
+Standalone Preview-only database connectivity fixture. Never merge or promote. No Stripe calls, provider operations, customer data retrieval, or writes. The earlier payment fixture remains a separate deployment.

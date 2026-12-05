@@ -1,0 +1,1 @@
+import {mkdir,writeFile} from 'node:fs/promises'; await mkdir('dist',{recursive:true}); await writeFile('dist/index.html','<!doctype html><title>Kristal Streams read-only readiness</title><p>Preview only; no payments or writes. <a href="/api/readiness">Check connection</a></p>');
