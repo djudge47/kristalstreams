@@ -111,13 +111,20 @@ begin
         where c.checkout_session_id=r.checkout_session_id and c.user_id=r.user_id and o.state in ('provider_verified','complete')
           and p.result_expiry=c.new_expiry and o.result_expiry=c.new_expiry and c.connections=r.connections
           and v.expiration_at=c.new_expiry and v.connections_allowed=c.connections and v.package_name=c.package_name)
-        and not exists(select 1 from public.ks_live_paid_fulfillments f join public.ks_live_provisioning_attempts a using(attempt_id)
+        then
+        -- Preserve the legacy renewal path without requiring it to read private new-service tables.
+        if not has_table_privilege(current_user,'public.ks_live_paid_fulfillments','SELECT')
+          or not has_table_privilege(current_user,'public.ks_live_provisioning_attempts','SELECT')
+          or not has_table_privilege(current_user,'public.ks_live_streaming_logins','SELECT')
+          then raise exception 'paid_renewal_completion_binding_required';end if;
+        if not exists(select 1 from public.ks_live_paid_fulfillments f join public.ks_live_provisioning_attempts a using(attempt_id)
           join public.ks_live_streaming_logins l using(attempt_id) join public.iptv_customers v on v.id=f.crm_customer_id
           where f.checkout_session_id=r.checkout_session_id and f.user_id=r.user_id and a.state='credentials_ready'
           and l.checkout_session_id=r.checkout_session_id and l.user_id=r.user_id
           and a.provider_line_id::bigint=v.external_id and a.provider_expires_at=v.expiration_at and v.connections_allowed=r.connections
           and v.source='roomba_live_paid')
         then raise exception 'paid_renewal_completion_binding_required';end if;
+      end if;
     elsif not exists(select 1 from public.ks_setup_review_completions s join public.ks_preview_provisioning_attempts a on a.attempt_id=s.attempt_id
       join public.ks_preview_streaming_logins l on l.attempt_id=a.attempt_id
       where s.checkout_session_id=r.checkout_session_id and s.user_id=r.user_id and a.state='credentials_ready'
@@ -131,6 +138,9 @@ declare a public.ks_live_provisioning_attempts%rowtype; r public.ks_payment_rece
  f public.ks_live_paid_fulfillments%rowtype; d public.ks_live_reseller_dispatches%rowtype; c public.iptv_customers%rowtype; p public.profiles%rowtype;
  u record; route jsonb; customer uuid;
 begin
+ -- Align with the existing receipt recorder: profile before receipt, then attempt and queue.
+ select p0.* into p from public.profiles p0 join public.ks_live_provisioning_attempts a0 on a0.user_id=p0.id where a0.attempt_id=p_attempt_id for update of p0;
+ if not found then raise exception 'verified_live_completion_required';end if;
  select r0.* into r from public.ks_payment_receipts r0 join public.ks_live_provisioning_attempts a0 on a0.checkout_session_id=r0.checkout_session_id where a0.attempt_id=p_attempt_id for update of r0;
  select * into a from public.ks_live_provisioning_attempts where attempt_id=p_attempt_id for update;
  if not found or a.claim_token is distinct from p_claim_token or r.livemode is distinct from true or r.user_id is distinct from a.user_id

@@ -20,6 +20,9 @@ declare a public.ks_live_provisioning_attempts%rowtype; r public.ks_payment_rece
  f public.ks_live_paid_fulfillments%rowtype; d public.ks_live_reseller_dispatches%rowtype; c public.iptv_customers%rowtype; p public.profiles%rowtype;
  u record; route jsonb; customer uuid; ledger_id uuid; prices integer[]; expected_days integer;
 begin
+ -- Align with the existing receipt recorder: profile before receipt, then attempt and queue.
+ select p0.* into p from public.profiles p0 join public.ks_live_provisioning_attempts a0 on a0.user_id=p0.id where a0.attempt_id=p_attempt_id for update of p0;
+ if not found then raise exception 'verified_live_completion_required';end if;
  select r0.* into r from public.ks_payment_receipts r0 join public.ks_live_provisioning_attempts a0 on a0.checkout_session_id=r0.checkout_session_id where a0.attempt_id=p_attempt_id for update of r0;
  select * into a from public.ks_live_provisioning_attempts where attempt_id=p_attempt_id for update;
  if not found or a.claim_token is distinct from p_claim_token or r.livemode is distinct from true or r.user_id is distinct from a.user_id
