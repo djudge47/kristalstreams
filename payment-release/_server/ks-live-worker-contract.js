@@ -1,0 +1,72 @@
+import {createHash,createHmac,timingSafeEqual} from 'node:crypto';
+import {creditUnits} from '../../_server/ks-paid-approval.js';
+import {validatePaidSession} from './ks-payment-validation.js';
+import {verifySettledPaidIntent} from './ks-paid-settlement.js';
+const sha=s=>createHash('sha256').update(s).digest('hex');
+const uuid=s=>typeof s==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
+const positive=s=>typeof s==='string'&&/^[1-9]\d{0,14}$/.test(s);
+const digest=r=>sha(JSON.stringify([r.sessionId,r.ownerId,r.paymentIntentId,r.tier,r.amountCents,r.resellerId,r.packageId,r.packageMonths,r.connections,r.bouquetIds,r.packageFingerprint,r.creditCostUnits]));
+export const liveReviewDigest=digest;
+function checkedReview(r,a){
+ if(r?.state!=='eligible_for_review'||r.readOnly!==true||r.mayDispatch!==false||r.approvalIssued!==false||r.sessionId!==a.sessionId||r.ownerId!==a.ownerId||r.paymentIntentId!==a.paymentIntentId||!positive(r.resellerId)||!positive(r.packageId)||!['bronze','silver','gold','platinum'].includes(r.tier)||!Number.isSafeInteger(r.amountCents)||r.amountCents<=0||![1,3,6,12].includes(r.packageMonths)||!Number.isInteger(r.connections)||r.connections<1||r.connections>5||!Array.isArray(r.bouquetIds)||!r.bouquetIds.length||r.bouquetIds.some(x=>!Number.isSafeInteger(x)||x<=0)||new Set(r.bouquetIds).size!==r.bouquetIds.length||!/^[a-f0-9]{64}$/.test(r.packageFingerprint||'')||!/^[1-9]\d{0,12}$/.test(r.creditCostUnits||'')||!/^(0|[1-9]\d{0,12})$/.test(r.availableCreditUnits||'')||BigInt(r.availableCreditUnits)<BigInt(r.creditCostUnits)||digest(r)!==a.reviewDigest)throw Error('live_review_changed');
+ return r;
+}
+function approval(token,a,r,key,now){
+ if(!Buffer.isBuffer(key)||key.length!==32||typeof token!=='string'||token.length>2048)throw Error('live_approval_required');
+ const [payload,sig,extra]=token.split('.');
+ if(extra!==undefined||!/^[A-Za-z0-9_-]+$/.test(payload||'')||!/^[a-f0-9]{64}$/.test(sig||''))throw Error('live_approval_required');
+ const expected=createHmac('sha256',key).update('ks-live-worker-v1\0'+payload).digest();
+ if(!timingSafeEqual(expected,Buffer.from(sig,'hex')))throw Error('live_approval_required');
+ const x=JSON.parse(Buffer.from(payload,'base64url').toString('utf8'));
+ if(x.purpose!=='one-new-live-line'||x.attemptId!==a.attemptId||x.reviewDigest!==a.reviewDigest||x.costUnits!==r.creditCostUnits||x.balanceUnits!==r.availableCreditUnits||!uuid(x.approverId)||!uuid(x.nonce)||!Number.isSafeInteger(x.expires)||x.expires<=now||x.expires>now+120000)throw Error('live_approval_changed_or_expired');
+ return {...x,approvalHash:sha(token)};
+}
+function checkLine(line,r,login,now){
+ if(!positive(line?.id)||line.username!==login.username||line.passwordVerified!==true||line.resellerId!==r.resellerId||line.packageId!==r.packageId||line.connections!==r.connections||line.trial!==false||line.enabled!==true||line.adminEnabled!==true||JSON.stringify(line.bouquetIds)!==JSON.stringify(r.bouquetIds)||!Number.isFinite(Date.parse(line.expiresAt))||Date.parse(line.expiresAt)<now+r.packageMonths*27*86400000||Date.parse(line.expiresAt)>now+r.packageMonths*32*86400000)throw Error('provider_result_requires_review');
+ return line;
+}
+// Fixture-only orchestration contract. No live transport, RPC implementation,
+// approval issuer, scheduler or HTTP route. Never wire a production adapter until
+// the durable shared-reseller lock, reservation, encrypted login and commit are verified.
+export function createLiveWorkerContract({env={},store,provider,payments,review,approvalKey,now=Date.now}={}){
+ return async function run({attemptId,ownerId,approvalToken}={}){
+  if(env.KS_LIVE_WORKER_SIMULATION!=='true'||env.VERCEL_ENV!=='preview'||!uuid(attemptId)||!uuid(ownerId))throw Error('live_worker_locked');
+  const a=await store.load(attemptId,ownerId);
+  if(!a||a.attemptId!==attemptId||a.ownerId!==ownerId||!/^cs_live_[A-Za-z0-9]+$/.test(a.sessionId||'')||!/^pi_[A-Za-z0-9]+$/.test(a.paymentIntentId||'')||!uuid(a.claimToken))throw Error('live_attempt_unavailable');
+  if(a.state==='credentials_ready')return {state:'credentials_ready',replayed:true};
+  if(!['reserved','provider_verified'].includes(a.state))return {state:'reconciliation_required',replayed:true};
+  const session=await payments.retrieve(a.sessionId,{expand:['payment_intent.latest_charge']});
+  const p=validatePaidSession(session,true,ownerId);verifySettledPaidIntent(session,p,true);
+  if(p.sessionId!==a.sessionId||p.intentId!==a.paymentIntentId)throw Error('live_payment_changed');
+  const login=await store.openLogin(a);
+  if(!/^[A-Za-z0-9_.-]{8,64}$/.test(login?.username||'')||!/^[A-Za-z0-9_-]{24,64}$/.test(login?.password||'')||sha(login.username)!==a.usernameHash)throw Error('live_login_binding_changed');
+  if(a.state==='provider_verified'){
+   // No approval or new balance requirement for local completion; reverify saved
+   // provider line and payment. Store must atomically recheck eligibility/conflicts.
+   const r=a.savedReview;
+   if(!r||digest(r)!==a.reviewDigest||r.amountCents!==p.cents||r.tier!==p.tier||r.connections!==p.connections||r.paymentIntentId!==p.intentId)throw Error('saved_review_changed');
+   const line=checkLine(await provider.line(a.providerLineId,login),r,login,now());
+   if(line.id!==a.providerLineId||Date.parse(line.expiresAt)!==Date.parse(a.providerExpiresAt))throw Error('saved_provider_result_changed');
+   try{if(await store.complete(a,login.username)!==true)throw Error('completion_failed');}catch{return {state:'completion_pending',replayed:true};}
+   return {state:'credentials_ready',replayed:true};
+  }
+  const r=checkedReview(await review({sessionId:a.sessionId,ownerId}),a);
+  if(r.tier!==p.tier||r.connections!==p.connections||r.amountCents!==p.cents)throw Error('live_review_changed');
+  const grant=approval(approvalToken,a,r,approvalKey,now());
+  // begin must atomically claim an immutable attempt and one shared reseller lock.
+  // A lost reply is not permission to dispatch. No automatic retries.
+  try{if(await store.begin(a,grant,r)!==true)return {state:'reconciliation_required',replayed:true};}catch{return {state:'reconciliation_required',replayed:true};}
+  let line;
+  try{
+   approval(approvalToken,a,r,approvalKey,now());
+   const created=checkLine(await provider.create(r,login),r,login,now());
+   line=checkLine(await provider.line(created.id,login),r,login,now());
+   if(line.id!==created.id||Date.parse(line.expiresAt)!==Date.parse(created.expiresAt))throw Error('provider_result_changed');
+   const account=await provider.account();
+   if(String(account?.id)!==r.resellerId||creditUnits(account.credits)!==BigInt(r.availableCreditUnits)-BigInt(r.creditCostUnits))throw Error('provider_credit_mismatch');
+   if(await store.verified(a,line,r)!==true)throw Error('provider_result_not_saved');
+  }catch{try{await store.markUncertain(a);}catch{}return {state:'reconciliation_required',replayed:false};}
+  try{if(await store.complete(a,login.username)!==true)throw Error('completion_failed');}catch{return {state:'completion_pending',replayed:false};}
+  return {state:'credentials_ready',replayed:false};
+ };
+}

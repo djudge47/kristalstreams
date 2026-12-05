@@ -39,6 +39,6 @@ export function createLiveProvisioningReview({admin,payments,provider,now=Date.n
   const selected=validateMappedPackage(entry,snapshot.packages.find(v=>v.id===entry?.provider.id));
   const cost=creditUnits(selected.credits),balance=creditUnits(snapshot.account.credits);
   if(cost<=0n||balance<cost)throw Error('insufficient_credits');
-  return {state:'eligible_for_review',readOnly:true,mayDispatch:false,approvalIssued:false,paymentWrites:0,databaseWrites:0,providerWrites:0,sessionId,ownerId,packageId:selected.id,packageMonths:selected.duration.count,connections:selected.maxConnections,packageFingerprint:entry.provider.fingerprint,creditCostUnits:String(cost),availableCreditUnits:String(balance)};
+  return {state:'eligible_for_review',readOnly:true,mayDispatch:false,approvalIssued:false,paymentWrites:0,databaseWrites:0,providerWrites:0,sessionId,ownerId,paymentIntentId:payment.intentId,tier:payment.tier,amountCents:payment.cents,resellerId:String(snapshot.account.id),bouquetIds:selected.bouquetIds,packageId:selected.id,packageMonths:selected.duration.count,connections:selected.maxConnections,packageFingerprint:entry.provider.fingerprint,creditCostUnits:String(cost),availableCreditUnits:String(balance)};
  };
 }
