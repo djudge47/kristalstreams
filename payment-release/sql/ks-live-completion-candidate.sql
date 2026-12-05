@@ -123,7 +123,7 @@ begin
       where s.checkout_session_id=r.checkout_session_id and s.user_id=r.user_id and a.state='credentials_ready'
         and l.user_id=r.user_id and l.checkout_session_id=r.checkout_session_id) then raise exception 'review_completion_binding_required';end if;
   end if;return new;
-end; $function$
+end; $function$;
 
 create function public.ks_commit_live_paid_setup(p_attempt_id uuid,p_claim_token uuid,p_username text) returns jsonb
 language plpgsql security invoker set search_path='' as $$
