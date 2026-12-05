@@ -46,5 +46,5 @@
     "deploymentEnabled": false
   },
   "installCommand": "npm ci --ignore-scripts --no-audit --no-fund && npm install --save-dev --save-exact --ignore-scripts --no-audit --no-fund @types/node@24.10.1",
-  "buildCommand": "node scripts/ks-customer-access-release-check.mjs && npm run build"
+  "buildCommand": "node scripts/ks-customer-access-release-check.mjs && node payment-release/scripts/test-ks-live-receipt-candidate.mjs && node payment-release/scripts/test-ks-live-webhook-candidate.mjs && node payment-release/scripts/test-ks-payment-preview-adapter.mjs && node payment-release/scripts/test-ks-stripe-sdk.mjs && node payment-release/scripts/test-ks-production-webhook.mjs && npm run build"
 }
