@@ -1,0 +1,4 @@
+export const liveCredentialDashboardEnabled:boolean;
+export type CredentialView={kind:'idle'|'checking'|'revealing'|'error'|'signed_out'|'unavailable'}|{kind:'ready';expiresAt:string}|{kind:'revealed';expiresAt:string;login:{username:string;password:string}};
+export function parseLiveCredentialResponse(raw:unknown,accountId:string,reference:string,reveal:boolean,now?:number):{expiresAt:string;login?:{username:string;password:string}};
+export function createLiveCredentialView(options:{accountId:string;reference:string;getSession:()=>Promise<{accountId:string;token:string}|null>;fetcher:typeof fetch;publish:(state:CredentialView)=>void;visible?:()=>boolean;now?:()=>number;setTimer?:typeof setTimeout;clearTimer?:typeof clearTimeout}):{check:()=>Promise<void>;reveal:()=>Promise<void>;hide:()=>void;invalidate:()=>void;dispose:()=>void};
