@@ -5,6 +5,10 @@ const app=await read('src/App.tsx'),sup=await read('src/lib/supabase.ts'),stripe
 for(const p of ['checkout','recovery-checkout','payment-success'])assert(app.includes('<Route path="'+p+'" element={<PaymentUnavailable />} />'));
 assert(!sup.includes("url.pathname === '/functions/v1/recovery-package-checkout'"));assert(!sup.includes("url.pathname === '/functions/v1/recovery-sandbox-checkout'"));
 assert(stripe.includes('checkoutIntentEnabled=false')&&stripe.includes('checkoutIntentLive=false'));assert(!stripe.includes('.invoke(')&&!stripe.includes('location.assign'));
-assert(config.git.deploymentEnabled===false);assert(config.routes[0].status===403&&config.routes[0].src==='^/api(?:/.*)?$');assert(!config.buildCommand.includes('VITE_KS_NEW_SERVICE_SANDBOX=1'));
+assert(config.git.deploymentEnabled===false);assert(config.routes[0].status===403&&config.routes[0].src==='^/api(?:$|/(?!ks-stripe-webhook$).*));assert(!config.buildCommand.includes('VITE_KS_NEW_SERVICE_SANDBOX=1'));
+const api=await readdir('api').catch(e=>{if(e.code==='ENOENT')return [];throw e;});assert.deepEqual(api.sort(),['ks-stripe-webhook.js'],'Only the locked webhook endpoint may be registered');
+const route=new RegExp(config.routes[0].src); for(const path of ['/api','/api/','/api/provision','/api/ks-create-checkout','/api/ks-stripe-webhook/','/api/ks-stripe-webhook.js'])assert(route.test(path),path); assert(!route.test('/api/ks-stripe-webhook'));
+console.log('PASS: customer-access release checkout locked; only locked webhook API; no provisioning API; automatic deployments disabled');
+);assert(!config.buildCommand.includes('VITE_KS_NEW_SERVICE_SANDBOX=1'));
 const api=await readdir('api').catch(e=>{if(e.code==='ENOENT')return [];throw e;});assert(api.length===0,'API routes must remain absent');
 console.log('PASS: customer-access release checkout locked; no provisioning API; automatic deployments disabled');
