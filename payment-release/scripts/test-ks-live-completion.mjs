@@ -51,4 +51,16 @@ await check('one atomic completion with CRM, owner link, encrypted login binding
 await check('lost completion acknowledgement replays without duplicate rows',async()=>{const before=await snapshot();assert.equal((await commit())[0].result.replayed,true);assert.deepEqual(await snapshot(),before);});
 await check('completion history and queue cannot be reset',async()=>{await assert.rejects(()=>db.exec("delete from public.ks_live_streaming_logins"),/history_immutable/);await assert.rejects(()=>db.exec("update public.ks_live_paid_fulfillments set credit_cost_units=1"),/history_immutable/);await assert.rejects(()=>db.exec("update public.ks_setup_order_queue set fulfillment_status='awaiting_activation'"),/cannot_be_reset/);});
 console.log('PASS '+n+' isolated live CRM completion checks; no production writes');
+await db.exec(await read('ks-live-credential-candidate.sql'));
+let credentialChecks=0;
+async function credentialCheck(name,fn){await fn();credentialChecks++;console.log('PASS '+name);}
+const getLogin=async(user=uid,session=sid,reveal=false)=>(await q("select public.ks_read_live_streaming_login('"+user+"','"+session+"',"+reveal+") as result"))[0].result;
+await credentialCheck('credential RPC has no browser or service execution grant',async()=>{for(const role of ['anon','authenticated','service_role'])assert.equal((await q("select has_function_privilege('"+role+"','public.ks_read_live_streaming_login(uuid,text,boolean)','EXECUTE') as v"))[0].v,false);});
+await credentialCheck('current owner availability omits envelope and reveal returns encrypted binding',async()=>{const available=await getLogin();assert.equal(available.accountId,uid);assert.equal(available.reference,sid);assert.equal(available.attemptId,aid);assert.equal(available.usernameHash,hash);assert(!Object.hasOwn(available,'envelope'));assert.deepEqual((await getLogin(uid,sid,true)).envelope,JSON.parse(env));});
+await credentialCheck('other owner and other order cannot retrieve',async()=>{assert.equal(await getLogin(admin,sid,true),null);assert.equal(await getLogin(uid,'cs_live_Other',true),null);});
+await credentialCheck('changed auth confirmation blocks retrieval',async()=>{await db.exec("begin;update auth.users set email_confirmed_at=now()+interval '1 day' where id='"+uid+"'");try{assert.equal(await getLogin(uid,sid,true),null);}finally{await db.exec('rollback');}});
+await credentialCheck('disabled CRM account blocks retrieval',async()=>{await db.exec("begin;update public.iptv_customers set account_status='disabled'");try{assert.equal(await getLogin(uid,sid,true),null);}finally{await db.exec('rollback');}});
+await credentialCheck('changed CRM expiry or username blocks retrieval',async()=>{for(const patch of ["expiration_at=now()-interval '1 day'","username='ks_changed_user'"]){await db.exec("begin;update public.iptv_customers set "+patch);try{assert.equal(await getLogin(uid,sid,true),null);}finally{await db.exec('rollback');}}});
+await credentialCheck('removed portal link blocks retrieval',async()=>{await db.exec("begin;delete from public.ks_crm_portal_links");try{assert.equal(await getLogin(uid,sid,true),null);}finally{await db.exec('rollback');}});
+console.log('PASS '+credentialChecks+' isolated SQL credential access checks; no real account data');
 }finally{await db.close();}
