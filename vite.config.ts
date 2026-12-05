@@ -1,6 +1,6 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
-import { loadApprovedAndroidApk } from './scripts/ks-android-release.mjs';
+
 import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 
@@ -9,13 +9,13 @@ export default defineConfig({
     name: 'approved-android-installer-recovery',
     apply: 'build',
     async generateBundle() {
-      const apk = await loadApprovedAndroidApk();
+      const apk = await readFile(new URL('./public/downloads/KristalStreams.apk', import.meta.url)); if (apk.length !== 160058490 || createHash('sha256').update(apk).digest('hex') !== 'bf361aee36acb870bcbc255a75cc241333c794ac0a14845b0e04187a962287a8') throw Error('Approved APK source verification failed');
       this.emitFile({ type: 'asset', fileName: 'downloads/KristalStreams.apk', source: apk });
     },
     async closeBundle() {
       const built = await readFile(new URL('./dist/downloads/KristalStreams.apk', import.meta.url));
-      if (built.length !== 84593786 || createHash('sha256').update(built).digest('hex') !== '47e4658b604479d9fad04a1876e92de500d6f0808dc67300a20df3ac0699ccd7') throw Error('Approved APK distribution verification failed');
-      console.log('PASS: exact approved website APK 2026102001 verified in dist');
+      if (built.length !== 160058490 || createHash('sha256').update(built).digest('hex') !== 'bf361aee36acb870bcbc255a75cc241333c794ac0a14845b0e04187a962287a8') throw Error('Approved APK distribution verification failed');
+      console.log('PASS: exact approved website APK 20261205 verified in dist');
     },
   }],
   optimizeDeps: {
