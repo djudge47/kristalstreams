@@ -37,7 +37,7 @@ begin
  select k.email_at_link,k.confirmed_at_link,k.user_id into link from public.ks_crm_portal_links k where k.customer_id=b.customer_id;
  if not found or profile_row.subscription_status is distinct from 'active' or profile_row.subscription_tier is distinct from r.tier
  or profile_row.subscription_expires_at is distinct from b.service_expires_at or profile_row.connections_allowed is distinct from r.connections
- or profile_row.stripe_payment_intent_id is distinct from b.payment_intent_id or r.livemode is distinct from true or r.user_id is distinct from profile_row.id
+ or profile_row.stripe_checkout_session_id is distinct from b.checkout_session_id or profile_row.stripe_payment_intent_id is distinct from b.payment_intent_id or r.livemode is distinct from true or r.user_id is distinct from profile_row.id
  or a.state is distinct from 'credentials_ready' or b.service_expires_at<=clock_timestamp()
  or u.is_anonymous is distinct from false or u.email_confirmed_at is null or link.user_id is distinct from profile_row.id
  or link.email_at_link is distinct from lower(btrim(u.email)) or link.confirmed_at_link is distinct from u.email_confirmed_at
@@ -53,7 +53,7 @@ begin
  'Need help? Visit https://www.kristalstream.com/support. Do not pay again for this order.');
  insert into public.ks_live_confirmation_outbox(checkout_session_id,user_id,recipient,payload)
  values(b.checkout_session_id,b.user_id,lower(btrim(u.email)),jsonb_build_object('from','Kristal Streams <noreply@kristalstream.com>','to',jsonb_build_array(lower(btrim(u.email))),'subject','Your Kristal Streams service is ready','text',msg));
- return new;
+ return;
 end; $$;
 create function public.ks_prepare_live_confirmation(p_session text) returns jsonb language plpgsql security invoker set search_path='' as $$
 declare o public.ks_live_confirmation_outbox%rowtype; u record; p public.profiles%rowtype;
