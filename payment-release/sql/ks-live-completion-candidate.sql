@@ -75,8 +75,8 @@ create or replace function public.ks_guard_live_dispatch() returns trigger langu
 declare a public.ks_live_provisioning_attempts%rowtype;
 begin
  if tg_op='DELETE' then
-  if not exists(select 1 from public.ks_live_provisioning_attempts a join public.ks_live_paid_fulfillments f using(attempt_id) join public.ks_live_streaming_logins l using(attempt_id) join public.ks_setup_order_queue q on q.checkout_session_id=f.checkout_session_id
-   where a.attempt_id=old.attempt_id and a.state='credentials_ready' and q.fulfillment_status='setup_complete' and f.approval_hash=old.approval_hash and f.user_id=a.user_id and l.user_id=a.user_id and l.checkout_session_id=a.checkout_session_id)
+  if not exists(select 1 from public.ks_live_provisioning_attempts stored_attempt join public.ks_live_paid_fulfillments f using(attempt_id) join public.ks_live_streaming_logins l using(attempt_id) join public.ks_setup_order_queue q on q.checkout_session_id=f.checkout_session_id
+   where stored_attempt.attempt_id=old.attempt_id and stored_attempt.state='credentials_ready' and q.fulfillment_status='setup_complete' and f.approval_hash=old.approval_hash and f.user_id=stored_attempt.user_id and l.user_id=stored_attempt.user_id and l.checkout_session_id=stored_attempt.checkout_session_id)
   then raise exception 'live_dispatch_remains_locked_until_atomic_completion'; end if;
   return old;
  end if;
