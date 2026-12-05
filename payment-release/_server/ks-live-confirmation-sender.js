@@ -1,0 +1,24 @@
+// Simulation only; no registered route or live transport.
+export function createLiveConfirmationSender({env={},admin,send,now=Date.now}={}){
+ return async(session)=>{
+  const fail=status=>({status});
+  if(env.VERCEL_ENV!=='preview'||env.KS_LIVE_EMAIL_SIMULATION!=='true')return fail('locked');
+  if(typeof session!=='string'||session.length>200||!/^cs_live_[A-Za-z0-9]+$/.test(session))return fail('invalid');
+  try{
+   const {data:r,error}=await admin.rpc('ks_prepare_live_confirmation',{p_session:session});
+   if(error)throw Error('prepare_failed');
+   if(['not_ready','requires_review','sent'].includes(r?.status))return fail(r.status);
+   const p=r?.payload,started=Date.parse(r?.firstAttemptAt);
+   if(r?.status!=='prepared'||r.reference!==session||typeof r.recipient!=='string'||r.recipient.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(r.recipient)
+     ||!Number.isFinite(started)||started>now()||now()-started>=23*3600000
+     ||!p||Object.keys(p).sort().join(',')!=='from,subject,text,to'||p.from!=='Kristal Streams <noreply@kristalstream.com>'
+     ||!Array.isArray(p.to)||p.to.length!==1||p.to[0]!==r.recipient||p.subject!=='Your Kristal Streams service is ready'
+     ||typeof p.text!=='string'||p.text.length>2048||!p.text.includes('https://www.kristalstream.com/dashboard'))return fail('requires_review');
+   const result=await send({payload:p,idempotencyKey:'ks-live-confirmation/v1/'+session});
+   if(typeof result?.id!=='string'||!/^[A-Za-z0-9_-]{1,200}$/.test(result.id))throw Error('not_confirmed');
+   const saved=await admin.rpc('ks_finish_live_confirmation',{p_session:session,p_email_id:result.id});
+   if(saved.error||saved.data?.status!=='sent'||saved.data.reference!==session)throw Error('receipt_not_saved');
+   return fail('sent');
+  }catch{return fail('retry_notification_only');}
+ };
+}
