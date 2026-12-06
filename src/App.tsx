@@ -3,7 +3,7 @@ import { BrowserRouter as Router, Navigate, Route, Routes } from 'react-router-d
 import InstallPrompt from './components/InstallPrompt';
 import Layout from './components/Layout';
 import NotFound from './pages/NotFound';
-import {checkoutReviewEnabled,checkoutUiEnabled} from './lib/liveCheckoutFlags';
+import {checkoutReviewEnabled,checkoutUiEnabled,pilotCheckoutUiEnabled,paymentStatusUiEnabled} from './lib/liveCheckoutFlags';
 
 function lazyRetry(importFn: () => Promise<{ default: ComponentType }>) {
   return lazy(async () => {
@@ -163,7 +163,8 @@ function App() {
             <Route path="pricing/platinum" element={<P.PlatinumPlan />} />
             <Route path="checkout" element={checkoutReviewEnabled||checkoutUiEnabled?<P.LiveCheckoutReview />:<PaymentUnavailable />} />
             <Route path="recovery-checkout" element={<PaymentUnavailable />} />
-            <Route path="payment-success" element={checkoutReviewEnabled?<P.LivePaymentReturn />:<PaymentUnavailable />} />
+            <Route path="pilot-checkout" element={checkoutReviewEnabled||pilotCheckoutUiEnabled?<P.LiveCheckoutReview pilot />:<PaymentUnavailable />} />
+            <Route path="payment-success" element={checkoutReviewEnabled||paymentStatusUiEnabled?<P.LivePaymentReturn />:<PaymentUnavailable />} />
             <Route path="support" element={<P.Support />} />
             <Route path="knowledge-base" element={<P.KnowledgeBase />} />
             <Route path="free-trial" element={<RecoveryUnavailable />} />

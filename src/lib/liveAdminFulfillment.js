@@ -2,7 +2,8 @@
 const uuid=s=>typeof s==='string'&&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(s);
 const ref=s=>typeof s==='string'&&s.length<=200&&/^cs_live_[A-Za-z0-9]+$/.test(s);
 const units=s=>typeof s==='string'&&/^[1-9][0-9]{0,12}$/.test(s);
-export const liveAdminFulfillmentEnabled=false;
+import {livePilotUiEnabled} from '../../_shared/ks-pilot-ui.js';
+export const liveAdminFulfillmentEnabled=livePilotUiEnabled;
 export function reviewApproval(review,confirmation){
  if(!uuid(review?.attemptId)||!uuid(review.ownerId)||! /^[a-f0-9]{64}$/.test(review.reviewDigest||'')||!units(review.costUnits)||!units(review.balanceUnits)||BigInt(review.balanceUnits)<BigInt(review.costUnits)||review.mayDispatch!==false||review.confirmation!=='SPEND '+review.costUnits+' MICRO CREDITS'||confirmation!==review.confirmation)throw Error('Exact credit approval required.');
  return {attemptId:review.attemptId,ownerId:review.ownerId,reviewDigest:review.reviewDigest,costUnits:review.costUnits,balanceUnits:review.balanceUnits,confirmation};

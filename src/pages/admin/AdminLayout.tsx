@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
+import {liveAdminFulfillmentEnabled} from '../../lib/liveAdminFulfillment.js';
 import { unavailableAdminModule } from '../../lib/admin-modules';
 import {
   LayoutDashboard, Users, TicketCheck, List,
@@ -13,7 +14,7 @@ const navItems = [
   { path: '/admin', label: 'Dashboard', icon: LayoutDashboard, exact: true },
   { path: '/admin/roomba', label: 'Roomba Connection', icon: Wifi },
   { path: '/admin/setup', label: 'Prepare Setup', icon: List },
-  ...(import.meta.env.VITE_KS_CHECKOUT_SCREEN_REVIEW==='1'?[{path:'/admin/live-fulfillment',label:'Live Fulfillment (locked)',icon:List}]:[]),
+  ...(liveAdminFulfillmentEnabled||import.meta.env.VITE_KS_CHECKOUT_SCREEN_REVIEW==='1'?[{path:'/admin/live-fulfillment',label:liveAdminFulfillmentEnabled?'Live Fulfillment':'Live Fulfillment (locked)',icon:List}]:[]),
   { path: '/admin/crm', label: 'Customer Workspace', icon: Users, exact: true },
   { path: '/admin/tickets', label: 'Support Tickets', icon: TicketCheck },
   { path: '/admin/modules', label: 'Unavailable Modules', icon: HelpCircle },

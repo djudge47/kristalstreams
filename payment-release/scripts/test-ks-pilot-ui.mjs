@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {pilotUiActive,livePilotUiEnabled,pilotOrder} from '../../_shared/ks-pilot-ui.js';
+import {checkedNewOrder} from '../../src/lib/liveCheckoutClient.js';
+import {readFile} from 'node:fs/promises';
+assert.equal(livePilotUiEnabled,false);
+const production={PROD:true,MODE:'production',VITE_KS_LIVE_PILOT_UI:'1'};
+for(const env of [{},{...production,PROD:false},{...production,MODE:'development'},{...production,VITE_KS_LIVE_PILOT_UI:'0'},{...production,VITE_KS_CHECKOUT_SCREEN_REVIEW:'1'}])assert.equal(pilotUiActive(env),false);
+assert.equal(pilotUiActive(production),true);
+console.log('PASS pilot browser gate defaults locked and requires exact build flag');
+assert.deepEqual(checkedNewOrder(pilotOrder),{plan:'bronze',connections:1,interval:'monthly',price:20});assert(Object.isFrozen(pilotOrder));
+console.log('PASS fixed Bronze pilot order uses retail pricing');
+const page=await readFile(new URL('../../src/pages/LiveCheckoutReview.tsx',import.meta.url),'utf8');
+assert(page.includes('checkedNewOrder(pilot?pilotOrder:state)'));assert(page.includes('pilot?pilotCheckoutUiEnabled:checkoutUiEnabled'));assert(page.includes('!enabled||!order||!confirmed'));
+console.log('PASS separate pilot route uses fixed order and explicit customer confirmation');
+const app=await readFile(new URL('../../src/App.tsx',import.meta.url),'utf8');
+assert(app.includes('checkoutReviewEnabled||checkoutUiEnabled?<P.LiveCheckoutReview />:<PaymentUnavailable />'));assert(app.includes('checkoutReviewEnabled||pilotCheckoutUiEnabled?<P.LiveCheckoutReview pilot />:<PaymentUnavailable />'));
+console.log('PASS general purchase route remains separately locked');
