@@ -3,6 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 import { createLiveWebhookCandidate } from './ks-live-webhook-candidate.js';
 import { createLiveBindingReader } from './ks-preview-payment-adapter.js';
 import { verifiedCheckoutIntent } from '../../_server/ks-checkout-intent.js';
+import {automaticProductionEnabled} from './ks-live-worker-contract.js';
 const target='https://jvmaliylbifeboxavrox.supabase.co';
 export function createReleaseCore({enabled=false,stripe,admin,signingSecret}={}){
  if(enabled!==true)return createLiveWebhookCandidate();
@@ -19,8 +20,24 @@ export function createReleaseCore({enabled=false,stripe,admin,signingSecret}={})
 export function releaseEnabled(env=process.env){
  return env.VERCEL_ENV==='production'&&env.KS_LIVE_RECEIPT_WEBHOOK_ENABLED==='true';
 }
-// Unregistered handler. Existing production routing denies every /api path.
-// No checkout creation, notification, provider dispatch or legacy activation.
+// A successfully recorded receipt is the only webhook result allowed to wake
+// the automatic worker. The durable queue, independent settlement review,
+// claim and standing-policy gates remain the authority for any dispatch.
+// Receipt-only mode, invalid signatures and unpaid events never wake it.
+export async function wakeAfterVerifiedReceipt({env=process.env,result,run=async()=>{
+ const {createProductionAutomaticRuntime}=await import('./ks-auto-production-runtime.js');
+ return createProductionAutomaticRuntime({env})();
+}}={}){
+ if(!automaticProductionEnabled(env)||result?.status!==200||result.body?.code!=='receipt_recorded')return {state:'not_triggered'};
+ try{
+  const response=await run();
+  const allowed=['locked','configuration_locked','no_order','completed','requires_review','notification_pending','completion_pending'];
+  return {state:allowed.includes(response?.state)?response.state:'requires_review'};
+ }catch{return {state:'requires_review'};}
+}
+// Receipt recording is durable before any worker invocation. An uncertain
+// worker result must not change a successful payment receipt into a new charge.
+
 export default async function productionWebhook(req,res){
  const reply=(status,code)=>res.status(status).json({code});
  res.setHeader('Cache-Control','no-store');
@@ -38,6 +55,8 @@ export default async function productionWebhook(req,res){
   const admin=createClient(target,adminKey,{auth:{persistSession:false,autoRefreshToken:false}});
   const core=createReleaseCore({enabled:true,stripe,admin,signingSecret});
   const result=await core({method:req.method,rawBody:Buffer.concat(chunks,size),signature:signatures[0]});
+  const wake=await wakeAfterVerifiedReceipt({result});
+  if(wake.state!=='not_triggered')console.log('Automatic receipt wake: '+wake.state);
   return reply(result.status,result.body.code);
  }catch{return reply(503,'payment_requires_review');}
 }
