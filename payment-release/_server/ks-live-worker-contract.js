@@ -28,9 +28,9 @@ function checkLine(line,r,login,now){
 // Fixture-only orchestration contract. No live transport, RPC implementation,
 // approval issuer, scheduler or HTTP route. Never wire a production adapter until
 // the durable shared-reseller lock, reservation, encrypted login and commit are verified.
-export function createLiveWorkerContract({env={},store,provider,payments,review,approvalKey,now=Date.now}={}){
- return async function run({attemptId,ownerId,approvalToken}={}){
-  if(env.KS_LIVE_WORKER_SIMULATION!=='true'||env.VERCEL_ENV!=='preview'||!uuid(attemptId)||!uuid(ownerId))throw Error('live_worker_locked');
+function createWorker({enabled,production=false,store,provider,payments,review,approvalKey,now=Date.now}={}){
+ return async function run({attemptId,ownerId,approvalToken,approverId}={}){
+  if(!enabled()||!uuid(attemptId)||!uuid(ownerId)||(production&&!uuid(approverId)))throw Error('live_worker_locked');
   const a=await store.load(attemptId,ownerId);
   if(!a||a.attemptId!==attemptId||a.ownerId!==ownerId||!/^cs_live_[A-Za-z0-9]+$/.test(a.sessionId||'')||!/^pi_[A-Za-z0-9]+$/.test(a.paymentIntentId||'')||!uuid(a.claimToken))throw Error('live_attempt_unavailable');
   if(a.state==='credentials_ready')return {state:'credentials_ready',replayed:true};
@@ -53,11 +53,21 @@ export function createLiveWorkerContract({env={},store,provider,payments,review,
   const r=checkedReview(await review({sessionId:a.sessionId,ownerId}),a);
   if(r.tier!==p.tier||r.connections!==p.connections||r.amountCents!==p.cents)throw Error('live_review_changed');
   const grant=approval(approvalToken,a,r,approvalKey,now());
+  if(production&&grant.approverId!==approverId)throw Error('live_approval_operator_changed');
   // begin must atomically claim an immutable attempt and one shared reseller lock.
   // A lost reply is not permission to dispatch. No automatic retries.
   try{if(await store.begin(a,grant,r)!==true)return {state:'reconciliation_required',replayed:true};}catch{return {state:'reconciliation_required',replayed:true};}
   let line;
   try{
+   if(production){
+    if(!enabled())throw Error('live_worker_locked');
+    const latest=await payments.retrieve(a.sessionId,{expand:['payment_intent.latest_charge']});
+    const fresh=validatePaidSession(latest,true,ownerId);verifySettledPaidIntent(latest,fresh,true);
+    if(latest.client_reference_id!==ownerId||fresh.sessionId!==a.sessionId||fresh.intentId!==a.paymentIntentId||fresh.cents!==p.cents||fresh.tier!==p.tier||fresh.connections!==p.connections)throw Error('live_payment_changed');
+    const balance=await provider.account();
+    if(String(balance?.id)!==r.resellerId||creditUnits(balance.credits)!==BigInt(r.availableCreditUnits))throw Error('live_balance_changed');
+    if(!enabled())throw Error('live_worker_locked');
+   }
    approval(approvalToken,a,r,approvalKey,now());
    const created=checkLine(await provider.create(r,login),r,login,now());
    line=checkLine(await provider.line(created.id,login),r,login,now());
@@ -70,3 +80,8 @@ export function createLiveWorkerContract({env={},store,provider,payments,review,
   return {state:'credentials_ready',replayed:false};
  };
 }
+
+export function createLiveWorkerContract({env={},...deps}={}){return createWorker({...deps,enabled:()=>env.VERCEL_ENV==='preview'&&env.KS_LIVE_WORKER_SIMULATION==='true'});}
+export function liveExecutionEnabled(env){return env.VERCEL_ENV==='production'&&env.KS_LIVE_WORKER_ENABLED==='true'&&env.KS_LIVE_EXECUTION_STORE_ENABLED==='true'&&env.KS_LIVE_PROVIDER_READ_ENABLED==='true'&&env.KS_LIVE_PROVIDER_WRITE_ENABLED==='true'&&env.KS_LIVE_PAYMENTS_ENABLED==='false'&&env.KS_LIVE_RECEIPT_ONLY_ENABLED==='true';}
+// Internal production candidate, not registered as an HTTP route or scheduler.
+export function createProductionLiveWorker({env={},...deps}={}){return createWorker({...deps,production:true,enabled:()=>liveExecutionEnabled(env)});}

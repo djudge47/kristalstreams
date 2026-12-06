@@ -1,5 +1,5 @@
 import {createHash,randomUUID} from 'node:crypto';
-import {liveReviewDigest} from './ks-live-worker-contract.js';
+import {liveReviewDigest,liveExecutionEnabled} from './ks-live-worker-contract.js';
 import {generateStreamingLogin,sealStreamingLogin,openStreamingLogin} from './ks-live-login-envelope.js';
 const sha=s=>createHash('sha256').update(s).digest('hex');
 const uuid=s=>typeof s==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
@@ -15,10 +15,10 @@ function validReview(r){
  return r?.state==='eligible_for_review'&&r.readOnly===true&&r.mayDispatch===false&&r.approvalIssued===false&&uuid(r.ownerId)&&/^cs_live_[A-Za-z0-9]+$/.test(r.sessionId||'')&&r.sessionId.length<=200&&/^pi_[A-Za-z0-9]+$/.test(r.paymentIntentId||'')&&positive(r.resellerId)&&positive(r.packageId)&&['bronze','silver','gold','platinum'].includes(r.tier)&&Number.isSafeInteger(r.amountCents)&&r.amountCents>0&&[1,3,6,12].includes(r.packageMonths)&&Number.isInteger(r.connections)&&r.connections>=1&&r.connections<=5&&Array.isArray(r.bouquetIds)&&r.bouquetIds.length>0&&r.bouquetIds.length<=2000&&r.bouquetIds.every(x=>Number.isInteger(x)&&x>0&&x<=2147483647)&&new Set(r.bouquetIds).size===r.bouquetIds.length&&/^[a-f0-9]{64}$/.test(r.packageFingerprint||'')&&money(r.creditCostUnits)&&money(r.availableCreditUnits)&&BigInt(r.availableCreditUnits)>=BigInt(r.creditCostUnits);
 }
 // Simulation only. The injected RPC client must be a fixture; no route or role grant.
-export function createLiveExecutionStore({env={},client}={}){
- if(env.VERCEL_ENV!=='preview'||env.KS_LIVE_STORE_SIMULATION!=='true')throw Error('live_store_locked');
+function storeCore({env,client,enabled}){
+ if(!enabled())throw Error('live_store_locked');
  const keys=keyEnv(env);
- const rpc=async(name,args)=>{const result=await client.rpc(name,args);if(result.error)throw Error('live_storage_unavailable');return result.data;};
+ const rpc=async(name,args)=>{if(!enabled())throw Error('live_store_locked');const result=await client.rpc(name,args);if(result.error)throw Error('live_storage_unavailable');return result.data;};
  const claim=a=>({p_attempt:a.attemptId,p_claim:a.claimToken,p_owner:a.ownerId});
  const validAttempt=a=>uuid(a?.attemptId)&&uuid(a.ownerId)&&uuid(a.claimToken)&&typeof a.reviewDigest==='string'&&a.reviewDigest===liveReviewDigest(a.savedReview)&&a.savedReview.ownerId===a.ownerId&&a.savedReview.sessionId===a.sessionId&&a.savedReview.paymentIntentId===a.paymentIntentId;
  return {
@@ -55,3 +55,6 @@ export function createLiveExecutionStore({env={},client}={}){
   async complete(a,username){if(!validAttempt(a)||sha(username)!==a.usernameHash)throw Error('live_login_binding_changed');const r=await rpc('ks_commit_live_paid_setup',{p_attempt_id:a.attemptId,p_claim_token:a.claimToken,p_username:username});return r?.ok===true&&r.state==='credentials_ready';}
  };
 }
+
+export function createLiveExecutionStore({env={},client}={}){return storeCore({env,client,enabled:()=>env.VERCEL_ENV==='preview'&&env.KS_LIVE_STORE_SIMULATION==='true'});}
+export function createProductionExecutionStore({env={},client}={}){return storeCore({env,client,enabled:()=>liveExecutionEnabled(env)});}
