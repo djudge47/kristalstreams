@@ -4,6 +4,8 @@ import {pilotReleasePhase} from '../_server/ks-pilot-release-phase.js';
 if(process.env.VERCEL_ENV==='preview')process.env.VITE_KS_CHECKOUT_SCREEN_REVIEW='1';else delete process.env.VITE_KS_CHECKOUT_SCREEN_REVIEW;
 if(JSON.parse(await readFile('package.json','utf8')).dependencies?.pg!=='8.16.3')throw Error('Permanent PostgreSQL dependency missing');
 const phase=pilotReleasePhase(process.env);
+// Derive browser access from validated release mode; never inherit a stale dashboard flag.
+process.env.VITE_KS_LIVE_CATALOG_UI=phase==='automatic'?'1':'0';
 console.log('Verified release phase: '+phase);
 // Verify actual production credentials in the normal release build, not a separate deployment.
 if(process.env.VERCEL_ENV==='production'&&['locked','receipt'].includes(phase)){
