@@ -1,0 +1,189 @@
+{
+  "schemaVersion": 1,
+  "verifiedDate": "2026-12-06",
+  "sourceDeployment": "dpl_FUtQHPntjrDRcbUNBysmgx7RsXyr",
+  "readOnly": true,
+  "authorizesDispatch": false,
+  "packages": [
+    {
+      "tier": "bronze",
+      "connections": 1,
+      "months": 1,
+      "priceCents": 2000,
+      "packageId": "2",
+      "fingerprint": "f1cec4c8581d4e741450f3e1fe57160807cf8ee31e8c0f8db41efcff8bcbb326",
+      "costUnits": "1000000"
+    },
+    {
+      "tier": "bronze",
+      "connections": 2,
+      "months": 1,
+      "priceCents": 3500,
+      "packageId": "44",
+      "fingerprint": "9eb4c7bc30c85eaae668f2d756f17e2a9a8457214c7d699f6a066660c61365d4",
+      "costUnits": "2000000"
+    },
+    {
+      "tier": "bronze",
+      "connections": 3,
+      "months": 1,
+      "priceCents": 5000,
+      "packageId": "46",
+      "fingerprint": "e7084b45a8f12f1bb22965e56e7d2a926abfdd465fe37c96d30ff069421e12c7",
+      "costUnits": "3000000"
+    },
+    {
+      "tier": "bronze",
+      "connections": 4,
+      "months": 1,
+      "priceCents": 6500,
+      "packageId": "47",
+      "fingerprint": "e013a8435c02132537843c7ef0d5fe2033d0ea1a980aa3ecd0480eb1b4d3a31f",
+      "costUnits": "4000000"
+    },
+    {
+      "tier": "bronze",
+      "connections": 5,
+      "months": 1,
+      "priceCents": 8000,
+      "packageId": "48",
+      "fingerprint": "a1c59f0322104be3e3c90e88cf5b87e730ca2196f042f291b05abfd4004f66d1",
+      "costUnits": "5000000"
+    },
+    {
+      "tier": "silver",
+      "connections": 1,
+      "months": 3,
+      "priceCents": 4500,
+      "packageId": "3",
+      "fingerprint": "34ec8f9446cd93ef6a179cefe85b5bcfddc226795c6b884435e0e7ba15e33a5b",
+      "costUnits": "3000000"
+    },
+    {
+      "tier": "silver",
+      "connections": 2,
+      "months": 3,
+      "priceCents": 7500,
+      "packageId": "60",
+      "fingerprint": "02994b4dee623b639bb5d03667a1dd0307f43fc1f652e1b47574f73788a06195",
+      "costUnits": "5000000"
+    },
+    {
+      "tier": "silver",
+      "connections": 3,
+      "months": 3,
+      "priceCents": 11000,
+      "packageId": "61",
+      "fingerprint": "7779a3687eb5640c2b463d0929b22b7ba4267a44025b53ff71c0388e4feb9e89",
+      "costUnits": "8000000"
+    },
+    {
+      "tier": "silver",
+      "connections": 4,
+      "months": 3,
+      "priceCents": 14000,
+      "packageId": "62",
+      "fingerprint": "c2d0c2157e14da6456b5d15eff9dbc428c95d2b4209cdee6df4032140d1bee1c",
+      "costUnits": "10000000"
+    },
+    {
+      "tier": "silver",
+      "connections": 5,
+      "months": 3,
+      "priceCents": 17500,
+      "packageId": "63",
+      "fingerprint": "de0794ab6bb578315224e0fee86574275226fc9c7ae74044164acf2af7c290ad",
+      "costUnits": "12000000"
+    },
+    {
+      "tier": "gold",
+      "connections": 1,
+      "months": 6,
+      "priceCents": 6000,
+      "packageId": "4",
+      "fingerprint": "b0a4a9d4a36a296f7ef36d3e139350e56894373cc112167f467f5918988f1692",
+      "costUnits": "6000000"
+    },
+    {
+      "tier": "gold",
+      "connections": 2,
+      "months": 6,
+      "priceCents": 10500,
+      "packageId": "76",
+      "fingerprint": "7729553a0bf5d7b9197ee2a3679d2641c462e89317f28a9144af37e7132c67cd",
+      "costUnits": "11000000"
+    },
+    {
+      "tier": "gold",
+      "connections": 3,
+      "months": 6,
+      "priceCents": 15000,
+      "packageId": "77",
+      "fingerprint": "c046cadd1f208ee7d4661d96267a75e45057ec7328e148dae63284dd1405d380",
+      "costUnits": "15000000"
+    },
+    {
+      "tier": "gold",
+      "connections": 4,
+      "months": 6,
+      "priceCents": 19500,
+      "packageId": "78",
+      "fingerprint": "132208337180ae8295d65ea9350a69e22f33e1f846e4fdc1bdef31e059852d92",
+      "costUnits": "19000000"
+    },
+    {
+      "tier": "gold",
+      "connections": 5,
+      "months": 6,
+      "priceCents": 24000,
+      "packageId": "79",
+      "fingerprint": "54e455eddad11cbbbadb6fb9aed15ab533aa81e5590b0102bf92c1fb2cdf605d",
+      "costUnits": "24000000"
+    },
+    {
+      "tier": "platinum",
+      "connections": 1,
+      "months": 12,
+      "priceCents": 9500,
+      "packageId": "5",
+      "fingerprint": "c4b78a9df8cd5e8f173ec88688a158497c57ab00081fb1c39272f85eab9d180d",
+      "costUnits": "12000000"
+    },
+    {
+      "tier": "platinum",
+      "connections": 2,
+      "months": 12,
+      "priceCents": 16500,
+      "packageId": "92",
+      "fingerprint": "95023b35c2c10413b671cefbf6d574e68f907df7a154a1ee67f2042c44141d3c",
+      "costUnits": "22000000"
+    },
+    {
+      "tier": "platinum",
+      "connections": 3,
+      "months": 12,
+      "priceCents": 23500,
+      "packageId": "93",
+      "fingerprint": "f6920edcaabf1a99cab054ff9667dbd7b2acb68fcfbf5ef563ee600270853478",
+      "costUnits": "31000000"
+    },
+    {
+      "tier": "platinum",
+      "connections": 4,
+      "months": 12,
+      "priceCents": 30500,
+      "packageId": "94",
+      "fingerprint": "670cd07d3c7074c3da4769e53059f34bb0f2eb5d4c2971050941b9b9da9063e0",
+      "costUnits": "38000000"
+    },
+    {
+      "tier": "platinum",
+      "connections": 5,
+      "months": 12,
+      "priceCents": 37500,
+      "packageId": "95",
+      "fingerprint": "292665401a79e717d701825e32780fbc720f6a423fb0f773cb3a1b91a26891e7",
+      "costUnits": "47000000"
+    }
+  ]
+}
