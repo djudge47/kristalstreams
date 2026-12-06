@@ -38,6 +38,7 @@ function createWorker({enabled,production=false,store,provider,payments,review,a
   const session=await payments.retrieve(a.sessionId,{expand:['payment_intent.latest_charge']});
   const p=validatePaidSession(session,true,ownerId);verifySettledPaidIntent(session,p,true);
   if(session.client_reference_id!==ownerId||p.userId!==ownerId||p.sessionId!==a.sessionId||p.intentId!==a.paymentIntentId)throw Error('live_payment_changed');
+  const checkFreshCompletionPayment=async()=>{if(!production)return;if(!enabled())throw Error('live_worker_locked');const s=await payments.retrieve(a.sessionId,{expand:['payment_intent.latest_charge']});const v=validatePaidSession(s,true,ownerId);verifySettledPaidIntent(s,v,true);if(s.client_reference_id!==ownerId||v.sessionId!==a.sessionId||v.intentId!==a.paymentIntentId||v.cents!==p.cents||v.tier!==p.tier||v.connections!==p.connections)throw Error('live_payment_changed');};
   const login=await store.openLogin(a);
   if(!/^[A-Za-z0-9_.-]{8,64}$/.test(login?.username||'')||!/^[A-Za-z0-9_-]{24,64}$/.test(login?.password||'')||sha(login.username)!==a.usernameHash)throw Error('live_login_binding_changed');
   if(a.state==='provider_verified'){
@@ -47,7 +48,7 @@ function createWorker({enabled,production=false,store,provider,payments,review,a
    if(!r||digest(r)!==a.reviewDigest||r.amountCents!==p.cents||r.tier!==p.tier||r.connections!==p.connections||r.paymentIntentId!==p.intentId)throw Error('saved_review_changed');
    const line=checkLine(await provider.line(a.providerLineId,login),r,login,now());
    if(line.id!==a.providerLineId||Date.parse(line.expiresAt)!==Date.parse(a.providerExpiresAt))throw Error('saved_provider_result_changed');
-   try{if(await store.complete(a,login.username)!==true)throw Error('completion_failed');}catch{return {state:'completion_pending',replayed:true};}
+   try{await checkFreshCompletionPayment();if(await store.complete(a,login.username)!==true)throw Error('completion_failed');}catch{return {state:'completion_pending',replayed:true};}
    return {state:'credentials_ready',replayed:true};
   }
   const r=checkedReview(await review({sessionId:a.sessionId,ownerId}),a);
@@ -76,7 +77,7 @@ function createWorker({enabled,production=false,store,provider,payments,review,a
    if(String(account?.id)!==r.resellerId||creditUnits(account.credits)!==BigInt(r.availableCreditUnits)-BigInt(r.creditCostUnits))throw Error('provider_credit_mismatch');
    if(await store.verified(a,line,r)!==true)throw Error('provider_result_not_saved');
   }catch{try{await store.markUncertain(a);}catch{}return {state:'reconciliation_required',replayed:false};}
-  try{if(await store.complete(a,login.username)!==true)throw Error('completion_failed');}catch{return {state:'completion_pending',replayed:false};}
+  try{await checkFreshCompletionPayment();if(await store.complete(a,login.username)!==true)throw Error('completion_failed');}catch{return {state:'completion_pending',replayed:false};}
   return {state:'credentials_ready',replayed:false};
  };
 }
