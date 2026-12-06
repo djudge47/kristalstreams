@@ -71,6 +71,7 @@ begin
  or p_approval_hash is null or p_approval_hash !~ '^[a-f0-9]{64}$'
  or p_balance is null or p_balance>1000000000000 or p_balance::numeric<a.credit_cost_units::numeric+cfg.min_reserve_units
  or a.credit_cost_units>cfg.max_order_units then return false;end if;
+ if not exists(select 1 from ks_live_execution_gateway.execution_control where singleton and operator_id=cfg.sponsor_id) then return false;end if;
  if not exists(select 1 from auth.users where id=cfg.sponsor_id and email_confirmed_at is not null and is_anonymous is false and (banned_until is null or banned_until<=t)) then return false;end if;
  if exists(select 1 from ks_auto_execution_gateway.dispatch_ledger where claim_id=p_claim_id or attempt_id=p_attempt_id or approval_hash=p_approval_hash) then return false;end if;
  day_start:=date_trunc('day',t at time zone 'UTC') at time zone 'UTC';
@@ -89,6 +90,6 @@ begin
 end $$;
 revoke all on function ks_auto_execution_gateway.begin_claim(uuid,uuid,uuid,uuid,text,uuid,text,timestamptz,bigint,timestamptz) from public,anon,authenticated,service_role;
 grant execute on function ks_auto_execution_gateway.begin_claim(uuid,uuid,uuid,uuid,text,uuid,text,timestamptz,bigint,timestamptz) to ks_auto_order_worker;
--- Do not enable until the sponsor's admin status is bound to the existing
--- administrative authorization model, the claim-to-attempt gateway exists,
--- and native integration tests include the actual installed trigger/RPC definitions.
+-- Sponsor must equal the existing configured operator. This alone is not proof
+-- of standing consent; policy creation must be restricted to an explicit approved
+-- administrative operation. Rehearsal only; no production installation.
