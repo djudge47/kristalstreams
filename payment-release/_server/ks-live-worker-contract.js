@@ -90,3 +90,7 @@ export function createProductionLiveWorker({env={},...deps}={}){return createWor
 // Automatic candidate is explicitly rehearsal-only until production credentials,
 // policy administration and scheduler controls are separately reviewed.
 export function createAutomaticWorkerCandidate({env={},...deps}={}){return createWorker({...deps,production:true,automatic:true,enabled:()=>env.KS_AUTO_EXECUTION_CANDIDATE==='fixture'&&env.VERCEL_ENV==='production'&&liveExecutionEnabled(env)});}
+
+// Production automatic pilot is separate from the manual operator route and fixture switches.
+export function automaticProductionEnabled(env){return liveExecutionEnabled(env)&&env.KS_LIVE_RUNTIME_ENABLED==='true'&&env.KS_LIVE_PILOT_RELEASE_MODE==='automatic'&&env.KS_LIVE_OPERATOR_ROUTE_ENABLED==='false'&&!env.KS_AUTO_EXECUTION_CANDIDATE&&!env.KS_AUTO_SCHEDULE_CANDIDATE;}
+export function createProductionAutomaticWorker({env={},...deps}={}){return createWorker({...deps,production:true,automatic:true,enabled:()=>automaticProductionEnabled(env)});}
