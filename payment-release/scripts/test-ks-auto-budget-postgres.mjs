@@ -6,6 +6,7 @@ import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {testAutomaticFulfillment} from './test-ks-auto-fulfillment-rehearsal.mjs';
 import {testAutomaticGateway} from './test-ks-auto-execution-gateway.mjs';
+import {testAutomaticDispatch} from './test-ks-auto-dispatch.mjs';
 const name='ks-auto-budget-'+randomUUID().slice(0,12);
 const run=(args,input)=>{const r=spawnSync('docker',args,{input,encoding:'utf8',timeout:45000});if(r.error||r.status!==0)throw Error((r.stderr||r.error?.message||'Docker command failed').trim());return r.stdout.trim();};
 const args=['exec','-i',name,'psql','-h','127.0.0.1','-X','-q','-A','-t','-v','ON_ERROR_STOP=1','-U','postgres','-d','postgres'];
@@ -46,4 +47,5 @@ try {
  console.log('PASS: PostgreSQL budget reservation, duplicate binding, uncertain carryover, rollback and concurrent admission. No dispatch or external network.');
  await testAutomaticFulfillment(sql);
  await testAutomaticGateway(sql,query);
+ await testAutomaticDispatch(sql);
 }finally{if(started){const r=spawnSync('docker',['rm','-f','-v',name],{encoding:'utf8',timeout:45000});if(r.status!==0)throw Error('Disposable container cleanup failed: '+name);}}
