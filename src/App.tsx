@@ -57,6 +57,7 @@ const pages = {
   Testimonials: lazyRetry(() => import('./pages/Testimonials')),
   CookiePolicy: lazyRetry(() => import('./pages/CookiePolicy')),
   KnowledgeBase: lazyRetry(() => import('./pages/KnowledgeBase')),
+  LivePaymentReturn: lazyRetry(() => import('./pages/LivePaymentReturn')),
   LiveCheckoutReview: lazyRetry(() => import('./pages/LiveCheckoutReview')),
   CheckoutPage: lazyRetry(() => import('./pages/pricing/CheckoutPage')),
   PPV: lazyRetry(() => import('./pages/PPV')),
@@ -161,7 +162,7 @@ function App() {
             <Route path="pricing/platinum" element={<P.PlatinumPlan />} />
             <Route path="checkout" element={checkoutReviewEnabled||checkoutUiEnabled?<P.LiveCheckoutReview />:<PaymentUnavailable />} />
             <Route path="recovery-checkout" element={<PaymentUnavailable />} />
-            <Route path="payment-success" element={<PaymentUnavailable />} />
+            <Route path="payment-success" element={checkoutReviewEnabled?<P.LivePaymentReturn />:<PaymentUnavailable />} />
             <Route path="support" element={<P.Support />} />
             <Route path="knowledge-base" element={<P.KnowledgeBase />} />
             <Route path="free-trial" element={<RecoveryUnavailable />} />
