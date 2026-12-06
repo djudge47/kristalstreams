@@ -63,7 +63,10 @@ try{
  await db.exec('drop schema ks_auto_execution_gateway cascade; drop role ks_auto_order_worker;');
  for(const file of ['ks-auto-execution-gateway-candidate.sql','ks-auto-dispatch-candidate.sql','ks-auto-claim-store-candidate.sql'])await db.exec(await readFile(new URL('./fixtures/'+file,import.meta.url),'utf8'));
  await db.exec(await read('ks-auto-runtime-extension-candidate.sql'));
- await db.exec('grant execute on function ks_auto_execution_gateway.read_policy(uuid,text),ks_auto_execution_gateway.notify_claim(uuid,text,jsonb) to ks_auto_order_worker');
+ // Use the exact catalog migration and integrated gateway in the disposable database.
+ await db.exec(await read('ks-multi-package-catalog-candidate.sql'));
+ await db.exec(await read('ks-existing-worker-catalog-integration.sql'));
+ await db.exec('grant usage on schema ks_auto_execution_gateway to ks_auto_order_worker; grant execute on function ks_auto_execution_gateway.claim_next(),ks_auto_execution_gateway.read_package_policy(uuid,text),ks_auto_execution_gateway.begin_claim(uuid,uuid,uuid,uuid,text,uuid,text,timestamptz,bigint,timestamptz),ks_auto_execution_gateway.invoke_claim(uuid,text,jsonb),ks_auto_execution_gateway.notify_claim(uuid,text,jsonb) to ks_auto_order_worker');
  const {rows:[identity]}=await db.query("select to_jsonb(u) as v from auth.users u where id=$1",[uid]);const customer=identity.v;
  const {rows:[opIdentity]}=await db.query("select to_jsonb(u) as v from auth.users u where id=$1",[admin]);const operator=opIdentity.v;
  const env={VERCEL_ENV:'production',KS_LIVE_PAYMENTS_ENABLED:'false',KS_CHECKOUT_INTENT_ENABLED:'true',KS_LIVE_RECEIPT_WEBHOOK_ENABLED:'true',KS_LIVE_RECEIPT_ONLY_ENABLED:'true',KS_LIVE_CHECKOUT_ROUTE_ENABLED:'true',KS_LIVE_PAYMENT_STATUS_ENABLED:'true',KS_LIVE_CREDENTIAL_ENABLED:'true',KS_LIVE_WORKER_ENABLED:'true',KS_LIVE_EXECUTION_STORE_ENABLED:'true',KS_LIVE_PROVIDER_READ_ENABLED:'true',KS_LIVE_PROVIDER_WRITE_ENABLED:'true',KS_LIVE_EMAIL_ENABLED:'true',KS_LIVE_OPERATOR_ID:admin,KS_LIVE_LOGIN_KEY_ID:'fixture-live',KS_LIVE_LOGIN_ENCRYPTION_KEY:Buffer.alloc(32,8).toString('base64'),KS_LIVE_APPROVAL_KEY:Buffer.alloc(32,7).toString('base64')};
@@ -116,7 +119,9 @@ try{
  await check('unattended gateway initially locked with paid queue present',async()=>{assert.equal((await tick()).state,'locked');assert.equal(providerCreates,0);});
  await check('standing policy enables only reviewed fixture package',async()=>{
    readyReview=await review({sessionId:sid,ownerId:uid});
-   await db.exec("insert into ks_auto_execution_gateway.dispatch_policy(reseller_id,enabled,sponsor_id,revision,valid_until,package_id,package_fingerprint,max_order_units,max_daily_units,min_reserve_units,max_daily_orders) values('123',true,'"+admin+"','"+revision+"',now()+interval '10 minutes','"+readyReview.packageId+"','"+readyReview.packageFingerprint+"',1000000,1000000,2000000,1); update ks_auto_execution_gateway.control set enabled=true,enabled_until=now()+interval '10 minutes';");
+   // Synthetic provider catalog differs from the real catalog. Override ONLY the disposable fixture's Bronze row.
+   await db.exec("update ks_auto_execution_gateway.verified_package_catalog set package_id='"+readyReview.packageId+"',fingerprint='"+readyReview.packageFingerprint+"',cost_units="+readyReview.creditCostUnits+" where tier='bronze' and connections=1");
+   await db.exec("insert into ks_auto_execution_gateway.dispatch_policy(reseller_id,enabled,sponsor_id,revision,valid_until,package_id,package_fingerprint,max_order_units,max_daily_units,min_reserve_units,max_daily_orders) values('123',true,'"+admin+"','"+revision+"',now()+interval '10 minutes','"+readyReview.packageId+"','"+readyReview.packageFingerprint+"',1000000,1000000,2000000,1); insert into ks_auto_execution_gateway.package_approval(reseller_id,policy_revision,package_id,fingerprint,cost_units,enabled) values('123','"+revision+"','"+readyReview.packageId+"','"+readyReview.packageFingerprint+"',1000000,true); update ks_auto_execution_gateway.control set enabled=true,enabled_until=now()+interval '10 minutes';");
  });
  await check('verified webhook triggers production automatic runtime and replay cannot recreate or resend',async()=>{
    const verified=await deliver();assert.equal(verified.body.code,'receipt_recorded');assert.equal((await wakeAfterVerifiedReceipt({env,result:verified,run:tick})).state,'completed');assert.equal(providerCreates,1);assert.equal(balance,9);assert.equal(emails,1);
