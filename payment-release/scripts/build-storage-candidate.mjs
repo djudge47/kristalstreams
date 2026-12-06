@@ -22,6 +22,20 @@ if(process.env.VERCEL_ENV==='production'&&['locked','receipt'].includes(phase)){
  }catch{throw Error('Production build worker connection verification failed');}
  finally{await client.end().catch(()=>{});}
 }
+// Read-only package verification for the approved Bronze policy. Never invoke a write adapter.
+if(process.env.VERCEL_ENV==='production'&&phase==='receipt'){
+ try{
+  const {createLiveProviderReadAdapter}=await import('../_server/ks-live-provider-read.js');
+  const {buildPaidPlanMapping,validateMappedPackage}=await import('../../_server/ks-roomba-plan-mapping.js');
+  const {creditUnits}=await import('../../_server/ks-paid-approval.js');
+  const snap=await createLiveProviderReadAdapter({env:process.env}).snapshot();
+  const mapping=buildPaidPlanMapping({schemaVersion:1,readOnly:true,checkedAt:new Date(snap.checkedAt).toISOString(),packages:snap.packages});
+  const entry=mapping.entries.find(x=>x.tier==='bronze'&&x.connections===1);
+  const pkg=validateMappedPackage(entry,snap.packages.find(x=>x.id===entry?.provider.id));
+  if(creditUnits(pkg.credits)!==1000000n||creditUnits(snap.account.credits)<3000000n||pkg.duration.count!==1||pkg.maxConnections!==1)throw Error();
+  console.log('PASS: Bronze policy read-only verification '+JSON.stringify({resellerId:snap.account.id,packageId:pkg.id,packageFingerprint:entry.provider.fingerprint,costUnits:'1000000',dailyUnits:'3000000',reserveUnits:'2000000',maxDailyOrders:3,balanceSufficient:true}));
+ }catch{throw Error('Approved Bronze policy catalog or balance requires review');}
+}
 // Fixture processes receive only execution essentials, never real credentials or activation switches.
 const testEnv=Object.fromEntries(Object.entries(process.env).filter(([key])=>['PATH','Path','SystemRoot','SYSTEMROOT','HOME','USERPROFILE','TMP','TEMP','TMPDIR','LANG','LC_ALL','NODE_ENV','TZ'].includes(key)));
 testEnv.VERCEL_ENV='preview';testEnv.KS_LIVE_PAYMENTS_ENABLED='false';testEnv.KS_LIVE_RUNTIME_ENABLED='false';
