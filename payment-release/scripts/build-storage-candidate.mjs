@@ -30,6 +30,12 @@ if(process.env.VERCEL_ENV==='production'&&phase==='receipt'){
   const {creditUnits}=await import('../../_server/ks-paid-approval.js');
   const snap=await createLiveProviderReadAdapter({env:process.env}).snapshot();
   const mapping=buildPaidPlanMapping({schemaVersion:1,readOnly:true,checkedAt:new Date(snap.checkedAt).toISOString(),packages:snap.packages});
+  const catalog=mapping.entries.map(entry=>{
+   const pkg=validateMappedPackage(entry,snap.packages.find(x=>x.id===entry.provider.id));
+   return {tier:entry.tier,connections:entry.connections,months:pkg.duration.count,priceCents:entry.customerPriceCents,packageId:pkg.id,fingerprint:entry.provider.fingerprint,costUnits:creditUnits(pkg.credits).toString()};
+  });
+  if(catalog.length!==20||new Set(catalog.map(p=>p.packageId)).size!==20||catalog.some(p=>BigInt(p.costUnits)<=0n))throw Error('invalid_complete_catalog');
+  console.log('PASS: Complete 20-package read-only catalog '+JSON.stringify({balanceUnits:creditUnits(snap.account.credits).toString(),packages:catalog}));
   const entry=mapping.entries.find(x=>x.tier==='bronze'&&x.connections===1);
   const pkg=validateMappedPackage(entry,snap.packages.find(x=>x.id===entry?.provider.id));
   if(creditUnits(pkg.credits)!==1000000n||creditUnits(snap.account.credits)<3000000n||pkg.duration.count!==1||pkg.maxConnections!==1)throw Error();
