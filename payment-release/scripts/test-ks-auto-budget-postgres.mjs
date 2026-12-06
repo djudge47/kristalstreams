@@ -6,7 +6,7 @@ import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 const name='ks-auto-budget-'+randomUUID().slice(0,12);
 const run=(args,input)=>{const r=spawnSync('docker',args,{input,encoding:'utf8',timeout:45000});if(r.error||r.status!==0)throw Error((r.stderr||r.error?.message||'Docker command failed').trim());return r.stdout.trim();};
-const args=['exec','-i',name,'psql','-X','-q','-A','-t','-v','ON_ERROR_STOP=1','-U','postgres','-d','postgres'];
+const args=['exec','-i',name,'psql','-h','127.0.0.1','-X','-q','-A','-t','-v','ON_ERROR_STOP=1','-U','postgres','-d','postgres'];
 const sql=s=>run(args,s);
 const query=s=>new Promise((resolve,reject)=>{const p=spawn('docker',args,{stdio:['pipe','pipe','pipe']});let out='',err='';p.stdout.on('data',d=>out+=d);p.stderr.on('data',d=>err+=d);p.on('error',reject);p.on('close',c=>c===0?resolve(out.trim()):reject(Error(err)));p.stdin.end(s);});
 const req=(n,cost=1000000,balance=5000000,eligible=true,session=n,intent=n)=>"select ks_auto_budget_fixture.reserve('"+String(n).padStart(8,'0')+"-0000-4000-8000-000000000000','cs_live_fixture"+session+"','pi_fixture"+intent+"','12345678-1234-4000-8000-123456789abc','fixture','"+'a'.repeat(64)+"',"+cost+","+balance+","+eligible+");";
@@ -15,7 +15,7 @@ let started=false;
 try {
  run(['image','inspect','postgres:15']);
  run(['run','--detach','--pull=never','--network','none','--name',name,'-e','POSTGRES_HOST_AUTH_METHOD=trust','postgres:15']);started=true;
- let ready=false;for(let i=0;i<60;i++){const r=spawnSync('docker',['exec',name,'pg_isready','-U','postgres'],{encoding:'utf8'});if(r.status===0&&r.stdout.includes('accepting connections')){ready=true;break;}await new Promise(r=>setTimeout(r,500));}if(!ready)throw Error('Disposable database did not start');
+ let ready=false;for(let i=0;i<120;i++){const r=spawnSync('docker',['exec',name,'psql','-h','127.0.0.1','-X','-q','-A','-t','-U','postgres','-d','postgres','-c','select 1'],{encoding:'utf8',timeout:5000});if(r.status===0&&r.stdout.trim()==='1'){ready=true;break;}await new Promise(r=>setTimeout(r,500));}if(!ready)throw Error('Disposable database final TCP server did not start');
  sql(readFileSync(new URL('./fixtures/ks-auto-budget-reservation.sql',import.meta.url),'utf8'));
  sql("insert into ks_auto_budget_fixture.policy values('fixture',false,1000000,2000000,2000000,2);");
  expect(req(1),'policy_locked');
