@@ -3,6 +3,7 @@ import handler,{config} from '../../api/ks-stripe-webhook.js';
 assert.equal(config.api.bodyParser,false);
 const before={...process.env};
 try{
+ process.env.KS_LIVE_RUNTIME_ENABLED='false';
  for(const environment of ['preview','production','development',undefined]){
   for(const flag of ['true','false',undefined]){
    if(environment===undefined)delete process.env.VERCEL_ENV;else process.env.VERCEL_ENV=environment;
@@ -18,5 +19,5 @@ try{
  }
  console.log('PASS 24 registered webhook lock cases; no request body, credentials or network accessed');
 }finally{
- for(const key of ['VERCEL_ENV','KS_LIVE_RECEIPT_WEBHOOK_ENABLED']){if(before[key]===undefined)delete process.env[key];else process.env[key]=before[key];}
+ for(const key of ['VERCEL_ENV','KS_LIVE_RECEIPT_WEBHOOK_ENABLED','KS_LIVE_RUNTIME_ENABLED']){if(before[key]===undefined)delete process.env[key];else process.env[key]=before[key];}
 }
