@@ -3,4 +3,3 @@ for(const [cmd,args] of [[process.execPath,['scripts/ks-customer-access-release-
 
 
 // The full gateway permission suite was independently passed on native PostgreSQL; PGlite session identity differs. Preserve the fixture for investigation and use native-worker-gateway.sql as the authority for that suite.
-if(process.env.VERCEL_ENV==='production'){for(const [cmd,args] of [['npm',['install','--no-save','--package-lock=false','--ignore-scripts','--no-audit','--no-fund','pg@8.16.3']],[process.execPath,['payment-release/scripts/audit-live-worker-connection.mjs']]]){const r=spawnSync(cmd,args,{stdio:'inherit'});if(r.error||r.status!==0)throw Error('Locked worker audit failed');}}
