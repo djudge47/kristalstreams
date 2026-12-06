@@ -1,0 +1,18 @@
+// Build-time admission only. Runtime and database gates remain independent.
+// Locked is the default. Two deliberately disjoint production pilot phases.
+const receiptFlags=['KS_LIVE_RUNTIME_ENABLED','KS_LIVE_RECEIPT_WEBHOOK_ENABLED','KS_LIVE_RECEIPT_ONLY_ENABLED','KS_LIVE_PAYMENT_STATUS_ENABLED'];
+const checkoutFlags=['KS_CHECKOUT_INTENT_ENABLED','KS_LIVE_CHECKOUT_ROUTE_ENABLED','KS_LIVE_CUSTOMER_ADMISSION_ENABLED'];
+const fulfillmentFlags=['KS_LIVE_CREDENTIAL_ENABLED','KS_LIVE_WORKER_ENABLED','KS_LIVE_EXECUTION_STORE_ENABLED','KS_LIVE_PROVIDER_WRITE_ENABLED','KS_LIVE_OPERATOR_ROUTE_ENABLED'];
+const all=[...receiptFlags,...checkoutFlags,...fulfillmentFlags,'KS_LIVE_EMAIL_ENABLED'];
+export function pilotReleasePhase(env={}){
+ const mode=env.KS_LIVE_PILOT_RELEASE_MODE||'locked';
+ const active=k=>env[k]==='true';
+ if(mode==='locked'){
+  if(all.some(active)||env.KS_LIVE_PAYMENTS_ENABLED==='true'||env.VITE_KS_LIVE_PILOT_UI==='1')throw Error('Locked build has active commercial flags');
+  return mode;
+ }
+ if(env.VERCEL_ENV!=='production'||env.KS_LIVE_PAYMENTS_ENABLED!=='false'||env.VITE_KS_LIVE_PILOT_UI!=='1'||env.KS_LIVE_PROVIDER_READ_ENABLED!=='true')throw Error('Pilot release environment invalid');
+ const enabled=mode==='receipt'?new Set([...receiptFlags,...checkoutFlags]):mode==='fulfillment'?new Set([...receiptFlags,...fulfillmentFlags,'KS_LIVE_EMAIL_ENABLED']):null;
+ if(!enabled||all.some(k=>enabled.has(k)?env[k]!=='true':env[k]!=='false'))throw Error('Pilot phase flags inconsistent');
+ return mode;
+}

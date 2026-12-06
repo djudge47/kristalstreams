@@ -1,4 +1,5 @@
 import Stripe from 'stripe';
+import pg from 'pg';
 import {createClient} from '@supabase/supabase-js';
 import {checkoutRouteEnabled,createVerifiedCheckoutRoute} from './ks-verified-checkout-route.js';
 import {paymentStatusEnabled,createLivePaymentStatus} from './ks-live-payment-status.js';
@@ -31,7 +32,7 @@ export function runtimeDependencies(env){
 }
 // Direct connection; no pool reuse, no default credential fallback.
 export async function connectWorker(options){
- const {default:pg}=await import('pg');const c=new pg.Client(options);
+ const c=new pg.Client(options);
  try{await c.connect();return c;}catch{await c.end().catch(()=>{});throw Error('worker_connection_failed');}
 }
 const opFields={reserve:'ownerId,sessionId',inspect:'attemptId,ownerId',approve:'attemptId,balanceUnits,confirmation,costUnits,ownerId,reviewDigest',execute:'approvalToken,attemptId,ownerId',notify:'sessionId'};
