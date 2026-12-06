@@ -41,7 +41,7 @@ await db.exec(await read('ks-live-payment-status-candidate.sql'));
 await db.exec(await read('ks-verified-live-credential-candidate.sql'));
 // Isolated notification gateway dispatch rehearsal; native session identity was
 // verified separately. Here a synthetic assertion function tests delegation.
-await db.exec("create schema ks_live_execution_gateway;create function ks_live_execution_gateway.assert_operator(uuid,uuid,bigint) returns void language plpgsql as $begin if $1<>'"+admin+"'::uuid or $2<>'"+claim+"'::uuid or $3<=extract(epoch from now()) then raise exception 'operator denied';end if;end$;");
+await db.exec("create schema ks_live_execution_gateway;create function ks_live_execution_gateway.assert_operator(uuid,uuid,bigint) returns void language plpgsql as $fixture$begin if $1 is distinct from '"+admin+"'::uuid or $2 is distinct from '"+claim+"'::uuid or $3 is null or $3<=extract(epoch from now()) then raise exception 'operator denied';end if;end$fixture$;");
 await db.exec(await read('ks-live-notification-gateway-candidate.sql'));
 await db.exec('create trigger queue_guard before insert or update or delete on public.ks_setup_order_queue for each row execute function public.ks_guard_setup_order_queue()');
 const env=JSON.stringify({version:1,keyId:'fixture',iv:'A'.repeat(16),tag:'A'.repeat(22)+'==',ciphertext:'A'.repeat(64)});
