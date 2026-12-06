@@ -38,13 +38,13 @@ insert into auth.users values('${uid}','fixture@example.invalid',now(),false,nul
 insert into public.profiles(id,email,full_name) values('${uid}','fixture@example.invalid','Fixture');
 `);
 for(const t of oldTables)await db.exec('create table public.'+t+'(reseller_id text primary key)');
+await db.exec(await readFile(new URL('../../supabase/migrations/20261025033932_add_private_live_checkout_intent_binding.sql',import.meta.url),'utf8'));
+ await db.exec('alter table public.ks_live_checkout_requests add column renewal_customer_id uuid,add column renewal_external_id bigint;create role ks_saved_order_worker;create role ks_live_order_worker;create role authenticator');
 await db.exec(await read('ks-restored-function-definitions.sql'));
 await db.exec("create trigger receipt_guard before update on public.ks_payment_receipts for each row execute function public.ks_guard_receipt_only_activation();create trigger crm_guard before insert or update on public.iptv_customers for each row execute function public.ks_guard_preview_paid_customer();create trigger queue_guard before insert or update or delete on public.ks_setup_order_queue for each row execute function public.ks_guard_setup_order_queue()");
 for(const t of oldTables)await db.exec('create trigger old_exclusion before insert on public.'+t+' for each row execute function public.ks_guard_reseller_reservation_exclusion()');
 
 try{
- await db.exec(await readFile(new URL('../../supabase/migrations/20261025033932_add_private_live_checkout_intent_binding.sql',import.meta.url),'utf8'));
- await db.exec('alter table public.ks_live_checkout_requests add column renewal_customer_id uuid,add column renewal_external_id bigint;create role ks_saved_order_worker;create role ks_live_order_worker;create role authenticator');
  for(const name of ['ks-live-checkout-gateway-candidate.sql','ks-live-storage-candidate.sql','ks-live-completion-candidate.sql','ks-live-credential-candidate.sql','ks-live-billing-candidate.sql','ks-live-confirmation-candidate.sql','ks-live-store-rpc-candidate.sql','ks-live-verified-confirmation-candidate.sql','ks-live-payment-status-candidate.sql','ks-verified-live-credential-candidate.sql'])await db.exec(await read(name));
  const {rows:[identity]}=await db.query("select to_jsonb(u) as v from auth.users u where id=$1",[uid]);const customer=identity.v;
  const {rows:[opIdentity]}=await db.query("select to_jsonb(u) as v from auth.users u where id=$1",[admin]);const operator=opIdentity.v;
