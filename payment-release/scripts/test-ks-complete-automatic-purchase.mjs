@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import Stripe from 'stripe';
 import {createVerifiedCheckoutRoute} from '../_server/ks-verified-checkout-route.js';
-import {createReleaseCore} from '../_server/ks-production-webhook.js';
+import {createReleaseCore,wakeAfterVerifiedReceipt} from '../_server/ks-production-webhook.js';
 import {createLiveProvisioningReview} from '../_server/ks-live-provisioning-review.js';
 import {createProductionExecutionStore} from '../_server/ks-live-execution-store.js';
 import {createProductionAutomaticRuntime} from '../_server/ks-auto-production-runtime.js';
@@ -118,9 +118,9 @@ try{
    readyReview=await review({sessionId:sid,ownerId:uid});
    await db.exec("insert into ks_auto_execution_gateway.dispatch_policy(reseller_id,enabled,sponsor_id,revision,valid_until,package_id,package_fingerprint,max_order_units,max_daily_units,min_reserve_units,max_daily_orders) values('123',true,'"+admin+"','"+revision+"',now()+interval '10 minutes','"+readyReview.packageId+"','"+readyReview.packageFingerprint+"',1000000,1000000,2000000,1); update ks_auto_execution_gateway.control set enabled=true,enabled_until=now()+interval '10 minutes';");
  });
- await check('production automatic runtime independently claims authorizes creates and sends once',async()=>{
-   assert.equal((await tick()).state,'completed');assert.equal(providerCreates,1);assert.equal(balance,9);assert.equal(emails,1);
-   assert.equal((await tick()).state,'no_order');assert.equal(providerCreates,1);assert.equal(emails,1);
+ await check('verified webhook triggers production automatic runtime and replay cannot recreate or resend',async()=>{
+   const verified=await deliver();assert.equal(verified.body.code,'receipt_recorded');assert.equal((await wakeAfterVerifiedReceipt({env,result:verified,run:tick})).state,'completed');assert.equal(providerCreates,1);assert.equal(balance,9);assert.equal(emails,1);
+   assert.equal((await wakeAfterVerifiedReceipt({env,result:await deliver(),run:tick})).state,'no_order');assert.equal(providerCreates,1);assert.equal(emails,1);
    const counts=(await q("select (select count(*)::int from public.iptv_customers) as crm,(select count(*)::int from public.iptv_payments) as payments,(select count(*)::int from public.ks_live_streaming_logins) as logins,(select count(*)::int from public.ks_live_confirmation_outbox) as emails,(select count(*)::int from public.ks_live_reseller_dispatches) as locks,(select count(*)::int from ks_auto_execution_gateway.dispatch_ledger) as automatic"))[0];
    assert.deepEqual(counts,{crm:1,payments:1,logins:1,emails:1,locks:0,automatic:1});assert.equal(await gate('check_dispatch'),false);
  });
