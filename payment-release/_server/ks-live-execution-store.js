@@ -52,7 +52,7 @@ function storeCore({env,client,enabled}){
    return (await rpc('ks_verify_live_provisioning',{...claim(a),p_line:line.id,p_reseller:line.resellerId,p_package:line.packageId,p_connections:line.connections,p_bouquets:line.bouquetIds,p_expires:line.expiresAt}))===true;
   },
   async markUncertain(a){if(!validAttempt(a))throw Error('live_attempt_binding_changed');return (await rpc('ks_uncertain_live_provisioning',claim(a)))===true;},
-  async complete(a,username){if(!validAttempt(a)||sha(username)!==a.usernameHash)throw Error('live_login_binding_changed');const r=await rpc('ks_commit_live_paid_setup',{p_attempt_id:a.attemptId,p_claim_token:a.claimToken,p_username:username});return r?.ok===true&&r.state==='credentials_ready';}
+  async complete(a,username){if(!validAttempt(a)||sha(username)!==a.usernameHash)throw Error('live_login_binding_changed');const r=await rpc('ks_commit_live_paid_setup',{p_attempt_id:a.attemptId,p_claim_token:a.claimToken,p_username:username,...(env.VERCEL_ENV==='production'?{p_owner:a.ownerId}:{})});return r?.ok===true&&r.state==='credentials_ready';}
  };
 }
 
