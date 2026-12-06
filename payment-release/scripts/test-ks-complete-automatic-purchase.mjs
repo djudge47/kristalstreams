@@ -118,7 +118,7 @@ try{
    // production token issuer or operator impersonation. The SQL gateway records
    // the standing policy sponsor and separately records automatic provenance.
    const payload=Buffer.from(JSON.stringify({purpose:'one-new-live-line',attemptId:attempt.attemptId,reviewDigest:a.reviewDigest,costUnits:readyReview.creditCostUnits,balanceUnits:readyReview.availableCreditUnits,approverId:admin,nonce:randomUUID(),expires:Date.now()+90000})).toString('base64url');
-   grant=payload+'.'+createHmac('sha256',key).update('ks-live-worker-v1\\0'+payload).digest('hex');
+   grant=payload+'.'+createHmac('sha256',key).update('ks-live-worker-v1\0'+payload).digest('hex');
  });
  const wrappedProvider={...provider,async create(r,login){assert.equal(await gate('check_dispatch'),true);return provider.create(r,login);}};
  const run=createProductionLiveWorker({env,store,provider:wrappedProvider,payments,review:async(args)=>{const r=await review(args);reviewedAt=Date.now();return r;},approvalKey:key});
