@@ -1,1 +1,2 @@
-export default async function handler(_req,res){res.setHeader('Cache-Control','no-store');return res.status(503).json({code:'status_locked'});}
+import {createRuntimeHandler} from '../payment-release/_server/ks-production-runtime.js';
+export default createRuntimeHandler('status');

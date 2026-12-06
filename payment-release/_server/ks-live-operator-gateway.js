@@ -2,6 +2,7 @@ import {liveExecutionEnabled} from './ks-live-worker-contract.js';
 import {createInternalLiveExecution} from './ks-live-operator-service.js';
 const uuid=x=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x);
 const issuer='https://jvmaliylbifeboxavrox.supabase.co/auth/v1';
+const emailOps=new Set(['ks_prepare_verified_live_confirmation','ks_finish_live_confirmation']);
 const allowed=new Set(['ks_reserve_live_provisioning','ks_load_live_provisioning','ks_begin_live_provisioning','ks_verify_live_provisioning','ks_uncertain_live_provisioning','ks_commit_live_paid_setup']);
 // Validate the exact bearer with the trusted Auth server BEFORE using its claims.
 export async function verifyLiveOperatorSession({env,auth,token,now=Date.now}){
@@ -26,13 +27,15 @@ export async function withLiveOperatorWorker({env={},admin,token,connect,now=Dat
   const {rows:[v]}=await client.query("select current_user as role,session_user as session_role,current_database() as db");
   if(v?.role!=='ks_live_order_worker'||v.session_role!=='ks_live_order_worker'||v.db!=='postgres')throw Error('worker_identity_required');
   const workerClient={async rpc(name,args){
-   if(closed||failed||!liveExecutionEnabled(env)||Math.floor(now()/1000)>=identity.exp||!allowed.has(name)||!args||Array.isArray(args)||typeof args!=='object')return {error:true};
+   if(closed||failed||!liveExecutionEnabled(env)||Math.floor(now()/1000)>=identity.exp||(!allowed.has(name)&&!emailOps.has(name))||!args||Array.isArray(args)||typeof args!=='object')return {error:true};
    try{
     const payload=JSON.stringify(args);if(Buffer.byteLength(payload)>18000)throw Error();
     // Revalidate session on every gateway operation; DB also checks auth.sessions.
     const i=await verifyLiveOperatorSession({env,auth:admin.auth,token,now});
     if(i.actor!==identity.actor||i.session!==identity.session||i.exp!==identity.exp)throw Error();
-    const {rows:[r]}=await client.query('select ks_live_execution_gateway.invoke($1::uuid,$2::uuid,$3::bigint,$4::text,$5::jsonb) as result',[i.actor,i.session,i.exp,name,payload]);
+    if(emailOps.has(name)&&env.KS_LIVE_EMAIL_ENABLED!=='true')throw Error();
+    const sql=emailOps.has(name)?'select ks_live_execution_gateway.notify($1::uuid,$2::uuid,$3::bigint,$4::text,$5::jsonb) as result':'select ks_live_execution_gateway.invoke($1::uuid,$2::uuid,$3::bigint,$4::text,$5::jsonb) as result';
+    const {rows:[r]}=await client.query(sql,[i.actor,i.session,i.exp,name,payload]);
     if(!r||!Object.hasOwn(r,'result'))throw Error();
     return {data:r.result};
    }catch{failed=true;return {error:true};}
