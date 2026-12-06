@@ -3,7 +3,25 @@ import {readFile} from 'node:fs/promises';
 import {pilotReleasePhase} from '../_server/ks-pilot-release-phase.js';
 if(process.env.VERCEL_ENV==='preview')process.env.VITE_KS_CHECKOUT_SCREEN_REVIEW='1';else delete process.env.VITE_KS_CHECKOUT_SCREEN_REVIEW;
 if(JSON.parse(await readFile('package.json','utf8')).dependencies?.pg!=='8.16.3')throw Error('Permanent PostgreSQL dependency missing');
-console.log('Verified release phase: '+pilotReleasePhase(process.env));
+const phase=pilotReleasePhase(process.env);
+console.log('Verified release phase: '+phase);
+// Verify actual production credentials in the normal release build, not a separate deployment.
+if(process.env.VERCEL_ENV==='production'&&phase==='locked'&&process.env.KS_AUTO_WORKER_DB_PASSWORD){
+ const {default:pg}=await import('pg');
+ const password=process.env.KS_AUTO_WORKER_DB_PASSWORD,ca=Buffer.from(process.env.KS_LIVE_WORKER_DB_CA_B64||'','base64').toString('utf8');
+ if(!/^[a-f0-9]{96}$/.test(password)||!ca.includes('-----BEGIN CERTIFICATE-----'))throw Error('Automatic worker credential configuration invalid');
+ const client=new pg.Client({host:'aws-0-us-east-2.pooler.supabase.com',port:5432,database:'postgres',user:'ks_auto_order_worker.jvmaliylbifeboxavrox',password,ssl:{ca,rejectUnauthorized:true},connectionTimeoutMillis:15000,query_timeout:10000,application_name:'ks-release-worker-readiness'});
+ try{
+  await client.connect();
+  if(client.connection?.stream?.encrypted!==true||client.connection?.stream?.authorized!==true)throw Error();
+  await client.query('begin read only');
+  const {rows:[v]}=await client.query("select current_user as role,session_user as session_role,current_database() as db,current_setting('transaction_read_only') as read_only,has_schema_privilege(current_user,'ks_auto_execution_gateway','USAGE,CREATE') as gateway,has_table_privilege(current_user,'public.ks_payment_receipts','SELECT,INSERT,UPDATE,DELETE') as receipts");
+  if(v?.role!=='ks_auto_order_worker'||v.session_role!==v.role||v.db!=='postgres'||v.read_only!=='on'||v.gateway!==false||v.receipts!==false)throw Error();
+  await client.query('rollback');
+  console.log('PASS: Production build worker credential, verified TLS, identity and locked access; no writes');
+ }catch{throw Error('Production build worker connection verification failed');}
+ finally{await client.end().catch(()=>{});}
+}
 // Fixture processes receive only execution essentials, never real credentials or activation switches.
 const testEnv=Object.fromEntries(Object.entries(process.env).filter(([key])=>['PATH','Path','SystemRoot','SYSTEMROOT','HOME','USERPROFILE','TMP','TEMP','TMPDIR','LANG','LC_ALL','NODE_ENV','TZ'].includes(key)));
 testEnv.VERCEL_ENV='preview';testEnv.KS_LIVE_PAYMENTS_ENABLED='false';testEnv.KS_LIVE_RUNTIME_ENABLED='false';
