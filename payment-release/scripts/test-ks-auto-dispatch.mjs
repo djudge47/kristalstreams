@@ -8,6 +8,7 @@ export async function testAutomaticDispatch(sql){
  sql(`create schema auth;
  create table auth.users(id uuid primary key,email_confirmed_at timestamptz,is_anonymous boolean,banned_until timestamptz);
  create table public.profiles(id uuid primary key);
+ create schema ks_live_execution_gateway; create table ks_live_execution_gateway.execution_control(singleton boolean primary key,enabled boolean not null,operator_id uuid);
  alter table public.ks_live_provisioning_attempts add column attempt_id uuid unique,add column user_id uuid,add column claim_token uuid,add column binding_hash text,add column credit_cost_units bigint,add column state text,add column reseller_id text,add column package_id text,add column package_months integer,add column connections integer,add column package_fingerprint text,add column updated_at timestamptz default clock_timestamp();
  create table public.ks_live_reseller_dispatches(reseller_id text primary key,attempt_id uuid unique,approver_id uuid references auth.users(id),approval_hash text unique,approval_expires_at timestamptz,credit_cost_units bigint,balance_units bigint);
  create function public.ks_paid_order_route_candidate(p_session text) returns jsonb language sql as $$select jsonb_build_object('destination','new_service_review','reason','new_service_requested','user_id',user_id) from public.ks_setup_order_queue where checkout_session_id=p_session$$;
@@ -23,6 +24,7 @@ export async function testAutomaticDispatch(sql){
  const hash=n=>String(n).padStart(64,'0'),fingerprint='a'.repeat(64);
  const setup=()=>sql("insert into auth.users values('"+sponsor+"',now(),false,null); insert into public.profiles values('"+owner+"'); insert into ks_auto_execution_gateway.dispatch_policy(reseller_id,enabled,sponsor_id,revision,valid_until,package_id,package_fingerprint,max_order_units,max_daily_units,min_reserve_units,max_daily_orders) values('123',false,'"+sponsor+"','"+rev+"',now()+interval '1 hour','2','"+fingerprint+"',1000000,2000000,2000000,2); update ks_auto_execution_gateway.control set enabled=true,enabled_until=now()+interval '1 hour';");
  setup();
+ sql("insert into ks_live_execution_gateway.execution_control values(true,false,'"+sponsor+"');");
  const seed=n=>sql(`insert into public.ks_setup_order_queue values('cs_live_Dispatch${n}','pi_Dispatch${n}','${owner}',true,'bronze',1,30,2000,'usd','awaiting_activation',now());
  insert into public.ks_payment_receipts select checkout_session_id,payment_intent_id,user_id,livemode,tier,connections,duration_days,amount_cents,currency,false,null,now() from public.ks_setup_order_queue where checkout_session_id='cs_live_Dispatch${n}';
  insert into ks_auto_execution_gateway.claims(checkout_session_id,payment_intent_id,owner_id,claim_id) values('cs_live_Dispatch${n}','pi_Dispatch${n}','${owner}','${ident(n+100)}');
@@ -36,6 +38,7 @@ export async function testAutomaticDispatch(sql){
  sql("update ks_auto_execution_gateway.dispatch_policy set enabled=true;");
  await check('stale policy, proof and digest denied',()=>{expect(1,'f',{revision:ident(999)});expect(1,'f',{verified:"clock_timestamp()-interval '31 seconds'"});expect(1,'f',{digest:hash(999)});expect(1,'f',{expires:"clock_timestamp()+interval '3 minutes'"});});
  await check('reserve and sponsor status checked',()=>{expect(1,'f',{balance:2999999});sql("update auth.users set banned_until=now()+interval '1 hour';");expect(1,'f');sql("update auth.users set banned_until=null;");});
+ await check('sponsor must match configured operator',()=>{sql("update ks_live_execution_gateway.execution_control set operator_id=null;");expect(1,'f');sql("update ks_live_execution_gateway.execution_control set operator_id='"+sponsor+"';");});
  await check('all six manual reseller slots block automated dispatch',()=>{for(const t of legacy){sql("insert into public."+t+" values('123');");assert.throws(()=>invoke(1),/reseller_reserved_for_other_work/);sql("delete from public."+t+";");}assert.equal(sql('select count(*) from ks_auto_execution_gateway.dispatch_ledger;'),'0');});
  await check('standing policy sponsor and automatic provenance recorded atomically',()=>{expect(1,'t');assert.equal(sql("select (d.approver_id=l.sponsor_id and d.approval_hash=l.approval_hash and l.policy_revision='"+rev+"')::text from public.ks_live_reseller_dispatches d join ks_auto_execution_gateway.dispatch_ledger l using(attempt_id);"),'true');expect(1,'f');assert.throws(()=>invoke(2),/duplicate key|reseller_reserved_for_other_work/);});
  // Fixture-only completion: actual completion RPC and protected transitions are
