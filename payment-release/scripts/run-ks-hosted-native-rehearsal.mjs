@@ -1,17 +1,23 @@
 // Test-only runner: temporary native PostgreSQL 15, synthetic services, no production credentials.
 // Dependencies are installed into a temporary directory, never into the production dependency tree.
 import {spawnSync} from 'node:child_process';
-import {mkdtemp,rm,mkdir} from 'node:fs/promises';
+import {mkdtemp,rm,mkdir,chown} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createRequire} from 'node:module';
-import {pathToFileURL} from 'node:url';
+import {pathToFileURL,fileURLToPath} from 'node:url';
 import {createServer} from 'node:net';
 import {randomBytes} from 'node:crypto';
 import pg from 'pg';
 import {testCompleteAutomaticPurchase} from './test-ks-complete-automatic-purchase.mjs';
 if(process.env.VERCEL_ENV!=='preview'||process.env.KS_LIVE_RUNTIME_ENABLED!=='false'||process.env.KS_LIVE_PAYMENTS_ENABLED!=='false'||process.env.STRIPE_SECRET_KEY||process.env.SUPABASE_SERVICE_ROLE_KEY||process.env.KS_LIVE_ROOMBA_API_KEY)throw Error('native rehearsal must be isolated');
-if(process.platform!=='linux'||process.getuid?.()===0)throw Error('native rehearsal requires an unprivileged Linux build');
+if(process.platform!=='linux')throw Error('native rehearsal requires Linux');
+// Vercel builds run as root. Drop privileges in a child without changing host users or PostgreSQL security.
+if(process.getuid?.()===0){
+ const home=await mkdtemp(join(tmpdir(),'ks-unprivileged-'));
+ try{await chown(home,65534,65534);const child=spawnSync(process.execPath,[fileURLToPath(import.meta.url)],{uid:65534,gid:65534,env:{PATH:process.env.PATH,HOME:home,TMPDIR:home,VERCEL_ENV:'preview',KS_LIVE_RUNTIME_ENABLED:'false',KS_LIVE_PAYMENTS_ENABLED:'false'},stdio:'inherit',timeout:180000});if(child.error||child.status!==0)throw Error('unprivileged native rehearsal failed');}finally{await rm(home,{recursive:true,force:true});}
+ process.exit(0);
+}
 const root=await mkdtemp(join(tmpdir(),'ks-native-fixture-'));
 const port=()=>new Promise((resolve,reject)=>{const s=createServer();s.on('error',reject);s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(e=>e?reject(e):resolve(p));});});
 try{
