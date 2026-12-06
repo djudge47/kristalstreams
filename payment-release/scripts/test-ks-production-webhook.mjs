@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import Stripe from 'stripe';
-import { createReleaseCore, releaseEnabled } from '../_server/ks-production-webhook.js';
+import { createReleaseCore, releaseEnabled, wakeAfterVerifiedReceipt } from '../_server/ks-production-webhook.js';
 const sdk=new Stripe('sk_test_OFFLINE_FIXTURE_ONLY'),secret='whsec_OFFLINE_FIXTURE_ONLY';
 const uid='11111111-1111-4111-8111-111111111111',rid='22222222-2222-4222-8222-222222222222',sid='cs_live_ReleaseFixture',epoch=1700000000;
 const row={checkout_session_id:sid,user_id:uid,request_id:rid,binding_version:1,livemode:true,tier:'bronze',connections:1,duration_days:30,amount_cents:2000,currency:'usd',kind:'new_service',return_origin:'https://kristalstream.com',customer_email:'fixture@example.invalid',created_epoch:epoch,expires_epoch:epoch+3600,bound_at:new Date(epoch*1000).toISOString(),renewal_customer_id:null,renewal_external_id:null};
@@ -18,3 +18,18 @@ for(const [name,opts,status,writes] of [['valid immutable binding',{},200,1],['l
  const f=fixture(opts);assert.equal((await f.handle(request)).status,status,name);assert.equal(f.writes(),writes,name);console.log('PASS '+name);
 }
 console.log('PASS release adapter strict binding tests; mock writes only');
+
+const autoEnv={VERCEL_ENV:'production',KS_LIVE_PILOT_RELEASE_MODE:'automatic',KS_LIVE_RUNTIME_ENABLED:'true',KS_LIVE_WORKER_ENABLED:'true',KS_LIVE_EXECUTION_STORE_ENABLED:'true',KS_LIVE_PROVIDER_READ_ENABLED:'true',KS_LIVE_PROVIDER_WRITE_ENABLED:'true',KS_LIVE_PAYMENTS_ENABLED:'false',KS_LIVE_RECEIPT_ONLY_ENABLED:'true',KS_LIVE_OPERATOR_ROUTE_ENABLED:'false'};
+let wakes=0;
+const run=async()=>{wakes++;return {state:'completed',privateCredential:'not returned'};};
+const valid=await fixture().handle(request);
+assert.equal(valid.body.code,'receipt_recorded');
+for(const patch of [{VERCEL_ENV:'preview'},{KS_LIVE_PILOT_RELEASE_MODE:'receipt'},{KS_LIVE_RUNTIME_ENABLED:'false'},{KS_LIVE_PROVIDER_WRITE_ENABLED:'false'},{KS_LIVE_OPERATOR_ROUTE_ENABLED:'true'},{KS_AUTO_EXECUTION_CANDIDATE:'fixture'}])assert.deepEqual(await wakeAfterVerifiedReceipt({env:{...autoEnv,...patch},result:valid,run}),{state:'not_triggered'});
+for(const requestChange of [{signature:'bad'},{method:'GET'}])assert.deepEqual(await wakeAfterVerifiedReceipt({env:autoEnv,result:await fixture().handle({...request,...requestChange}),run}),{state:'not_triggered'});
+for(const bad of [{status:200,body:{code:'event_ignored'}},{status:200,body:{code:'awaiting_async_payment'}},{status:503,body:{code:'receipt_recorded'}},undefined])assert.deepEqual(await wakeAfterVerifiedReceipt({env:autoEnv,result:bad,run}),{state:'not_triggered'});
+assert.equal(wakes,0);
+assert.deepEqual(await wakeAfterVerifiedReceipt({env:autoEnv,result:valid,run}),{state:'completed'});
+assert.equal(wakes,1);
+assert.deepEqual(await wakeAfterVerifiedReceipt({env:autoEnv,result:valid,run:async()=>{throw Error('private detail')}}),{state:'requires_review'});
+assert.equal(valid.body.code,'receipt_recorded');
+console.log('PASS payment-triggered automatic worker: signed verified receipt only, production automatic mode only, failure preserves recorded receipt, no live spending');
