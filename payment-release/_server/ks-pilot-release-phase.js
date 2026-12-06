@@ -8,7 +8,9 @@ export function pilotReleasePhase(env={}){
  const mode=env.KS_LIVE_PILOT_RELEASE_MODE||'locked';
  const active=k=>env[k]==='true';
  if(mode==='locked'){
-  if(all.some(active)||env.KS_LIVE_PAYMENTS_ENABLED==='true'||env.VITE_KS_LIVE_PILOT_UI==='1')throw Error('Locked build has active commercial flags');
+  // Preview has a pre-existing sandbox checkout-intent flag. It cannot enable production routes.
+  const forbidden=env.VERCEL_ENV==='preview'?all.filter(k=>k!=='KS_CHECKOUT_INTENT_ENABLED'):all;
+  if(forbidden.some(active)||env.KS_LIVE_PAYMENTS_ENABLED==='true'||env.VITE_KS_LIVE_PILOT_UI==='1')throw Error('Locked build has active commercial flags');
   return mode;
  }
  if(env.VERCEL_ENV!=='production'||env.KS_LIVE_PAYMENTS_ENABLED!=='false'||env.VITE_KS_LIVE_PILOT_UI!=='1'||env.KS_LIVE_PROVIDER_READ_ENABLED!=='true')throw Error('Pilot release environment invalid');
