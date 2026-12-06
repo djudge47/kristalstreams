@@ -6,7 +6,7 @@ if(JSON.parse(await readFile('package.json','utf8')).dependencies?.pg!=='8.16.3'
 const phase=pilotReleasePhase(process.env);
 console.log('Verified release phase: '+phase);
 // Verify actual production credentials in the normal release build, not a separate deployment.
-if(process.env.VERCEL_ENV==='production'&&phase==='locked'&&process.env.KS_AUTO_WORKER_DB_PASSWORD){
+if(process.env.VERCEL_ENV==='production'&&['locked','receipt'].includes(phase)){
  const {default:pg}=await import('pg');
  const password=process.env.KS_AUTO_WORKER_DB_PASSWORD,ca=Buffer.from(process.env.KS_LIVE_WORKER_DB_CA_B64||'','base64').toString('utf8');
  if(!/^[a-f0-9]{96}$/.test(password)||!ca.includes('-----BEGIN CERTIFICATE-----'))throw Error('Automatic worker credential configuration invalid');
