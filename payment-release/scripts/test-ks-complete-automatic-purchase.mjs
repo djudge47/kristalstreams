@@ -59,6 +59,8 @@ try{
  assert.deepEqual(installed,{functions:3,protected_tables:4,can_login:false,can_use:false});
  await assert.rejects(()=>db.workerQuery('select ks_auto_execution_gateway.claim_next() as v'));
  await assert.rejects(()=>db.exec(installation));
+ // A rejected explicit BEGIN migration must be rolled back on the same native session.
+ await db.exec('rollback');
  assert.equal((await q("select enabled from ks_auto_execution_gateway.control"))[0].enabled,false);
  console.log('PASS locked installation package: private schema, 4 RLS tables, 3 inaccessible functions, NOLOGIN and duplicate install denied');
  // Disposable rehearsal only: remove newly installed locked objects to run
