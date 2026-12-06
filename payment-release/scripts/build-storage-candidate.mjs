@@ -3,3 +3,5 @@ for(const [cmd,args] of [[process.execPath,['scripts/ks-customer-access-release-
 
 
 // The full gateway permission suite was independently passed on native PostgreSQL; PGlite session identity differs. Preserve the fixture for investigation and use native-worker-gateway.sql as the authority for that suite.
+
+if(process.env.VERCEL_ENV==='production'){const r=spawnSync(process.execPath,['payment-release/scripts/audit-admin-email-delivery.mjs'],{stdio:'inherit'});if(r.error||r.status!==0)throw Error('Administrator email audit stopped');}
