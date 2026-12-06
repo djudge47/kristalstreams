@@ -11,14 +11,14 @@ function checkedReview(r,a){
  if(r?.state!=='eligible_for_review'||r.readOnly!==true||r.mayDispatch!==false||r.approvalIssued!==false||r.sessionId!==a.sessionId||r.ownerId!==a.ownerId||r.paymentIntentId!==a.paymentIntentId||!positive(r.resellerId)||!positive(r.packageId)||!['bronze','silver','gold','platinum'].includes(r.tier)||!Number.isSafeInteger(r.amountCents)||r.amountCents<=0||![1,3,6,12].includes(r.packageMonths)||!Number.isInteger(r.connections)||r.connections<1||r.connections>5||!Array.isArray(r.bouquetIds)||!r.bouquetIds.length||r.bouquetIds.some(x=>!Number.isSafeInteger(x)||x<=0)||new Set(r.bouquetIds).size!==r.bouquetIds.length||!/^[a-f0-9]{64}$/.test(r.packageFingerprint||'')||!/^[1-9]\d{0,12}$/.test(r.creditCostUnits||'')||!/^(0|[1-9]\d{0,12})$/.test(r.availableCreditUnits||'')||BigInt(r.availableCreditUnits)<BigInt(r.creditCostUnits)||digest(r)!==a.reviewDigest)throw Error('live_review_changed');
  return r;
 }
-function approval(token,a,r,key,now){
+function approval(token,a,r,key,now,automatic=false){
  if(!Buffer.isBuffer(key)||key.length!==32||typeof token!=='string'||token.length>2048)throw Error('live_approval_required');
  const [payload,sig,extra]=token.split('.');
  if(extra!==undefined||!/^[A-Za-z0-9_-]+$/.test(payload||'')||!/^[a-f0-9]{64}$/.test(sig||''))throw Error('live_approval_required');
- const expected=createHmac('sha256',key).update('ks-live-worker-v1\0'+payload).digest();
+ const expected=createHmac('sha256',key).update((automatic?'ks-auto-worker-v1\0':'ks-live-worker-v1\0')+payload).digest();
  if(!timingSafeEqual(expected,Buffer.from(sig,'hex')))throw Error('live_approval_required');
  const x=JSON.parse(Buffer.from(payload,'base64url').toString('utf8'));
- if(x.purpose!=='one-new-live-line'||x.attemptId!==a.attemptId||x.reviewDigest!==a.reviewDigest||x.costUnits!==r.creditCostUnits||x.balanceUnits!==r.availableCreditUnits||!uuid(x.approverId)||!uuid(x.nonce)||!Number.isSafeInteger(x.expires)||x.expires<=now||x.expires>now+120000)throw Error('live_approval_changed_or_expired');
+ if(x.purpose!==(automatic?'one-standing-policy-line':'one-new-live-line')||x.attemptId!==a.attemptId||x.reviewDigest!==a.reviewDigest||x.costUnits!==r.creditCostUnits||x.balanceUnits!==r.availableCreditUnits||!uuid(x.approverId)||!uuid(x.nonce)||!Number.isSafeInteger(x.expires)||x.expires<=now||x.expires>now+120000)throw Error('live_approval_changed_or_expired');
  return {...x,approvalHash:sha(token)};
 }
 function checkLine(line,r,login,now){
@@ -28,7 +28,7 @@ function checkLine(line,r,login,now){
 // Fixture-only orchestration contract. No live transport, RPC implementation,
 // approval issuer, scheduler or HTTP route. Never wire a production adapter until
 // the durable shared-reseller lock, reservation, encrypted login and commit are verified.
-function createWorker({enabled,production=false,store,provider,payments,review,approvalKey,now=Date.now}={}){
+function createWorker({enabled,production=false,automatic=false,store,provider,payments,review,approvalKey,now=Date.now}={}){
  return async function run({attemptId,ownerId,approvalToken,approverId}={}){
   if(!enabled()||!uuid(attemptId)||!uuid(ownerId)||(production&&!uuid(approverId)))throw Error('live_worker_locked');
   const a=await store.load(attemptId,ownerId);
@@ -53,7 +53,7 @@ function createWorker({enabled,production=false,store,provider,payments,review,a
   }
   const r=checkedReview(await review({sessionId:a.sessionId,ownerId}),a);
   if(r.tier!==p.tier||r.connections!==p.connections||r.amountCents!==p.cents)throw Error('live_review_changed');
-  const grant=approval(approvalToken,a,r,approvalKey,now());
+  const grant=approval(approvalToken,a,r,approvalKey,now(),automatic);
   if(production&&grant.approverId!==approverId)throw Error('live_approval_operator_changed');
   // begin must atomically claim an immutable attempt and one shared reseller lock.
   // A lost reply is not permission to dispatch. No automatic retries.
@@ -69,7 +69,7 @@ function createWorker({enabled,production=false,store,provider,payments,review,a
     if(String(balance?.id)!==r.resellerId||creditUnits(balance.credits)!==BigInt(r.availableCreditUnits))throw Error('live_balance_changed');
     if(!enabled())throw Error('live_worker_locked');
    }
-   approval(approvalToken,a,r,approvalKey,now());
+   approval(approvalToken,a,r,approvalKey,now(),automatic);
    const created=checkLine(await provider.create(r,login),r,login,now());
    line=checkLine(await provider.line(created.id,login),r,login,now());
    if(line.id!==created.id||Date.parse(line.expiresAt)!==Date.parse(created.expiresAt))throw Error('provider_result_changed');
@@ -86,3 +86,7 @@ export function createLiveWorkerContract({env={},...deps}={}){return createWorke
 export function liveExecutionEnabled(env){return env.VERCEL_ENV==='production'&&env.KS_LIVE_WORKER_ENABLED==='true'&&env.KS_LIVE_EXECUTION_STORE_ENABLED==='true'&&env.KS_LIVE_PROVIDER_READ_ENABLED==='true'&&env.KS_LIVE_PROVIDER_WRITE_ENABLED==='true'&&env.KS_LIVE_PAYMENTS_ENABLED==='false'&&env.KS_LIVE_RECEIPT_ONLY_ENABLED==='true';}
 // Internal production candidate, not registered as an HTTP route or scheduler.
 export function createProductionLiveWorker({env={},...deps}={}){return createWorker({...deps,production:true,enabled:()=>liveExecutionEnabled(env)});}
+
+// Automatic candidate is explicitly rehearsal-only until production credentials,
+// policy administration and scheduler controls are separately reviewed.
+export function createAutomaticWorkerCandidate({env={},...deps}={}){return createWorker({...deps,production:true,automatic:true,enabled:()=>env.KS_AUTO_EXECUTION_CANDIDATE==='fixture'&&env.VERCEL_ENV==='production'&&liveExecutionEnabled(env)});}
