@@ -48,6 +48,19 @@ for(const t of oldTables)await db.exec('create trigger old_exclusion before inse
 try{
  for(const name of ['ks-live-checkout-gateway-candidate.sql','ks-single-customer-pilot-candidate.sql','ks-live-storage-candidate.sql','ks-live-completion-candidate.sql','ks-live-credential-candidate.sql','ks-live-billing-candidate.sql','ks-live-confirmation-candidate.sql','ks-live-store-rpc-candidate.sql','ks-live-verified-confirmation-candidate.sql','ks-live-payment-status-candidate.sql','ks-verified-live-credential-candidate.sql'])await db.exec(await read(name));
  await db.exec("create schema ks_live_execution_gateway; create table ks_live_execution_gateway.execution_control(singleton boolean primary key,enabled boolean not null,operator_id uuid); insert into ks_live_execution_gateway.execution_control values(true,false,'"+admin+"');");
+ // Verify the actual locked installation package in this disposable database
+ // before installing the intentionally enabled test fixtures.
+ const installation=await read('ks-auto-locked-install-candidate.sql');
+ await db.exec(installation);
+ const installed=(await q("select (select count(*)::int from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='ks_auto_execution_gateway') as functions,(select count(*)::int from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='ks_auto_execution_gateway' and c.relkind='r' and c.relrowsecurity) as protected_tables,(select rolcanlogin from pg_roles where rolname='ks_auto_order_worker') as can_login,has_schema_privilege('ks_auto_order_worker','ks_auto_execution_gateway','USAGE') as can_use"))[0];
+ assert.deepEqual(installed,{functions:3,protected_tables:4,can_login:false,can_use:false});
+ await assert.rejects(()=>db.workerQuery('select ks_auto_execution_gateway.claim_next() as v'));
+ await assert.rejects(()=>db.exec(installation));
+ assert.equal((await q("select enabled from ks_auto_execution_gateway.control"))[0].enabled,false);
+ console.log('PASS locked installation package: private schema, 4 RLS tables, 3 inaccessible functions, NOLOGIN and duplicate install denied');
+ // Disposable rehearsal only: remove newly installed locked objects to run
+ // previously verified active fixtures. Never run this cleanup in production.
+ await db.exec('drop schema ks_auto_execution_gateway cascade; drop role ks_auto_order_worker;');
  for(const file of ['ks-auto-execution-gateway-candidate.sql','ks-auto-dispatch-candidate.sql','ks-auto-claim-store-candidate.sql'])await db.exec(await readFile(new URL('./fixtures/'+file,import.meta.url),'utf8'));
  const {rows:[identity]}=await db.query("select to_jsonb(u) as v from auth.users u where id=$1",[uid]);const customer=identity.v;
  const {rows:[opIdentity]}=await db.query("select to_jsonb(u) as v from auth.users u where id=$1",[admin]);const operator=opIdentity.v;
