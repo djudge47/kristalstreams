@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {checkedNewOrder,requestVerifiedCheckout} from '../../src/lib/liveCheckoutClient.js';
+import handler from '../../api/ks-create-checkout.js';
+import {retailPlans} from '../../_shared/ks-retail-pricing.js';
+let n=0;async function check(name,fn){await fn();n++;console.log('PASS '+name);}
+const order={plan:'bronze',connections:1,interval:'monthly',price:20},sid='cs_live_Fixture',uid='11111111-1111-4111-8111-111111111111';
+for(const [plan,p] of Object.entries(retailPlans))for(let connections=1;connections<=5;connections++)await check(plan+' '+connections+' screen price',async()=>{const x={plan,connections,interval:p.interval,price:p.prices[connections-1]/100};assert.deepEqual(checkedNewOrder(x),x);assert.equal(checkedNewOrder({...x,price:x.price-1}),null);});
+function fixture(){const f={calls:[],redirected:[],saved:[],response:{reference:sid,url:'https://checkout.stripe.com/c/pay/'+sid},changed:false};let reads=0;f.options={enabled:true,order,confirmed:true,auth:{async getSession(){reads++;return {data:{session:{user:{id:uid},access_token:f.changed&&reads===2?'changed':'token'}}};}},storage:{},attemptKey:()=> 'owner-order',getAttempt:()=>({requestId:'fixture'}),saveReference:(...args)=>f.saved.push(args),assign:u=>f.redirected.push(u),fetchImpl:async(path,opts)=>{f.calls.push({path,opts});return {ok:true,json:async()=>f.response};}};return f;}
+await check('preview lock prevents any checkout call',async()=>{const f=fixture();await assert.rejects(()=>requestVerifiedCheckout({...f.options,enabled:false}),/locked/);assert.equal(f.calls.length,0);});
+await check('explicit new-service confirmation required',async()=>{const f=fixture();await assert.rejects(()=>requestVerifiedCheckout({...f.options,confirmed:false}),/new-service/);assert.equal(f.calls.length,0);});
+await check('same-origin checkout and saved reference before Stripe redirect',async()=>{const f=fixture();await requestVerifiedCheckout(f.options);assert.equal(f.calls[0].path,'/api/ks-create-checkout');assert.equal(f.calls[0].opts.redirect,'error');assert.equal(JSON.parse(f.calls[0].opts.body).purchaseKind,'new_service');assert.equal(f.saved.length,1);assert.equal(f.redirected[0],f.response.url);});
+await check('malicious redirect blocked',async()=>{const f=fixture();f.response.url='https://checkout.stripe.com.evil.invalid';await assert.rejects(()=>requestVerifiedCheckout(f.options));assert.equal(f.redirected.length,0);});
+await check('changed account token blocks redirect',async()=>{const f=fixture();f.changed=true;await assert.rejects(()=>requestVerifiedCheckout(f.options),/sign-in changed/);assert.equal(f.redirected.length,0);});
+await check('registered route is always locked without inspecting input',async()=>{let status,body;await handler({get body(){throw Error('must not inspect');}},{setHeader(k,v){assert.equal(v,'no-store');},status(s){status=s;return this;},json(x){body=x;}});assert.equal(status,503);assert.deepEqual(body,{code:'checkout_locked'});});
+console.log('PASS '+n+' checkout screen and registration checks; no live checkout');
