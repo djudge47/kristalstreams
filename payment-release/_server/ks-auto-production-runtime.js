@@ -43,7 +43,7 @@ export function createProductionAutomaticRuntime({env=process.env,dependencies=r
    };
    return await createProductionAutomaticTick({env,now,approvalKey,payments,review,notify,
     claimNext:async()=>{claim=await query('select ks_auto_execution_gateway.claim_next() as v');return claim;},
-    readPolicy:async r=>{const p=await query('select ks_auto_execution_gateway.read_policy($1::uuid,$2::text) as v',[claim.claimId,r.resellerId]);return p?.packageId===r.packageId&&p?.packageFingerprint===r.packageFingerprint?p:null;},
+    readPolicy:async r=>{const p=await query('select ks_auto_execution_gateway.read_package_policy($1::uuid,$2::text) as v',[claim.claimId,r.resellerId]);return p?.packageId===r.packageId&&p?.packageFingerprint===r.packageFingerprint&&p?.packageCostUnits===r.creditCostUnits?p:null;},
     makeScope:async({claim:bound,policyRevision})=>{
      if(bound.claimId!==claim.claimId)throw Error('claim_binding_required');
      const scoped={async rpc(name,args){try{
