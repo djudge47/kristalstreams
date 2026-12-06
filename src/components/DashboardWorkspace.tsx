@@ -6,6 +6,8 @@ import { readDashboardTickets, SupportFailure, type SupportScope } from '../lib/
 import { useSupportRead } from '../lib/useSupportRead';
 import CustomerSetupStatus from './CustomerSetupStatus';
 import CustomerCrmService from './CustomerCrmService';
+import LiveLoginDiscovery from './LiveLoginDiscovery';
+import {liveCredentialDashboardEnabled} from '../../_shared/ks-live-credential-view.js';
 import StreamingLoginHandoff from './StreamingLoginHandoff';
 import AdminShortcuts from './AdminShortcuts';
 import PwaInstallBanner from './PwaInstallBanner';
@@ -23,6 +25,7 @@ export default function DashboardWorkspace({ accountId }: { accountId: string })
     {isAdmin && <AdminShortcuts />}
     <CustomerSetupStatus key={accountId} accountId={accountId} />
     <CustomerCrmService key={`crm-${accountId}`} accountId={accountId} />
+    {liveCredentialDashboardEnabled&&<LiveLoginDiscovery key={'live-login-'+accountId} accountId={accountId}/>}
     <StreamingLoginHandoff key={`streaming-login-${accountId}`} accountId={accountId} />
     <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 md:gap-6">
       <section aria-label="Website account summary" className="min-w-0 rounded-xl border border-gray-800 bg-dark-100 p-6"><h2 className="mb-4 text-xl font-semibold text-white">Your website account</h2>

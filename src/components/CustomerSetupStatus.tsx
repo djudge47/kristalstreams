@@ -2,8 +2,6 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CheckCircle2, Clock3, Loader2, MessageSquare, RefreshCw } from 'lucide-react';
 import { supabase } from '../lib/supabase';
-import LiveStreamingLogin from './LiveStreamingLogin';
-import { liveCredentialDashboardEnabled } from '../../_shared/ks-live-credential-view.js';
 import { readSetupHelpOrders } from '../../_shared/ks-setup-help.js';
 import type { SetupHelpOrder } from '../../_shared/ks-setup-help.js';
 
@@ -95,7 +93,6 @@ const CustomerSetupStatus: React.FC<{ accountId: string }> = ({ accountId }) => 
         </dl>
         {order.testMode && <p className="mt-3 text-xs leading-5 text-cyan-200/80">This test payment did not charge your card.</p>}
         <p className="mt-3 text-xs leading-5 text-gray-300">{['setup_complete', 'renewal_complete'].includes(order.status) ? order.status === 'renewal_complete' ? 'This renewal was completed. Your streaming service panel shows current saved details, which may include later changes. This is not a live playback check.' : 'Saved streaming setup is confirmed for this order.' : order.status === 'setup_expired' ? 'This saved service period has ended. Contact support about renewal; do not pay again for this order.' : order.status === 'requires_review' ? 'Streaming setup needs review. Contact support; do not pay again for this order.' : 'Streaming setup has not yet been confirmed for this order.'}</p>
-        {liveCredentialDashboardEnabled && !order.testMode && order.status === 'setup_complete' && <LiveStreamingLogin key={accountId+':'+order.reference} accountId={accountId} reference={order.reference} />}
         <details className="mt-3 text-xs text-gray-400"><summary className="cursor-pointer font-medium">Order reference for support</summary><p className="mt-2 break-all">{order.reference}</p></details>
       </article>)}</div>
       <p className="mt-4 text-sm leading-6 text-gray-300">Please do not pay again for these orders. Your website plan and existing streaming access are separate from each order shown here.</p>
