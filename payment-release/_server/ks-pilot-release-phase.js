@@ -14,7 +14,8 @@ export function pilotReleasePhase(env={}){
   return mode;
  }
  if(env.VERCEL_ENV!=='production'||env.KS_LIVE_PAYMENTS_ENABLED!=='false'||env.VITE_KS_LIVE_PILOT_UI!=='1'||env.KS_LIVE_PROVIDER_READ_ENABLED!=='true')throw Error('Pilot release environment invalid');
- const enabled=mode==='receipt'?new Set([...receiptFlags,...checkoutFlags]):mode==='fulfillment'?new Set([...receiptFlags,...fulfillmentFlags,'KS_LIVE_EMAIL_ENABLED']):null;
+ const enabled=mode==='receipt'?new Set([...receiptFlags,...checkoutFlags]):mode==='fulfillment'?new Set([...receiptFlags,...fulfillmentFlags,'KS_LIVE_EMAIL_ENABLED']):mode==='automatic'?new Set([...receiptFlags,...checkoutFlags,...fulfillmentFlags.filter(k=>k!=='KS_LIVE_OPERATOR_ROUTE_ENABLED'),'KS_LIVE_EMAIL_ENABLED']):null;
+ if(mode==='automatic'&&(!/^[a-f0-9]{96}$/.test(env.KS_AUTO_WORKER_DB_PASSWORD||'')||env.KS_AUTO_WORKER_DB_PASSWORD===env.KS_LIVE_WORKER_DB_PASSWORD||typeof env.CRON_SECRET!=='string'||env.CRON_SECRET.length<16||env.KS_AUTO_EXECUTION_CANDIDATE||env.KS_AUTO_SCHEDULE_CANDIDATE))throw Error('Automatic pilot configuration incomplete');
  if(!enabled||all.some(k=>enabled.has(k)?env[k]!=='true':env[k]!=='false'))throw Error('Pilot phase flags inconsistent');
  return mode;
 }
