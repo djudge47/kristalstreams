@@ -1,12 +1,12 @@
 // Rehearsal-only composition candidate. No real runtime, cron registration,
 // network connection or production credential fallback is implemented here.
 import {createHmac,randomUUID} from 'node:crypto';
-import {createAutomaticWorkerCandidate,liveReviewDigest,liveExecutionEnabled} from './ks-live-worker-contract.js';
+import {createAutomaticWorkerCandidate,createProductionAutomaticWorker,automaticProductionEnabled,liveReviewDigest,liveExecutionEnabled} from './ks-live-worker-contract.js';
 import {evaluateAutomaticApproval} from './ks-automatic-approval-policy.js';
 const uuid=x=>typeof x==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(x);
 export const autoCandidateEnabled=env=>env.KS_AUTO_EXECUTION_CANDIDATE==='fixture'&&env.KS_AUTO_SCHEDULE_CANDIDATE==='fixture'&&liveExecutionEnabled(env);
-export function createAutomaticScheduledCandidate({env={},claimNext,makeScope,readPolicy,review,payments,notify,approvalKey,now=Date.now}={}){
- const enabled=()=>autoCandidateEnabled(env);
+function scheduledCore({env={},claimNext,makeScope,readPolicy,review,payments,notify,approvalKey,now=Date.now}={},production=false){
+ const enabled=()=>production?automaticProductionEnabled(env):autoCandidateEnabled(env);
  return async function tick(){
   if(!enabled())return {state:'locked'};
   if(!Buffer.isBuffer(approvalKey)||approvalKey.length!==32)return {state:'configuration_locked'};
@@ -29,7 +29,7 @@ export function createAutomaticScheduledCandidate({env={},claimNext,makeScope,re
    const payload=Buffer.from(JSON.stringify({purpose:'one-standing-policy-line',attemptId:a.attemptId,reviewDigest:liveReviewDigest(r),costUnits:r.creditCostUnits,balanceUnits:r.availableCreditUnits,approverId:p.sponsorId,nonce:randomUUID(),expires})).toString('base64url');
    const token=payload+'.'+createHmac('sha256',approvalKey).update('ks-auto-worker-v1\0'+payload).digest('hex');
    const provider={...scope.provider,async create(r,login){if(!enabled()||await scope.checkDispatch()!==true)throw Error('automatic_dispatch_locked');return scope.provider.create(r,login);}};
-   const run=createAutomaticWorkerCandidate({env,store:scope.store,provider,payments,review,approvalKey,now});
+   const run=(production?createProductionAutomaticWorker:createAutomaticWorkerCandidate)({env,store:scope.store,provider,payments,review,approvalKey,now});
    const result=await run({...a,approvalToken:token,approverId:p.sponsorId});
    if(result.state!=='credentials_ready')return {state:result.state==='completion_pending'?'completion_pending':'requires_review'};
    // Notification failures must never re-enter provisioning.
@@ -39,3 +39,6 @@ export function createAutomaticScheduledCandidate({env={},claimNext,makeScope,re
   finally{if(scope?.close)await scope.close().catch(()=>{});}
  };
 }
+
+export function createAutomaticScheduledCandidate(deps){return scheduledCore(deps,false);}
+export function createProductionAutomaticTick(deps){return scheduledCore(deps,true);}
