@@ -5,8 +5,7 @@ import {createVerifiedCheckoutRoute} from '../_server/ks-verified-checkout-route
 import {createReleaseCore} from '../_server/ks-production-webhook.js';
 import {createLiveProvisioningReview} from '../_server/ks-live-provisioning-review.js';
 import {createProductionExecutionStore} from '../_server/ks-live-execution-store.js';
-import {createProductionLiveWorker,liveReviewDigest} from '../_server/ks-live-worker-contract.js';
-import {evaluateAutomaticApproval} from '../_server/ks-automatic-approval-policy.js';
+import {createAutomaticScheduledCandidate} from '../_server/ks-auto-scheduled-candidate.js';
 import {createLivePaymentStatus} from '../_server/ks-live-payment-status.js';
 import {createVerifiedLiveCredentialReader} from '../_server/ks-verified-live-credential.js';
 import {createProductionConfirmationSender} from '../_server/ks-live-confirmation-sender.js';
@@ -100,42 +99,39 @@ try{
    }catch(e){console.error('automatic store fixture failed: '+name+' '+e.message);return {error:true};}
  }};
  const store=createProductionExecutionStore({env,client:scoped});
- await check('unattended gateway initially locked with paid queue present',async()=>{assert.equal((await workerQuery('select ks_auto_execution_gateway.claim_next() as v')).state,'locked');assert.equal(providerCreates,0);});
- await check('standing policy authorizes only reviewed fixture package and one claim',async()=>{
+ const sender=createProductionConfirmationSender({env,admin:database,payments,send:async({payload,idempotencyKey})=>{emails++;assert.equal(idempotencyKey,'ks-live-confirmation/v1/'+sid);assert.deepEqual(payload.to,[customer.email]);assert(!payload.text.includes(generatedLogin.password));return {id:'fixture_email_id'};}});
+ const tick=createAutomaticScheduledCandidate({env,approvalKey:key,
+  claimNext:async()=>{const v=await workerQuery('select ks_auto_execution_gateway.claim_next() as v');if(v.state==='claimed_no_dispatch')orderClaim=v;return v;},
+  review:async args=>{const v=await review(args);reviewedAt=Date.now();return v;},
+  readPolicy:async r=>{
+   const rows=await q("select json_build_object('enabled',enabled,'maxOrderUnits',max_order_units::text,'maxDailyUnits',max_daily_units::text,'minimumReserveUnits',min_reserve_units::text,'maxDailyOrders',max_daily_orders) as policy,sponsor_id as sponsor,revision,extract(epoch from valid_until)*1000 as until_ms from ks_auto_execution_gateway.dispatch_policy where reseller_id='123'");
+   const p=rows[0];if(!p)return null;
+   const budget=(await q("select json_build_object('includesUncertain',true,'reservedAndSpentUnits',coalesce(sum(cost_units),0)::text,'reservedAndSpentOrders',count(*)) as v from ks_auto_execution_gateway.dispatch_ledger where reseller_id='123'"))[0].v;
+   return {policy:p.policy,budget,sponsorId:p.sponsor,revision:p.revision,validUntil:Math.floor(Number(p.until_ms))};
+  },
+  makeScope:async({claim,policyRevision})=>{
+   assert.equal(claim.claimId,orderClaim.claimId);assert.equal(policyRevision,revision);
+   return {provider,checkDispatch:()=>gate('check_dispatch'),store:{...store,async reserve(r){const a=await store.reserve(r);await assert.rejects(()=>gate('load',{p_attempt:a.attemptId,p_owner:admin}));assert.equal(await gate('check_dispatch',{}).catch(()=>false),false);return a;}}};
+  },payments,notify:sender});
+ await check('scheduled candidate locked before claim by default',async()=>{assert.equal((await tick()).state,'locked');assert.equal(providerCreates,0);});
+ env.KS_AUTO_EXECUTION_CANDIDATE='fixture';env.KS_AUTO_SCHEDULE_CANDIDATE='fixture';
+ await check('unattended gateway initially locked with paid queue present',async()=>{assert.equal((await tick()).state,'locked');assert.equal(providerCreates,0);});
+ await check('standing policy enables only reviewed fixture package',async()=>{
    readyReview=await review({sessionId:sid,ownerId:uid});
-   await db.query("select 1 as v"); // local database only
    await db.exec("insert into ks_auto_execution_gateway.dispatch_policy(reseller_id,enabled,sponsor_id,revision,valid_until,package_id,package_fingerprint,max_order_units,max_daily_units,min_reserve_units,max_daily_orders) values('123',true,'"+admin+"','"+revision+"',now()+interval '10 minutes','"+readyReview.packageId+"','"+readyReview.packageFingerprint+"',1000000,1000000,2000000,1); update ks_auto_execution_gateway.control set enabled=true,enabled_until=now()+interval '10 minutes';");
-   orderClaim=await workerQuery('select ks_auto_execution_gateway.claim_next() as v');
-   assert.equal(orderClaim.state,'claimed_no_dispatch');assert.equal(orderClaim.sessionId,sid);assert.equal(orderClaim.ownerId,uid);assert.equal(orderClaim.mayDispatch,false);
-   assert.equal((await workerQuery('select ks_auto_execution_gateway.claim_next() as v')).state,'no_order');
-   const checkPolicy=evaluateAutomaticApproval({policy:{enabled:true,maxOrderUnits:'1000000',maxDailyUnits:'1000000',minimumReserveUnits:'2000000',maxDailyOrders:1},payment:{livemode:true,settlementVerified:true,refunded:false,disputed:false,receiptRecorded:true,orderState:'awaiting_activation',purchaseKind:'new_service',tier:'bronze',connections:1,amountCents:2000,currency:'usd',ownerId:uid,sessionId:sid,paymentIntentId:readyReview.paymentIntentId},review:readyReview,budget:{includesUncertain:true,reservedAndSpentUnits:'0',reservedAndSpentOrders:0}});
-   assert.equal(checkPolicy.eligibleForReservation,true);assert.equal(checkPolicy.mayDispatch,false);
-   attempt=await store.reserve(readyReview);assert.equal(providerCreates,0);
-   await assert.rejects(()=>gate('load',{p_attempt:attempt.attemptId,p_owner:admin}));
-   assert.equal(await gate('check_dispatch',{}).catch(()=>false),false);
-   const a=await store.load(attempt.attemptId,uid);assert.equal(a.reviewDigest,liveReviewDigest(readyReview));
-   // Synthetic token for exercising the unchanged worker core, not an automatic
-   // production token issuer or operator impersonation. The SQL gateway records
-   // the standing policy sponsor and separately records automatic provenance.
-   const payload=Buffer.from(JSON.stringify({purpose:'one-new-live-line',attemptId:attempt.attemptId,reviewDigest:a.reviewDigest,costUnits:readyReview.creditCostUnits,balanceUnits:readyReview.availableCreditUnits,approverId:admin,nonce:randomUUID(),expires:Date.now()+90000})).toString('base64url');
-   grant=payload+'.'+createHmac('sha256',key).update('ks-live-worker-v1\0'+payload).digest('hex');
  });
- const wrappedProvider={...provider,async create(r,login){assert.equal(await gate('check_dispatch'),true);return provider.create(r,login);}};
- const run=createProductionLiveWorker({env,store,provider:wrappedProvider,payments,review:async(args)=>{const r=await review(args);reviewedAt=Date.now();return r;},approvalKey:key});
- await check('automatic SQL dispatch and actual worker create once, commit CRM billing login and outbox',async()=>{
-   const args={...attempt,approvalToken:grant,approverId:admin};
-   assert.equal((await run(args)).state,'credentials_ready');assert.equal(providerCreates,1);assert.equal(balance,9);
-   assert.equal((await run(args)).replayed,true);assert.equal(providerCreates,1);
+ await check('scheduled candidate independently claims authorizes creates and sends once',async()=>{
+   assert.equal((await tick()).state,'completed');assert.equal(providerCreates,1);assert.equal(balance,9);assert.equal(emails,1);
+   assert.equal((await tick()).state,'no_order');assert.equal(providerCreates,1);assert.equal(emails,1);
    const counts=(await q("select (select count(*)::int from public.iptv_customers) as crm,(select count(*)::int from public.iptv_payments) as payments,(select count(*)::int from public.ks_live_streaming_logins) as logins,(select count(*)::int from public.ks_live_confirmation_outbox) as emails,(select count(*)::int from public.ks_live_reseller_dispatches) as locks,(select count(*)::int from ks_auto_execution_gateway.dispatch_ledger) as automatic"))[0];
-   assert.deepEqual(counts,{crm:1,payments:1,logins:1,emails:1,locks:0,automatic:1});
-   assert.equal(await gate('check_dispatch'),false);
+   assert.deepEqual(counts,{crm:1,payments:1,logins:1,emails:1,locks:0,automatic:1});assert.equal(await gate('check_dispatch'),false);
  });
  await check('verified status and explicit owner credential reveal agree',async()=>{assert.deepEqual((await invoke(status,req({sessionId:sid}))).value,{reference:sid,state:'setup_complete'});const d=await invoke(credential,req({},'customer','GET'));assert.deepEqual(d.value,{accountId:uid,reference:sid});const a=await invoke(credential,req({sessionId:sid},'customer','GET'));assert.equal(a.value.ready,true);assert(!Object.hasOwn(a.value,'login'));const v=await invoke(credential,req({sessionId:sid}));assert.equal(v.code,200);assert.deepEqual(v.value.login,generatedLogin);assert.equal((await invoke(credential,req({sessionId:sid},'operator'))).code,404);});
- const sender=createProductionConfirmationSender({env,admin:database,payments,send:async({payload,idempotencyKey})=>{emails++;assert.equal(idempotencyKey,'ks-live-confirmation/v1/'+sid);assert.deepEqual(payload.to,[customer.email]);assert(!payload.text.includes(generatedLogin.password));return {id:'fixture_email_id'};}});
+
  await check('notification sends one synthetic confirmation and replay does not resend',async()=>{assert.equal((await sender(sid)).status,'sent');assert.equal((await sender(sid)).status,'sent');assert.equal(emails,1);assert.equal(providerCreates,1);});
  await check('refund blocks status and credential reveal after fulfillment',async()=>{session.payment_intent.latest_charge.refunded=true;assert.equal((await invoke(status,req({sessionId:sid}))).code,503);assert.equal((await invoke(credential,req({sessionId:sid}))).code,503);assert.equal(providerCreates,1);assert.equal(emails,1);});
  await db.exec('update public.ks_live_checkout_control set enabled=false; update ks_auto_execution_gateway.control set enabled=false;');
- await check('relock denies checkout and worker operations',async()=>{env.KS_LIVE_WORKER_ENABLED='false';assert.equal((await invoke(checkout,req(order))).code,503);assert.equal((await workerQuery('select ks_auto_execution_gateway.claim_next() as v')).state,'locked');await assert.rejects(()=>run({...attempt,approvalToken:grant,approverId:admin}));assert.equal(providerCreates,1);});
+ await check('relock denies checkout and worker operations',async()=>{env.KS_LIVE_WORKER_ENABLED='false';assert.equal((await invoke(checkout,req(order))).code,503);assert.equal((await workerQuery('select ks_auto_execution_gateway.claim_next() as v')).state,'locked');assert.equal((await tick()).state,'locked');assert.equal(providerCreates,1);});
  console.log('PASS '+n+' complete automatic purchase rehearsal checks; actual candidate modules and native local database; simulated Stripe and XUI and email only');
 }finally{/* Disposable database lifetime is managed by runner. */}
 }
