@@ -1,50 +1,24 @@
 {
   "routes": [
     {
-      "src": "^/api(?:$|/(?!ks-stripe-webhook$|ks-create-checkout$|ks-payment-status$|ks-live-streaming-login$|ks-live-operator$).*)$",
-      "status": 403,
+      "src": "^/(?!api/ks-auto-hosted-connection$).*$",
+      "status": 404,
       "headers": {
         "Cache-Control": "no-store"
       }
-    },
-    {
-      "src": "^/downloads/(?!KristalStreams\\.apk$).*$",
-      "status": 403
-    },
-    {
-      "src": "^/downloads/KristalStreams\\.apk$",
-      "headers": {
-        "Content-Disposition": "attachment; filename=\"KristalStreams.apk\"",
-        "Content-Type": "application/vnd.android.package-archive",
-        "Cache-Control": "no-store",
-        "X-Robots-Tag": "noindex, nofollow"
-      },
-      "continue": true
-    },
-    {
-      "src": "^/(?:test/?|original/?|fix/?)$",
-      "status": 403
-    },
-    {
-      "src": "/.*",
-      "headers": {
-        "X-Robots-Tag": "noindex, nofollow",
-        "Content-Security-Policy": "connect-src 'self' https://jvmaliylbifeboxavrox.supabase.co; form-action 'none'; frame-src 'none'; object-src 'none'; base-uri 'self'; worker-src 'none'",
-        "Referrer-Policy": "no-referrer"
-      },
-      "continue": true
     },
     {
       "handle": "filesystem"
     },
     {
       "src": "/.*",
-      "dest": "/index.html"
+      "status": 404
     }
   ],
   "git": {
     "deploymentEnabled": false
   },
-  "installCommand": "npm ci --ignore-scripts --no-audit --no-fund && npm install --save-dev --save-exact --ignore-scripts --no-audit --no-fund @types/node@24.10.1",
-  "buildCommand": "node payment-release/scripts/build-storage-candidate.mjs"
+  "installCommand": "npm ci --ignore-scripts --no-audit --no-fund",
+  "buildCommand": "node payment-release/scripts/build-auto-hosted-connection.mjs",
+  "outputDirectory": "dist"
 }
