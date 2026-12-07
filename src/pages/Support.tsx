@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Monitor, Wifi, HelpCircle, BarChart, MessageSquare, Bot, Zap } from 'lucide-react';
+import { Monitor, Wifi, HelpCircle, BarChart, MessageSquare, Zap } from 'lucide-react';
 import ContactForm from '../components/ContactForm';
 import NewsletterSignup from '../components/NewsletterSignup';
 
@@ -16,18 +16,6 @@ interface SupportSection {
 }
 
 const supportSections: SupportSection[] = [
-  {
-    id: 'ai-chat',
-    title: 'AI Chat Support',
-    description: 'General automated guidance for setup and troubleshooting. Use a ticket for account-specific help.',
-    icon: <Bot className="w-6 h-6 text-primary" />,
-    links: [
-      { title: 'Start AI Chat', url: '/support/ai-chat' },
-      { title: 'Common Questions', url: '/support/ai-faq' },
-      { title: 'Chat History', url: '/support/chat-history' },
-      { title: 'AI Capabilities', url: '/support/ai-help' }
-    ]
-  },
   {
     id: 'help-center',
     title: 'Help Center',
@@ -137,16 +125,9 @@ const Support: React.FC = () => {
                 <h2 className="text-2xl font-semibold text-white">Get Personalized Help</h2>
               </div>
               <p className="text-gray-400 mb-6">
-                Create a support ticket for personalized assistance or try chat for general setup and troubleshooting guidance.
+                Create a support ticket for personalized assistance, or use our setup and troubleshooting guides.
               </p>
               <div className="flex flex-col sm:flex-row justify-center gap-4 mb-6">
-                <Link
-                  to="/support/ai-chat"
-                  className="bg-primary hover:bg-red-700 text-white px-8 py-3 rounded-lg transition-colors duration-200 flex items-center justify-center"
-                >
-                  <Bot className="w-5 h-5 mr-2" />
-                  Try AI Chat Support
-                </Link>
                 <Link
                   to="/client/support"
                   className="bg-dark-200 hover:bg-dark-100 text-white px-8 py-3 rounded-lg transition-colors duration-200 flex items-center justify-center"
