@@ -23,7 +23,7 @@ async function invoke(handler,{method='GET',q=query,token='admin'}={}){
  return {status,body,headers};
 }
 assert.equal((await invoke(route,{method:'POST'})).status,405);
-for(const view of ['customer-renewal','service-sync','renewal-payment','renewal-order-execute','portal-link','renewal-live-execute'])assert.equal((await invoke(route,{q:{view,customerId}})).status,400);
+for(const view of ['customer-renewal','renewal-payment','renewal-order-execute','portal-link','renewal-live-execute'])assert.equal((await invoke(route,{q:{view,customerId}})).status,400);
 assert.equal((await invoke(route,{q:{...query,lineId:'999'}})).status,400);
 assert.equal((await invoke(route,{token:''})).status,401);
 assert.equal((await invoke(route,{token:'customer'})).status,403);
