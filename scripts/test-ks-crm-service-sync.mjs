@@ -23,6 +23,7 @@ const paymentFunction=paymentMigration.match(/create or replace function public\
 assert.ok(paymentFunction);await db.exec(paymentFunction);
 await db.exec('create trigger actual_payment after update on public.iptv_customers for each row execute function public.log_iptv_customer_payment();');
 await db.exec(await readFile(new URL('./ks-crm-bulk-service-sync-schema.sql',import.meta.url),'utf8'));
+await db.exec(await readFile(new URL('./ks-crm-bulk-provider-context.sql',import.meta.url),'utf8'));
 const id=n=>`11111111-1111-4111-8111-${String(n).padStart(12,'0')}`;
 const actor=id(1001),batch=id(1002),origin='https://fictional-preview.vercel.app';
 const expiry='2027-04-22T12:00:00.000Z';
@@ -30,8 +31,8 @@ for(let n=1;n<=100;n++)await db.query('insert into public.iptv_customers(id,exte
   [id(n),900000+n,`fictional_${n}`,n===98?'roomba_preview_paid':'panel_screenshot_import',n===97?'12 Months + 3 Connections':null,expiry,n===99]);
 await db.query("update public.iptv_customers set payment_status='personal',monthly_price=0 where id=$1",[id(1)]);
 const env={VERCEL_ENV:'production',KS_LIVE_PROVIDER_READ_ENABLED:'true',KS_LIVE_PROVIDER_WRITE_ENABLED:'false',VITE_SUPABASE_URL:'https://jvmaliylbifeboxavrox.supabase.co',VITE_SUPABASE_ANON_KEY:'fictional-anon',SUPABASE_SERVICE_ROLE_KEY:'fictional-service',ROOMBA_PREVIEW_SECRET:'fictional-preview'};
-const rpcArgs={ks_crm_service_sync_status:['p_batch','p_actor'],ks_crm_service_sync_create:['p_batch','p_actor','p_customers'],ks_crm_service_sync_review:['p_batch','p_actor','p_customer','p_values'],ks_crm_service_sync_apply:['p_batch','p_actor']};
-let providerCalls=0,rpcCalls=0;const state={user:{id:actor,email:'djudge47@gmail.com',email_confirmed_at:'2026-01-01T00:00:00Z'}};
+const rpcArgs={ks_crm_service_sync_context:['p_batch','p_actor','p_action','p_lease','p_context'],ks_crm_service_sync_status:['p_batch','p_actor'],ks_crm_service_sync_create:['p_batch','p_actor','p_customers'],ks_crm_service_sync_review:['p_batch','p_actor','p_customer','p_values'],ks_crm_service_sync_apply:['p_batch','p_actor']};
+let providerCalls=0,rpcCalls=0,providerDown=false;const byAction={user_info:0,packages:0,get_line:0};const state={user:{id:actor,email:'djudge47@gmail.com',email_confirmed_at:'2026-01-01T00:00:00Z'}};
 const settings={env,productionReadOnly:true,createClient(url,key,options){
   assert.equal(url,env.VITE_SUPABASE_URL);
   if(key===env.VITE_SUPABASE_ANON_KEY)return{auth:{async getUser(token){assert.equal(token,'fictional-token');return{data:{user:state.user},error:null};}},from(table){assert.equal(options.global.headers.Authorization,'Bearer fictional-token');assert.equal(table,'iptv_customers');let value;return{select(columns){assert.equal(columns,'id,external_id,username');return this;},eq(column,v){assert.equal(column,'id');value=v;return this;},async maybeSingle(){return{data:(await db.query('select id,external_id,username from public.iptv_customers where id=$1',[value])).rows[0]??null,error:null};}};}};
@@ -42,7 +43,8 @@ const settings={env,productionReadOnly:true,createClient(url,key,options){
     from(table){assert.equal(table,'iptv_customers');let value;return{select(columns){assert.equal(columns,'id,external_id,username');return this;},eq(column,v){assert.equal(column,'id');value=v;return this;},
       async maybeSingle(){return{data:(await db.query('select id,external_id,username from public.iptv_customers where id=$1',[value])).rows[0]??null,error:null};}};}};
 },readFactory:action=>async(req,res)=>{
-  providerCalls++;assert.equal(req.method,'GET');let body;
+  providerCalls++;byAction[action.readAction]++;assert.equal(req.method,'GET');let body;
+  if(providerDown)return res.status(502).json({transport:'fixie',mode:'read-only',databaseWrites:false,status:'connection_failed'});
   if(action.readAction==='user_info')body={status:'connected',account:{id:'88',credits:'53'}};
   else if(action.readAction==='packages')body={status:'packages_ready',packages:[{id:'77',name:'12 Months + 3 Connections',maxConnections:3,paid:{count:12,unit:'months',credits:31},trial:null,bouquets:[1],issues:[]}]};
   else{assert.equal(action.readAction,'get_line');const n=Number(action.lineId)-900000;
@@ -62,7 +64,7 @@ const snapshot=async()=>JSON.stringify((await db.query('select id,package_name,e
 let checks=0;const test=async(name,run)=>{await run();checks++;console.log(`PASS: ${name}`);};
 await test('private ledger/function grants and invoker search paths deny browser roles',async()=>{
   const {rows}=await db.query("select proname,prosecdef,proconfig,has_function_privilege('authenticated',oid,'execute') as browser from pg_proc where proname like 'ks_crm_service_sync_%'");
-  assert.equal(rows.length,4);assert.ok(rows.every(r=>!r.prosecdef&&!r.browser&&r.proconfig.includes('search_path=""')));
+  assert.equal(rows.length,5);assert.ok(rows.every(r=>!r.prosecdef&&!r.browser&&r.proconfig.includes('search_path=""')));
   await db.exec('set role authenticated');await assert.rejects(db.query('select * from public.ks_crm_service_sync_items'));await db.exec('reset role');
 });
 let saved;
@@ -97,7 +99,7 @@ await test('one confirmed apply updates all eligible accounts atomically and pre
   assert.deepEqual((await db.query('select id,payment_status,monthly_price,last_payment_at,renewal_at,iptv_password,notes from public.iptv_customers order by id')).rows,before);
   assert.equal((await db.query('select count(*)::int as n from public.iptv_payments')).rows[0].n,0);
   assert.equal((await db.query('select count(*)::int as n from public.iptv_customer_activity')).rows[0].n,96);
-  assert.equal(providerCalls,300);assert.equal((await db.query('select package_name from public.iptv_customers where id=$1',[id(98)])).rows[0].package_name,null);
+  assert.equal(providerCalls,102);assert.deepEqual(byAction,{user_info:1,packages:1,get_line:100});assert.equal((await db.query('select package_name from public.iptv_customers where id=$1',[id(98)])).rows[0].package_name,null);
 });
 await test('lost-response recovery and repeated apply use the same receipt without duplicate writes',async()=>{
   const before=await snapshot();const r=await request({action:'apply',batchId:batch,confirmed:true});assert.equal(r.body.batch.appliedCount,96);
@@ -127,5 +129,18 @@ await test('browser-supplied service fields and outside-manifest customers are r
   const b=id(2004);await request({action:'create',batchId:b,customerIds:[id(5)]});const reads=providerCalls;
   assert.equal((await request({action:'review',batchId:b,customerId:id(5),expiresAt:expiry})).code,400);
   assert.equal((await request({action:'review',batchId:b,customerId:id(6)})).code,400);assert.equal(providerCalls,reads);
+});
+await test('provider outage pauses entire review, keeps all customers pending, and prevents immediate retry',async()=>{
+  const b=id(2005);await request({action:'create',batchId:b,customerIds:[id(7),id(8)]});providerDown=true;const reads=providerCalls,before=await snapshot();
+  const r=await request({action:'review',batchId:b,customerId:id(7)});assert.equal(r.code,503);assert.equal(r.body.code,'provider_paused');
+  const paused=await request({action:'review',batchId:b,customerId:id(8)});assert.equal(paused.code,503);assert.equal(providerCalls-reads,1);
+  const loaded=await request({batchId:b},'GET');assert.ok(loaded.body.batch.items.every(i=>i.state==='pending'));assert.equal(await snapshot(),before);providerDown=false;
+});
+await test('batch context is owner-bound, lease-protected and excludes raw provider payloads',async()=>{
+  const b=id(2006),lease=id(2007),other=id(2008);await request({action:'create',batchId:b,customerIds:[id(9)]});
+  const claim=await call('ks_crm_service_sync_context',{p_batch:b,p_actor:actor,p_action:'claim',p_lease:lease,p_context:null});assert.equal(claim.state,'claimed');
+  const second=await call('ks_crm_service_sync_context',{p_batch:b,p_actor:actor,p_action:'claim',p_lease:other,p_context:null});assert.equal(second.state,'paused');
+  await assert.rejects(call('ks_crm_service_sync_context',{p_batch:b,p_actor:other,p_action:'claim',p_lease:other,p_context:null}),/sync_batch_not_found/);
+  await assert.rejects(call('ks_crm_service_sync_context',{p_batch:b,p_actor:actor,p_action:'store',p_lease:lease,p_context:{accountId:'88',packages:[{id:'77',name:'Test',password:'private'}]}}),/invalid_sync_context/);
 });
 await db.close();console.log(`${checks} isolated bulk CRM sync checks passed. No connected database or live provider used.`);
