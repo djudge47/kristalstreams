@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { pathToFileURL } from 'node:url';
+import { pathToFileURL, fileURLToPath } from 'node:url';
 import { createServiceSyncHandler } from '../_server/ks-crm-service-sync.js';
 
-const modulePath=process.env.KS_PGLITE_MODULE;
-if(!modulePath)throw Error('Set KS_PGLITE_MODULE to an isolated PGlite installation. No connected database is used.');
+const modulePath=process.env.KS_PGLITE_MODULE||fileURLToPath(import.meta.resolve('@electric-sql/pglite'));
 const {PGlite}=await import(pathToFileURL(modulePath));const db=new PGlite();
 await db.exec(`create role anon;create role authenticated;create role service_role bypassrls;
  create table public.iptv_customers(id uuid primary key,external_id bigint unique not null,username text not null,
