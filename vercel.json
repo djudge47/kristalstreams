@@ -1,7 +1,7 @@
 {
   "routes": [
     {
-      "src": "^/api(?:$|/(?!ks-stripe-webhook$|ks-create-checkout$|ks-payment-status$|ks-live-streaming-login$|ks-live-operator$|ks-auto-order$).*)$",
+      "src": "^/api(?:$|/(?!ks-stripe-webhook$|ks-create-checkout$|ks-payment-status$|ks-live-streaming-login$|ks-live-operator$|ks-auto-order$|ks-roomba-crm$).*)$",
       "status": 403,
       "headers": {
         "Cache-Control": "no-store"
