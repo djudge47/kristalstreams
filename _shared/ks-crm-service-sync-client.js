@@ -42,7 +42,7 @@ export function serviceSyncApi({getToken,fetchImpl=fetch,signal}){
       if(!response.ok){
         const known={sync_crm_conflict:'A CRM record changed after review. No updates were applied. Prepare a fresh bulk review.',sync_review_expired:'This review expired. Prepare a fresh bulk review.',sync_review_incomplete:'Finish all account checks before applying updates.'};
         const code=Object.hasOwn(known,payload?.code)?payload.code:null;
-        const error=new Error(code?known[code]:response.status===429?'Waiting for XUI. Load the saved review to resume.':response.status===401||response.status===403?'Please sign in again to your admin account.':'The request could not be verified. Load the saved review before continuing.');error.status=response.status;error.code=code;throw error;
+        const error=new Error(code?known[code]:response.status===503?'XUI connection unavailable. Review paused; completed checks are saved. Resume after the connection is restored.':response.status===429?'Waiting for XUI. Load the saved review to resume.':response.status===401||response.status===403?'Please sign in again to your admin account.':'The request could not be verified. Load the saved review before continuing.');error.status=response.status;error.code=code;throw error;
       }
       if(payload?.mode!=='crm-service-sync'||payload.providerWrites!==false||payload.creditsSpent!==false)return fail();
       const batch=validateSyncBatch(payload.batch);if(batch.batchId!==batchId)return fail();return batch;
