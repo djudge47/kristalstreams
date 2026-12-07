@@ -38,7 +38,7 @@ function failureReply(error, reviewRenewal) {
 // The server selects the line reference, verifies the current reseller, and
 // never persists provider data. Requested term/allowance are read-only inputs.
 export function createCustomerStatusHandler({ createClient, env = process.env, now = Date.now,
-  readFactory, dispatcherFactory = createFixieDispatcher, reviewRenewal = false, reviewRequestedOrder = false, comparePackage = false } = {}) {
+  readFactory, dispatcherFactory = createFixieDispatcher, reviewRenewal = false, reviewRequestedOrder = false, comparePackage = false, productionReadOnly = false } = {}) {
   let dispatcher;
   let proxySetting;
   const sharedDispatcher = setting => {
@@ -50,7 +50,7 @@ export function createCustomerStatusHandler({ createClient, env = process.env, n
     }
     return dispatcher;
   };
-  const factory = readFactory || (settings => createRoombaPreviewHandler({ env, dispatcherFactory: sharedDispatcher, ...settings }));
+  const factory = readFactory || (settings => createRoombaPreviewHandler({ env, dispatcherFactory: sharedDispatcher, productionReadOnly, ...settings }));
   const accountHandler = factory({ readAction: 'user_info' });
   const cache = new Map();
   let pending;
@@ -82,7 +82,8 @@ export function createCustomerStatusHandler({ createClient, env = process.env, n
   return async function handler(req, res) {
     res.setHeader('Cache-Control', 'private, no-store');
     const reply = (code, body) => res.status(code).json(body);
-    if (env.VERCEL_ENV !== 'preview') return reply(404, { error: 'XUI status checks are available in Preview only.' });
+    const productionRead = productionReadOnly === true && env.VERCEL_ENV === 'production' && env.KS_LIVE_PROVIDER_READ_ENABLED === 'true' && env.KS_LIVE_PROVIDER_WRITE_ENABLED === 'false' && !reviewRenewal && !reviewRequestedOrder;
+    if (env.VERCEL_ENV !== 'preview' && !productionRead) return reply(404, { error: 'XUI status checks are not available.' });
     if (req.method !== 'GET') { res.setHeader('Allow', 'GET'); return reply(405, { error: 'Method not allowed.' }); }
     const customerId = req.query?.customerId;
     if (!uuid(customerId)) return reply(400, { error: 'Choose a saved CRM customer.' });
@@ -98,13 +99,13 @@ export function createCustomerStatusHandler({ createClient, env = process.env, n
     const token = typeof req.headers?.authorization === 'string' && /^Bearer ([^\s]+)$/i.exec(req.headers.authorization)?.[1];
     if (!token) return reply(401, { error: 'Please sign in to your admin account.' });
     // This feature must never be pointed at a different Supabase project.
-    if (env.VITE_SUPABASE_URL !== 'https://wftfxerblhlsxiijtfbo.supabase.co'
-      || !env.VITE_SUPABASE_ANON_KEY || !env.SUPABASE_SERVICE_ROLE_KEY || !env.ROOMBA_PREVIEW_SECRET) {
+    if (env.VITE_SUPABASE_URL !== (productionRead?'https://jvmaliylbifeboxavrox.supabase.co':'https://wftfxerblhlsxiijtfbo.supabase.co')
+      || !env.VITE_SUPABASE_ANON_KEY || (!productionRead && !env.SUPABASE_SERVICE_ROLE_KEY) || !env.ROOMBA_PREVIEW_SECRET) {
       return reply(503, { error: 'The Kristal Streams status connection is not configured.' });
     }
     let customer, actorId;
     try {
-      const auth = createClient(env.VITE_SUPABASE_URL, env.VITE_SUPABASE_ANON_KEY, options);
+      const auth = createClient(env.VITE_SUPABASE_URL, env.VITE_SUPABASE_ANON_KEY, productionRead?{...options,global:{headers:{Authorization:'Bearer '+token}}}:options);
       const { data, error } = await auth.auth.getUser(token);
       const user = data?.user;
       actorId = user?.id;
@@ -112,7 +113,8 @@ export function createCustomerStatusHandler({ createClient, env = process.env, n
       if (user.is_anonymous || !user.email_confirmed_at || user.email?.trim().toLowerCase() !== 'djudge47@gmail.com') {
         return reply(403, { error: 'Only the Kristal Streams administrator can check XUI status.' });
       }
-      const admin = createClient(env.VITE_SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, options);
+      // The restored production route reads through the existing admin RLS policy using the verified caller; no service-role access.
+      const admin = productionRead?auth:createClient(env.VITE_SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, options);
       const { data: row, error: readError } = await admin.from('iptv_customers')
         .select(reviewRenewal ? 'id,external_id,username,expiration_at' : 'id,external_id,username').eq('id', customerId).maybeSingle();
       if (readError) throw new Error('crm_unavailable');
