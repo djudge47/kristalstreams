@@ -1,6 +1,7 @@
 import { createCustomerStatusHandler } from './ks-roomba-customer-status.js';
 
-const project='https://wftfxerblhlsxiijtfbo.supabase.co';
+const previewProject='https://wftfxerblhlsxiijtfbo.supabase.co';
+const restoredProject='https://jvmaliylbifeboxavrox.supabase.co';
 const options={auth:{persistSession:false,autoRefreshToken:false}};
 const uuid=value=>typeof value==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 const keys=(value,expected)=>value&&typeof value==='object'&&!Array.isArray(value)
@@ -13,11 +14,13 @@ const messages={sync_review_expired:'This review expired. Prepare a fresh bulk r
 
 export function createServiceSyncHandler(settings={}) {
   const {createClient,env=process.env}=settings;
+  const productionRead=settings.productionReadOnly===true&&env.VERCEL_ENV==='production'&&env.KS_LIVE_PROVIDER_READ_ENABLED==='true'&&env.KS_LIVE_PROVIDER_WRITE_ENABLED==='false';
+  const project=productionRead?restoredProject:previewProject;
   const comparison=createCustomerStatusHandler({...settings,comparePackage:true});
   return async(req,res)=>{
     res.setHeader('Cache-Control','private, no-store');
     const reply=(code,body)=>res.status(code).json(body);
-    if(env.VERCEL_ENV!=='preview')return reply(404,{error:'Bulk CRM updates are available in Preview only.'});
+    if(env.VERCEL_ENV!=='preview'&&!productionRead)return reply(404,{error:'Bulk CRM updates are unavailable.'});
     if(!['GET','POST'].includes(req.method)){res.setHeader('Allow','GET, POST');return reply(405,{error:'Method not allowed.'});}
     const statusOnly=req.method==='GET',body=req.body;
     let action='status',batchId;
