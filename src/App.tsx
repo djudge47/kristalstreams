@@ -3,7 +3,7 @@ import { BrowserRouter as Router, Navigate, Route, Routes } from 'react-router-d
 import InstallPrompt from './components/InstallPrompt';
 import Layout from './components/Layout';
 import NotFound from './pages/NotFound';
-import {checkoutReviewEnabled,checkoutUiEnabled,pilotCheckoutUiEnabled,paymentStatusUiEnabled} from './lib/liveCheckoutFlags';
+import {checkoutReviewEnabled,pilotCheckoutUiEnabled,paymentStatusUiEnabled} from './lib/liveCheckoutFlags';
 
 function lazyRetry(importFn: () => Promise<{ default: ComponentType }>) {
   return lazy(async () => {
@@ -161,7 +161,7 @@ function App() {
             <Route path="pricing/silver" element={<P.SilverPlan />} />
             <Route path="pricing/gold" element={<P.GoldPlan />} />
             <Route path="pricing/platinum" element={<P.PlatinumPlan />} />
-            <Route path="checkout" element={checkoutReviewEnabled||checkoutUiEnabled?<P.LiveCheckoutReview />:<PaymentUnavailable />} />
+            <Route path="checkout" element={<P.CheckoutPage />} />
             <Route path="recovery-checkout" element={<PaymentUnavailable />} />
             <Route path="pilot-checkout" element={checkoutReviewEnabled||pilotCheckoutUiEnabled?<P.LiveCheckoutReview pilot />:<PaymentUnavailable />} />
             <Route path="payment-success" element={checkoutReviewEnabled||paymentStatusUiEnabled?<P.LivePaymentReturn />:<PaymentUnavailable />} />
