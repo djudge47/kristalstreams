@@ -13,5 +13,12 @@ const page=await readFile(new URL('../../src/pages/LiveCheckoutReview.tsx',impor
 assert(page.includes('checkedNewOrder(pilot?pilotOrder:state)'));assert(page.includes('pilot?pilotCheckoutUiEnabled:checkoutUiEnabled'));assert(page.includes('!enabled||!order||!confirmed'));
 console.log('PASS separate pilot route uses fixed order and explicit customer confirmation');
 const app=await readFile(new URL('../../src/App.tsx',import.meta.url),'utf8');
-assert(app.includes('checkoutReviewEnabled||checkoutUiEnabled?<P.LiveCheckoutReview />:<PaymentUnavailable />'));assert(app.includes('checkoutReviewEnabled||pilotCheckoutUiEnabled?<P.LiveCheckoutReview pilot />:<PaymentUnavailable />'));
+assert(app.includes('<Route path="checkout" element={<P.CheckoutPage />} />'));
+const general=await readFile(new URL('../../src/pages/pricing/CheckoutPage.tsx',import.meta.url),'utf8');
+const flags=await readFile(new URL('../../src/lib/liveCheckoutFlags.ts',import.meta.url),'utf8');
+assert(flags.includes('checkoutUiEnabled=false'));
+assert(general.includes('if (!checkoutUiEnabled || !state || !confirmed || inFlight.current) return;'));
+assert(general.includes('disabled={!checkoutUiEnabled || !confirmed || loading}'));
+assert(general.includes('enabled:checkoutUiEnabled'));
+assert(general.includes('checkedNewOrder(location.state)'));assert(app.includes('checkoutReviewEnabled||pilotCheckoutUiEnabled?<P.LiveCheckoutReview pilot />:<PaymentUnavailable />'));
 console.log('PASS general purchase route remains separately locked');
