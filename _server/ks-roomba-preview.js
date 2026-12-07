@@ -41,7 +41,7 @@ function failureReason(error, stage) {
 }
 
 // Dependencies are injectable so tests never contact the provider.
-export function createRoombaPreviewHandler({ env = process.env, fetchImpl = fetch, dispatcherFactory = createFixieDispatcher, readAction = 'user_info', lineId } = {}) {
+export function createRoombaPreviewHandler({ env = process.env, fetchImpl = fetch, dispatcherFactory = createFixieDispatcher, readAction = 'user_info', lineId, productionReadOnly = false } = {}) {
   if (!['user_info', 'packages', 'get_line'].includes(readAction)) throw new Error('Unsupported read action');
   // The line is selected by server code after ownership checks, never by URL query/body.
   if (readAction === 'get_line' && (typeof lineId !== 'string' || !/^[1-9]\d{0,14}$/.test(lineId))) throw new Error('Invalid line reference');
@@ -56,20 +56,23 @@ export function createRoombaPreviewHandler({ env = process.env, fetchImpl = fetc
       res.setHeader('Allow', 'GET');
       return reply(405, 'method_not_allowed');
     }
-    if (env.VERCEL_ENV === 'production') return reply(404, 'preview_only');
-    if (readAction === 'get_line' && env.VERCEL_ENV !== 'preview') return reply(404, 'preview_only');
+    const productionRead = productionReadOnly === true && env.VERCEL_ENV === 'production' && env.KS_LIVE_PROVIDER_READ_ENABLED === 'true' && env.KS_LIVE_PROVIDER_WRITE_ENABLED === 'false';
+    if (env.VERCEL_ENV === 'production' && !productionRead) return reply(404, 'preview_only');
+    if (readAction === 'get_line' && env.VERCEL_ENV !== 'preview' && !productionRead) return reply(404, 'preview_only');
+    const apiUrl = productionRead ? env.KS_LIVE_ROOMBA_API_URL : env.ROOMBA_API_URL;
+    const configuredKey = productionRead ? env.KS_LIVE_ROOMBA_API_KEY : env.ROOMBA_API_KEY;
     if (!authorized(req.headers?.authorization, env.ROOMBA_PREVIEW_SECRET)) return reply(401, 'unauthorized');
-    const missing = ['ROOMBA_API_URL', 'ROOMBA_API_KEY', 'FIXIE_URL'].filter(name => typeof env[name] !== 'string' || !env[name].trim());
+    const missing = [['API URL',apiUrl],['API key',configuredKey],['proxy',env.FIXIE_URL]].filter(([,value])=>typeof value!=='string'||!value.trim()).map(([name])=>name);
     if (missing.length) return reply(503, 'not_configured', { missing });
 
     // Only this HTTPS destination is permitted. No request parameters can
     // change the target or the original read-only action.
     let url;
     try {
-      url = new URL(env.ROOMBA_API_URL);
+      url = new URL(apiUrl);
       if (url.href !== endpoint) return reply(503, 'endpoint_not_approved');
     } catch { return reply(503, 'endpoint_not_approved'); }
-    const apiKey = env.ROOMBA_API_KEY.trim();
+    const apiKey = configuredKey.trim();
     if (!apiKey || /\s/.test(apiKey)) return reply(503, 'invalid_configuration');
 
     let proxyUrl;
