@@ -23,20 +23,15 @@ import {
   Eye,
   EyeOff,
   History,
-  Plus,
   RefreshCw,
   Search,
   Users,
-  Wifi,
   X,
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import RoombaCustomerStatus from './RoombaCustomerStatus';
 import BulkXuiCheck from './BulkXuiCheck';
-import RenewalPaymentForm from './RenewalPaymentForm';
-import PaidRenewalReview from './PaidRenewalReview';
 import CustomerPortalLink from './CustomerPortalLink';
-import type { RenewalPaymentReceipt } from '../../../_shared/ks-crm-renewal-payment.js';
 import { billingRenewalAt, customerPaymentLabel, isLegacyPaidCustomer, displayedAccountStatus, isPersonalCustomer, isBillingExcluded, isPreviewPaidCustomer, isBillingOverdue, isDueWithin, isTrialCustomer, isUnpaidCustomer, trialBadge } from '../../../_shared/ks-crm-status.js';
 
 type Customer = {
@@ -146,15 +141,6 @@ const inputDate = (value?: string | null) => {
   return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 };
 
-const addMonthsSafe = (start: Date, months: number) => {
-  const next = new Date(start);
-  const originalDay = next.getDate();
-  next.setDate(1);
-  next.setMonth(next.getMonth() + months);
-  const lastDay = new Date(next.getFullYear(), next.getMonth() + 1, 0).getDate();
-  next.setDate(Math.min(originalDay, lastDay));
-  return next;
-};
 
 const CRMOperationsCenter: React.FC = () => {
   const { customerId } = useParams();
@@ -167,7 +153,6 @@ const CRMOperationsCenter: React.FC = () => {
   const [reminders, setReminders] = useState<Reminder[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [busy, setBusy] = useState<string | null>(null);
   const [search, setSearch] = useState(remembered.search);
   const [filter, setFilter] = useState<Filter>(remembered.filter);
   const [message, setMessage] = useState<string | null>(null);
@@ -176,13 +161,10 @@ const CRMOperationsCenter: React.FC = () => {
   const [editing, setEditing] = useState<Customer | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState<FormState>(emptyForm);
-  const [paymentCustomer, setPaymentCustomer] = useState<Customer | null>(null);
-  const [extendCustomer, setExtendCustomer] = useState<Customer | null>(null);
   const [historyCustomer, setHistoryCustomer] = useState<Customer | null>(null);
   const [paymentReadError,setPaymentReadError]=useState<string|null>(null);
   const [historyActivities, setHistoryActivities] = useState<ActivityRow[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
-  const [paymentReview, setPaymentReview] = useState<{ customer: Customer; receipt: RenewalPaymentReceipt } | null>(null);
   const [portalCustomer, setPortalCustomer] = useState<Customer | null>(null);
   const [mobile, setMobile] = useState(typeof window !== 'undefined' && window.innerWidth < 1024);
   const [page, setPage] = useState(remembered.page);
@@ -204,8 +186,8 @@ const CRMOperationsCenter: React.FC = () => {
   useEffect(() => {
     historyGeneration.current++;
     setVisiblePasswords({});
-    setShowForm(false); setEditing(null); setPaymentCustomer(null); setPaymentReview(null);
-    setExtendCustomer(null); setHistoryCustomer(null); setPortalCustomer(null);
+    setShowForm(false); setEditing(null);
+    setHistoryCustomer(null); setPortalCustomer(null);
     if (typeof document !== 'undefined') document.getElementById('admin-main-content')?.scrollTo({ top: 0 });
   }, [customerId]);
 
@@ -313,60 +295,6 @@ const CRMOperationsCenter: React.FC = () => {
     .slice(0, 8), [customers]);
 
   const pendingIds = useMemo(() => new Set(reminders.map((r) => r.customer_id)), [reminders]);
-
-  const extensionBase = (c: Customer) => new Date(Math.max(Date.now(), ts(c.renewal_at), ts(c.expiration_at)));
-
-  const recordPayment = (c: Customer) => {
-    if (isBillingExcluded(c)) { setError('Personal, trial and preview accounts have no customer renewal payment due.'); return; }
-    setPaymentCustomer(c);
-  };
-
-  const extendService = async (c: Customer, months: number) => {
-    if (isBillingExcluded(c)) { setError('This account’s service expiration comes from the confirmed provider record.'); return; }
-    setBusy(`extend-${c.id}`);
-    setError(null);
-    const next = addMonthsSafe(extensionBase(c), months);
-    const { error: e } = await supabase.from('iptv_customers').update({
-      renewal_at: next.toISOString(), expiration_at: next.toISOString(), account_status: 'active', updated_at: new Date().toISOString(),
-    }).eq('id', c.id);
-    if (e) setError(e.message);
-    else {
-      setMessage(`${c.customer_name || c.username}: CRM renewal and expiration moved forward ${months} month${months === 1 ? '' : 's'} to ${dateOnly(next.toISOString())}. Renew service separately in Roomba.`);
-      setExtendCustomer(null);
-      await refresh();
-    }
-    setBusy(null);
-  };
-
-  const queueFollowup = async (c: Customer) => {
-    if (pendingIds.has(c.id)) {
-      setMessage(`${c.customer_name || c.username} already has a pending follow-up.`);
-      return;
-    }
-    setBusy(`follow-${c.id}`);
-    setError(null);
-    const { error: e } = await supabase.from('iptv_reminder_queue').insert({
-      customer_id: c.id, channel: 'manual', reminder_type: 'renewal_follow_up', scheduled_for: new Date().toISOString(), status: 'pending',
-    });
-    if (e) setError(e.message);
-    else {
-      setMessage(`${c.customer_name || c.username} added to the renewal follow-up queue.`);
-      await refresh();
-    }
-    setBusy(null);
-  };
-
-  const completeFollowup = async (r: Reminder) => {
-    setBusy(`done-${r.id}`);
-    const now = new Date().toISOString();
-    const { error: e } = await supabase.from('iptv_reminder_queue').update({ status: 'sent', sent_at: now }).eq('id', r.id);
-    if (e) setError(e.message);
-    else {
-      setMessage(`${labelFor(r.customer_id)} follow-up marked complete.`);
-      await refresh();
-    }
-    setBusy(null);
-  };
 
   const openHistory = async (c: Customer) => {
     const generation=++historyGeneration.current;
@@ -561,19 +489,16 @@ const CRMOperationsCenter: React.FC = () => {
         </section>
       </>}
 
-      {paymentCustomer && <RenewalPaymentForm customer={paymentCustomer} onClose={() => setPaymentCustomer(null)} onSaved={refresh} onReview={(receipt) => { if (receipt.customerId !== paymentCustomer.id) return; setPaymentReview({ customer: paymentCustomer, receipt }); setPaymentCustomer(null); }} />}
-      {paymentReview && <PaidRenewalReview key={paymentReview.receipt.receiptId} customer={paymentReview.customer} receipt={paymentReview.receipt} onClose={() => setPaymentReview(null)} />}
 
       {showForm && editing && <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 sm:items-center sm:p-4"><div className="max-h-[94vh] w-full overflow-y-auto rounded-t-3xl border border-gray-700 bg-gray-900 sm:max-w-4xl sm:rounded-3xl"><div className="sticky top-0 z-10 flex items-center justify-between border-b border-gray-800 bg-gray-900/95 px-4 py-4 sm:px-6"><div><p className="text-xs font-semibold uppercase tracking-widest text-red-400">Customer Record</p><h2 className="mt-1 text-xl font-bold text-white">Edit IPTV Customer</h2></div><button type="button" disabled={saving} onClick={closeForm} className="rounded-xl bg-gray-800 p-2 text-gray-400"><X className="h-5 w-5" /></button></div><form onSubmit={saveCustomer} className="space-y-6 p-4 sm:p-6">
         <p className="text-sm text-gray-300">{editing.username} · Panel ID {editing.external_id}</p>
-        <p className="text-sm text-amber-200">Recovery: contact details, device information and notes can be edited. IPTV password, billing, account identity and streaming service dates remain protected.</p>
+        <p className="text-sm text-amber-200">Edit contact details, device information and notes. Streaming credentials and provider service dates are protected.</p>
         <div><h3 className="mb-3 text-sm font-semibold text-white">Customer details</h3><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{field('customer_name','Customer name')}{field('email','Email','email')}{field('phone','Phone','tel')}{field('device_name','Device name')}{field('device_type','Device type')}</div></div>
         <div className="grid gap-4 sm:grid-cols-2"><label><span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-400">Device notes</span><textarea value={form.device_notes} onChange={e=>setForm(f=>({...f,device_notes:e.target.value}))} rows={3} className="w-full rounded-xl border border-gray-700 bg-gray-950 px-3 py-2.5 text-sm text-white" /></label><label><span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-400">Internal notes</span><textarea value={form.notes} onChange={e=>setForm(f=>({...f,notes:e.target.value}))} rows={3} className="w-full rounded-xl border border-gray-700 bg-gray-950 px-3 py-2.5 text-sm text-white" /></label></div>
         {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
         <div className="flex justify-end gap-2 border-t border-gray-800 pt-5"><button type="button" disabled={saving} onClick={closeForm} className="rounded-xl border border-gray-700 px-4 py-2.5 text-sm font-semibold text-gray-300">Cancel</button><button disabled={saving} type="submit" className="rounded-xl bg-red-600 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{saving?'Saving...':'Save Changes'}</button></div>
       </form></div></div>}
 
-      {extendCustomer && <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/70 sm:items-center sm:p-4"><div className="w-full rounded-t-3xl border border-gray-700 bg-gray-900 p-5 sm:max-w-md sm:rounded-3xl"><div className="flex items-start justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-widest text-blue-400">Update CRM Dates</p><h2 className="mt-1 text-xl font-bold text-white">{extendCustomer.customer_name || extendCustomer.username}</h2><p className="mt-2 text-sm text-gray-400">Stored renewal: {dateOnly(extendCustomer.renewal_at)}</p><p className="mt-2 text-sm text-amber-300">Updates this CRM record only. Renew streaming service separately in Roomba.</p></div><button onClick={() => setExtendCustomer(null)} className="rounded-xl bg-gray-800 p-2 text-gray-400"><X className="h-5 w-5" /></button></div><div className="mt-5 grid grid-cols-2 gap-3">{[1, 3, 6, 12].map((months) => <button key={months} disabled={busy === `extend-${extendCustomer.id}`} onClick={() => void extendService(extendCustomer, months)} className="rounded-2xl border border-gray-700 bg-gray-800 px-4 py-4 text-left hover:border-blue-500/60 disabled:opacity-50"><p className="text-lg font-bold text-white">+{months} month{months === 1 ? '' : 's'}</p><p className="mt-1 text-xs text-gray-500">Update CRM renewal and expiration</p></button>)}</div></div></div>}
 
       {portalCustomer && <CustomerPortalLink key={portalCustomer.id} customer={portalCustomer} onClose={() => setPortalCustomer(null)} />}
       {historyCustomer && <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/70 sm:items-center sm:p-4"><div className="max-h-[90vh] w-full overflow-y-auto rounded-t-3xl border border-gray-700 bg-gray-900 sm:max-w-2xl sm:rounded-3xl"><div className="sticky top-0 z-10 flex items-center justify-between border-b border-gray-800 bg-gray-900/95 px-5 py-4"><div><p className="text-xs font-semibold uppercase tracking-widest text-purple-400">Customer History</p><h2 className="mt-1 text-xl font-bold text-white">{historyCustomer.customer_name || historyCustomer.username}</h2></div><button onClick={() => { historyGeneration.current++; setHistoryCustomer(null); setHistoryActivities([]); }} className="rounded-xl bg-gray-800 p-2 text-gray-400"><X className="h-5 w-5" /></button></div><div className="grid gap-5 p-5 md:grid-cols-2">
