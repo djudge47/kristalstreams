@@ -30,12 +30,12 @@ const expiry='2027-04-22T12:00:00.000Z';
 for(let n=1;n<=100;n++)await db.query('insert into public.iptv_customers(id,external_id,username,source,package_name,connections_allowed,expiration_at,trial) values($1,$2,$3,$4,$5,3,$6,$7)',
   [id(n),900000+n,`fictional_${n}`,n===98?'roomba_preview_paid':'panel_screenshot_import',n===97?'12 Months + 3 Connections':null,expiry,n===99]);
 await db.query("update public.iptv_customers set payment_status='personal',monthly_price=0 where id=$1",[id(1)]);
-const env={VERCEL_ENV:'preview',VITE_SUPABASE_URL:'https://wftfxerblhlsxiijtfbo.supabase.co',VITE_SUPABASE_ANON_KEY:'fictional-anon',SUPABASE_SERVICE_ROLE_KEY:'fictional-service',ROOMBA_PREVIEW_SECRET:'fictional-preview'};
+const env={VERCEL_ENV:'production',KS_LIVE_PROVIDER_READ_ENABLED:'true',KS_LIVE_PROVIDER_WRITE_ENABLED:'false',VITE_SUPABASE_URL:'https://jvmaliylbifeboxavrox.supabase.co',VITE_SUPABASE_ANON_KEY:'fictional-anon',SUPABASE_SERVICE_ROLE_KEY:'fictional-service',ROOMBA_PREVIEW_SECRET:'fictional-preview'};
 const rpcArgs={ks_crm_service_sync_status:['p_batch','p_actor'],ks_crm_service_sync_create:['p_batch','p_actor','p_customers'],ks_crm_service_sync_review:['p_batch','p_actor','p_customer','p_values'],ks_crm_service_sync_apply:['p_batch','p_actor']};
 let providerCalls=0,rpcCalls=0;const state={user:{id:actor,email:'djudge47@gmail.com',email_confirmed_at:'2026-01-01T00:00:00Z'}};
-const settings={env,createClient(url,key){
+const settings={env,productionReadOnly:true,createClient(url,key,options){
   assert.equal(url,env.VITE_SUPABASE_URL);
-  if(key===env.VITE_SUPABASE_ANON_KEY)return{auth:{async getUser(token){assert.equal(token,'fictional-token');return{data:{user:state.user},error:null};}}};
+  if(key===env.VITE_SUPABASE_ANON_KEY)return{auth:{async getUser(token){assert.equal(token,'fictional-token');return{data:{user:state.user},error:null};}},from(table){assert.equal(options.global.headers.Authorization,'Bearer fictional-token');assert.equal(table,'iptv_customers');let value;return{select(columns){assert.equal(columns,'id,external_id,username');return this;},eq(column,v){assert.equal(column,'id');value=v;return this;},async maybeSingle(){return{data:(await db.query('select id,external_id,username from public.iptv_customers where id=$1',[value])).rows[0]??null,error:null};}};}};
   assert.equal(key,env.SUPABASE_SERVICE_ROLE_KEY);
   return{async rpc(name,args){rpcCalls++;assert.ok(rpcArgs[name]);try{const params=rpcArgs[name].map(k=>args[k]);
     const {rows}=await db.query(`select public.${name}(${params.map((_,i)=>'$'+(i+1)).join(',')}) as result`,params);
