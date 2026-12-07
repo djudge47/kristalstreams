@@ -30,7 +30,6 @@ import {
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import RoombaCustomerStatus from './RoombaCustomerStatus';
-import BulkXuiCheck from './BulkXuiCheck';
 import BulkCrmServiceSync from './BulkCrmServiceSync';
 import CustomerPortalLink from './CustomerPortalLink';
 import { billingRenewalAt, customerPaymentLabel, isLegacyPaidCustomer, displayedAccountStatus, isPersonalCustomer, isBillingExcluded, isPreviewPaidCustomer, isBillingOverdue, isDueWithin, isTrialCustomer, isUnpaidCustomer, trialBadge } from '../../../_shared/ks-crm-status.js';
@@ -436,7 +435,6 @@ const CRMOperationsCenter: React.FC = () => {
           {(!mobile || toolsOpen) && <div id="crm-workspace-tools" className="space-y-5">      <p className="rounded-xl border border-amber-500/20 bg-amber-500/5 px-4 py-3 text-sm text-amber-200" role="note">Account and connection badges reflect saved records. Use Check XUI status on a customer to verify current provider service.</p>
 
       <BulkCrmServiceSync customerIds={customers.map(customer=>customer.id)} visibleCustomerIds={searchMatches.map(customer=>customer.id)} searchActive={Boolean(search.trim())} loading={loading} onApplied={refresh} />
-      <details className="rounded-2xl border border-gray-700 p-4"><summary className="cursor-pointer text-sm font-semibold text-gray-300">Read-only comparison without saving</summary><div className="mt-4"><BulkXuiCheck customers={customers} loading={loading} /></div></details>
 
 
       <section className="grid grid-cols-2 gap-3 md:grid-cols-4 2xl:grid-cols-8">
