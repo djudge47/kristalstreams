@@ -80,9 +80,9 @@ const BulkCrmServiceSync:React.FC<{customerIds:string[];loading:boolean;onApplie
   const expired=Boolean(batch&&Date.parse(batch.expiresAt)<=clock),busy=phase!=='idle';
   const button='inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300 disabled:opacity-50';
   return <section aria-labelledby="bulk-sync-title" className="rounded-2xl border border-cyan-400/30 bg-gray-900 p-5 sm:p-6">
-    <p className="text-xs font-semibold uppercase tracking-widest text-cyan-300">XUI → CRM · Private Preview</p>
+    <p className="text-xs font-semibold uppercase tracking-widest text-cyan-300">XUI → CRM</p>
     <h2 id="bulk-sync-title" className="mt-2 text-xl font-bold text-white">Review and update CRM accounts together</h2>
-    <p className="mt-2 max-w-4xl text-sm leading-6 text-gray-300">Prepare one review for all {customerIds.length} saved accounts, then apply the eligible corrections with one button. Updates cover packages, connection limits, service expiration and service status.</p>
+    <p className="mt-2 max-w-4xl text-sm leading-6 text-gray-300">Review all {customerIds.length} saved accounts and apply eligible corrections together. Updates cover packages, connection limits, service expiration and service status.</p>
     <p className="mt-2 text-sm text-cyan-200">Payments, prices, billing renewal dates, customer notes and passwords stay unchanged. This never renews XUI service or spends credits.</p>
     <p className="mt-2 text-xs text-gray-400">Up to 200 accounts per batch. Checks run about 30 seconds apart; allow roughly {Math.max(1,Math.ceil(customerIds.length/2))} minutes. Reviews are saved and can be resumed. Approve within two hours of starting.</p>
     <div className="mt-4 flex flex-wrap gap-2">
