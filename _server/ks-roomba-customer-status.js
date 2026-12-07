@@ -79,7 +79,7 @@ export function createCustomerStatusHandler({ createClient, env = process.env, n
       testApproval: issueRenewalTestReview({ context: renewalContext, customer, actorId, secret: env.ROOMBA_PREVIEW_SECRET, now: now() }),
     } : {}) };
   };
-  return async function handler(req, res) {
+  return async function handler(req, res, bulkContext) {
     res.setHeader('Cache-Control', 'private, no-store');
     const reply = (code, body) => res.status(code).json(body);
     const productionRead = productionReadOnly === true && env.VERCEL_ENV === 'production' && env.KS_LIVE_PROVIDER_READ_ENABLED === 'true' && env.KS_LIVE_PROVIDER_WRITE_ENABLED === 'false' && !reviewRenewal && !reviewRequestedOrder;
@@ -127,8 +127,8 @@ export function createCustomerStatusHandler({ createClient, env = process.env, n
 
     // Auth and current CRM identity are checked even for cached results.
     const key = JSON.stringify([customer.id, String(customer.external_id), customer.username,
-      ...(reviewRequestedOrder ? [requested.months, requested.connections] : [])]);
-    const cached = cache.get(key);
+      ...(reviewRequestedOrder ? [requested.months, requested.connections] : []), ...(bulkContext ? [bulkContext.batchId] : [])]);
+    const cached = bulkContext ? null : cache.get(key);
     if (cached && now() - Date.parse(cached.checkedAt) < 60000
       && (!reviewRenewal || now() - Date.parse(cached.renewalContext.checkedAt) < 30000)) {
       return reply(200, { mode: 'read-only', databaseWrites: false, cached: true, ...content(cached, customer, actorId, requested) });
@@ -143,8 +143,32 @@ export function createCustomerStatusHandler({ createClient, env = process.env, n
         retryAt = now() + 30000;
         const promise = (async () => {
           const startedAt = new Date(now()).toISOString();
-          const account = await read(accountHandler, 'account');
-          if (account.status !== 'connected' || !lineId(account.account?.id)) throw new StatusReadFailure('account', 'verification_failed');
+          // Bulk context is supplied only by the server after owner/manifest checks.
+          // A single persisted snapshot survives cold starts; line data is always fresh.
+          const loadAccount = async () => {
+            const account = await read(accountHandler, 'account');
+            if (account.status !== 'connected' || !lineId(account.account?.id)) throw new StatusReadFailure('account', 'verification_failed');
+            return account;
+          };
+          const loadPackages = async () => {
+            const catalog = await read(factory({ readAction: 'packages' }), 'packages');
+            if (catalog.status !== 'packages_ready' || !Array.isArray(catalog.packages)) throw new StatusReadFailure('packages', 'verification_failed');
+            try { return buildPackageSummary(catalog.packages, startedAt).packages; }
+            catch { throw new StatusReadFailure('packages', 'verification_failed'); }
+          };
+          let context;
+          if (bulkContext) {
+            if (!productionRead || !comparePackage || reviewRenewal || !uuid(bulkContext.batchId) || typeof bulkContext.load !== 'function') throw new StatusReadFailure('account', 'verification_failed');
+            context = await bulkContext.load(async () => {
+              const account = await loadAccount();
+              const packages = await loadPackages();
+              return {accountId:String(account.account.id),packages:packages.map(({id,name})=>({id,name}))};
+            });
+            if (!lineId(context?.accountId) || !Array.isArray(context.packages) || !context.packages.length || context.packages.length>128
+                || context.packages.some(p=>!p||typeof p.id!=='string'||!/^([1-9][0-9]{0,11})$/.test(p.id)||typeof p.name!=='string'||!p.name.trim()||p.name.length>160)
+                || new Set(context.packages.map(p=>p.id)).size!==context.packages.length) throw new StatusReadFailure('packages','verification_failed');
+          }
+          const account = context ? {account:{id:context.accountId}} : await loadAccount();
           const result = await read(factory({ readAction: 'get_line', lineId: String(customer.external_id) }), 'line');
           const line = result.line;
           if (result.status !== 'line_ready' || line?.id !== String(customer.external_id)
@@ -154,11 +178,7 @@ export function createCustomerStatusHandler({ createClient, env = process.env, n
           let renewalContext;
           let packageComparison;
           if (reviewRenewal || comparePackage) {
-            const catalog = await read(factory({ readAction: 'packages' }), 'packages');
-            if (catalog.status !== 'packages_ready' || !Array.isArray(catalog.packages)) throw new StatusReadFailure('packages', 'verification_failed');
-            let packages;
-            try { packages = buildPackageSummary(catalog.packages, startedAt).packages; }
-            catch { throw new StatusReadFailure('packages', 'verification_failed'); }
+            const packages = context ? context.packages : await loadPackages();
             if (comparePackage) {
               const pkg = packages.find(item => item.id === line.packageId);
               packageComparison = { packageId: line.packageId, packageName: pkg?.name ?? null };
@@ -185,8 +205,10 @@ export function createCustomerStatusHandler({ createClient, env = process.env, n
             ...(reviewRenewal ? { renewalContext } : {}),
             ...(comparePackage ? packageComparison : {}),
           };
-          if (cache.size >= 100) cache.delete(cache.keys().next().value);
-          cache.set(key, safe);
+          if (!bulkContext) {
+            if (cache.size >= 100) cache.delete(cache.keys().next().value);
+            cache.set(key, safe);
+          }
           return safe;
         })();
         pending = { key, promise };
