@@ -1,20 +1,12 @@
-import React, { useEffect, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
-import { checkoutIntentEnabled, checkoutIntentLive, createCheckoutSession } from '../../lib/stripe';
-import CheckoutServiceSelect from '../../components/CheckoutServiceSelect';
-import type { PurchaseKind } from '../../lib/checkoutAttempt';
+import React, { useRef, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { checkoutUiEnabled } from '../../lib/liveCheckoutFlags';
+import { checkedNewOrder, requestVerifiedCheckout } from '../../lib/liveCheckoutClient.js';
+import { supabase } from '../../lib/supabase';
+import { checkoutAttemptKey, savedCheckoutAttempt, saveCheckoutReference } from '../../lib/checkoutAttempt';
 import { ArrowLeft, CheckCircle, CreditCard, Loader, Lock, ShieldCheck, Sparkles } from 'lucide-react';
 
-interface LocationState {
-  plan: string;
-  interval: string;
-  price: number;
-  connections?: number;
-}
-
 const formatPlanName = (plan: string) => {
-  const names:Record<string,string>={basic:'Bronze',standard:'Silver',premium:'Gold',ultimate:'Platinum'};
-  if(names[plan])return names[plan];
   if (!plan) return 'Streaming Plan';
   return plan.charAt(0).toUpperCase() + plan.slice(1).replace(/-/g, ' ');
 };
@@ -29,41 +21,33 @@ const CheckoutPage: React.FC = () => {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [purchaseKind, setPurchaseKind] = useState<PurchaseKind>();
-  const [renewalCustomerId, setRenewalCustomerId] = useState<string>();
-  const needsService = checkoutIntentEnabled && checkoutIntentLive && purchaseKind === 'renewal';
-  const state = location.state as LocationState;
-
-  const planName = formatPlanName(state?.plan);
-  const billingLabel = formatInterval(state?.interval);
-  const price = Number(state?.price || 0).toFixed(2);
-  const connections = Math.max(1, Math.min(5, Number(state?.connections || 1)));
-
-  useEffect(() => {
-    if (!state?.plan || !state?.interval || !state?.price) {
-      navigate('/pricing');
-    }
-  }, [state, navigate]);
+  const [confirmed, setConfirmed] = useState(false);
+  const inFlight = useRef(false);
+  const state = checkedNewOrder(location.state);
+  const planName = formatPlanName(state?.plan || '');
+  const billingLabel = formatInterval(state?.interval || '');
+  const price = (state?.price || 0).toFixed(2);
+  const connections = state?.connections || 1;
 
   const handleSecurePayment = async () => {
-    if (!state?.plan || !state?.interval || !state?.price || loading) return;
-
+    if (!checkoutUiEnabled || !state || !confirmed || inFlight.current) return;
+    inFlight.current = true;
     setLoading(true);
     setError(null);
-
     try {
-      await createCheckoutSession(state.plan, state.price, state.interval, connections, purchaseKind, needsService ? renewalCustomerId : undefined);
+      await requestVerifiedCheckout({enabled:checkoutUiEnabled,order:state,confirmed,
+        auth:supabase.auth,storage:window.localStorage,attemptKey:checkoutAttemptKey,
+        getAttempt:savedCheckoutAttempt,saveReference:saveCheckoutReference,
+        assign:(url:string)=>window.location.assign(url)});
     } catch (err) {
-      console.error('Checkout error:', err);
-      const errorMessage = err instanceof Error ? err.message : 'Failed to start checkout. Please try again.';
-      setError(errorMessage);
+      setError(err instanceof Error ? err.message : 'Checkout needs review. Do not pay again.');
+    } finally {
+      inFlight.current = false;
       setLoading(false);
     }
   };
 
-  if (!state) {
-    return null;
-  }
+  if (!state) return <main className="min-h-screen bg-dark-300 px-6 py-16 text-white"><section className="mx-auto max-w-xl rounded-xl border border-gray-700 p-8"><h1 className="text-2xl font-bold">Choose your streaming plan</h1><p className="mt-4 text-gray-300">Select a valid plan and connection count before reviewing your order.</p><Link className="mt-6 block underline" to="/pricing">Back to plans</Link></section></main>;
 
   return (
     <div className="relative min-h-screen overflow-hidden bg-dark-300 py-16 text-white">
@@ -82,14 +66,14 @@ const CheckoutPage: React.FC = () => {
           <section className="rounded-3xl border border-white/10 bg-dark-100/80 p-6 shadow-2xl shadow-black/40 backdrop-blur md:p-10">
             <div className="mb-8 inline-flex items-center gap-2 rounded-full bg-primary/10 px-4 py-2 text-sm font-medium text-primary">
               <Sparkles className="h-4 w-4" />
-              Kristal Streams secure checkout — SANDBOX ONLY
+              Kristal Streams secure checkout
             </div>
 
             <h1 className="mb-4 text-3xl font-bold leading-tight sm:text-4xl lg:text-5xl">
               Review your order
             </h1>
             <p className="mb-8 max-w-2xl text-base leading-relaxed text-gray-300 sm:text-lg">
-              {checkoutIntentEnabled ? 'Restricted new-service sandbox test: sign in as the separately approved test customer and choose Bronze, one connection. No real money or streaming activation.' : 'Recovery test: existing sandbox payments are available on the Subscription page. No real money or streaming activation.'}
+              Review your plan and total below. Payment is handled on Stripe’s secure hosted checkout page when online payments are available.
             </p>
 
             <div className="grid gap-4 sm:grid-cols-3">
@@ -100,29 +84,20 @@ const CheckoutPage: React.FC = () => {
               </div>
               <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
                 <CreditCard className="mb-3 h-6 w-6 text-primary" />
-                <h3 className="font-semibold">Test payment</h3>
-                <p className="mt-1 text-sm text-gray-400">No live charges</p>
+                <h3 className="font-semibold">Fast setup</h3>
+                <p className="mt-1 text-sm text-gray-400">Payments temporarily unavailable</p>
               </div>
               <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
                 <ShieldCheck className="mb-3 h-6 w-6 text-primary" />
-                <h3 className="font-semibold">Receipt only</h3>
-                <p className="mt-1 text-sm text-gray-400">Streaming setup disabled</p>
+                <h3 className="font-semibold">Account ready</h3>
+                <p className="mt-1 text-sm text-gray-400">Plan details confirmed</p>
               </div>
             </div>
 
             <div className="mt-10 rounded-2xl border border-primary/20 bg-primary/10 p-5">
-              {checkoutIntentEnabled && <fieldset className="mb-6 space-y-3" disabled={loading}>
-                <legend className="mb-3 font-semibold">What is this purchase for?</legend>
-                {([
-                  ['new_service', 'New streaming service', 'I do not have an existing service or trial to upgrade.'],
-                  ['renewal', 'Renew or upgrade my service', 'I already have a streaming service or trial.'],
-                  ['requires_review', 'Help with my account', 'I need support to review which service to use.'],
-                ] as const).filter(([kind])=>checkoutIntentLive||kind==='new_service').map(([kind, label, description]) => <label key={kind} className="flex cursor-pointer gap-3 rounded-xl border border-white/15 bg-black/15 p-3">
-                  <input type="radio" name="purchaseKind" value={kind} checked={purchaseKind === kind} onChange={() => { setPurchaseKind(kind); setRenewalCustomerId(undefined); }} className="mt-1 accent-red-600" />
-                  <span><span className="block font-medium">{label}</span><span className="text-sm text-gray-300">{description}</span></span>
-                </label>)}
-              </fieldset>}
-              {needsService && <CheckoutServiceSelect selected={renewalCustomerId} onChange={setRenewalCustomerId} disabled={loading} />}
+              {!checkoutUiEnabled && <p role="status" className="mb-5 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-amber-200">Online payments are temporarily unavailable. No payment will be taken. If you already paid, do not pay again.</p>}
+              <label className="mb-4 flex items-start gap-3"><input className="mt-1 accent-red-600" type="checkbox" checked={confirmed} disabled={!checkoutUiEnabled || loading} onChange={e=>setConfirmed(e.target.checked)}/><span>This is a new streaming service, not a renewal or upgrade.</span></label>
+              <p className="mb-5 text-sm text-gray-300">Existing customers: <Link className="underline" to="/support">contact support for renewal or upgrade</Link>. <Link className="underline" to="/login">Sign in</Link> before checkout.</p>
               {error ? (
                 <div className="mb-5 rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-200">
                   {error}
@@ -131,15 +106,15 @@ const CheckoutPage: React.FC = () => {
 
               <button
                 onClick={handleSecurePayment}
-                disabled={loading || (checkoutIntentEnabled && !purchaseKind) || (needsService && !renewalCustomerId)}
+                disabled={!checkoutUiEnabled || !confirmed || loading}
                 className="flex w-full items-center justify-center gap-3 rounded-xl bg-primary px-6 py-4 text-base font-semibold text-white shadow-xl shadow-primary/20 transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-70 sm:text-lg"
               >
                 {loading ? <Loader className="h-5 w-5 animate-spin" /> : <Lock className="h-5 w-5" />}
-                {loading ? 'Opening secure payment...' : 'Continue to Sandbox Payment'}
+                {loading ? 'Opening secure payment...' : checkoutUiEnabled ? 'Continue to Secure Payment' : 'Secure payment temporarily unavailable'}
               </button>
 
               <p className="mt-4 text-center text-sm text-gray-300">
-                You will review and enter payment details on Stripe’s secure hosted checkout page.
+                Your card details are handled by Stripe. Do not submit another payment for an existing order.
               </p>
             </div>
           </section>
@@ -169,7 +144,7 @@ const CheckoutPage: React.FC = () => {
                 <span className="text-xl font-bold">${price}</span>
               </div>
               <div className="flex items-center justify-between border-t border-white/10 pt-5">
-                <span className="text-lg font-semibold">Total due today</span>
+                <span className="text-lg font-semibold">Order total</span>
                 <span className="text-3xl font-bold text-primary">${price}</span>
               </div>
             </div>
