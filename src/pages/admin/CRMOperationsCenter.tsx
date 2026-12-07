@@ -481,7 +481,7 @@ const CRMOperationsCenter: React.FC = () => {
 
         <div className="rounded-2xl border border-gray-700 bg-gray-800/90 p-4 sm:p-5">
           <div className="flex items-center justify-between"><div><p className="text-xs font-semibold uppercase tracking-wider text-yellow-400">Work Queue</p><h2 className="mt-1 font-bold text-white">Renewal Follow-ups</h2></div><Bell className="h-5 w-5 text-yellow-400" /></div>
-          <div className="mt-4 space-y-2">{reminders.length === 0 ? <p className="py-6 text-center text-sm text-gray-500">No follow-ups are pending.</p> : reminders.slice(0, 6).map((r) => <div key={r.id} className="rounded-xl border border-gray-700 bg-gray-900/80 p-3"><p className="truncate text-sm font-semibold text-white">{labelFor(r.customer_id)}</p><div className="mt-2 flex items-center justify-between gap-2"><span className="text-xs text-gray-500">{dateTime(r.scheduled_for)}</span><button disabled={busy === `done-${r.id}`} onClick={() => void completeFollowup(r)} className="rounded-lg bg-green-500/10 px-2.5 py-1.5 text-xs font-semibold text-green-300 disabled:opacity-50">Done</button></div></div>)}</div>
+          <div className="mt-4 space-y-2">{reminders.length === 0 ? <p className="py-6 text-center text-sm text-gray-500">No follow-ups are pending.</p> : reminders.slice(0, 6).map((r) => <div key={r.id} className="rounded-xl border border-gray-700 bg-gray-900/80 p-3"><p className="truncate text-sm font-semibold text-white">{labelFor(r.customer_id)}</p><div className="mt-2 flex items-center justify-between gap-2"><span className="text-xs text-gray-500">{dateTime(r.scheduled_for)}</span></div></div>)}</div>
         </div>
       </section>
 
