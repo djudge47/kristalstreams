@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {createRestoredCrmReadRoute} from '../_server/ks-restored-crm-read-route.js';
 import {createRoombaPreviewHandler} from '../_server/ks-roomba-preview.js';
-const env={VERCEL_ENV:'production',KS_LIVE_PROVIDER_READ_ENABLED:'true',KS_LIVE_PROVIDER_WRITE_ENABLED:'false',VITE_SUPABASE_URL:'https://jvmaliylbifeboxavrox.supabase.co',VITE_SUPABASE_ANON_KEY:'fixture-anon',KS_LIVE_ROOMBA_API_URL:'https://cdn.rooomba.tv/WDXTMHmN/',KS_LIVE_ROOMBA_API_KEY:'fixture-key',FIXIE_URL:'http://test:fixture-password@example.invalid:80'};
+const env={VERCEL_ENV:'production',KS_LIVE_PROVIDER_READ_ENABLED:'true',KS_LIVE_PROVIDER_WRITE_ENABLED:'false',VITE_SUPABASE_URL:'https://jvmaliylbifeboxavrox.supabase.co',VITE_SUPABASE_ANON_KEY:'fixture-anon',KS_LIVE_ROOMBA_API_URL:'https://cdn.rooomba.tv/WDXTMHmN/',KS_LIVE_ROOMBA_API_KEY:'fixture-key',FIXIE_URL:'http://test:fixture-password@fixture.usefixie.com:80'};
 const customerId='11111111-1111-4111-8111-111111111111',customer={id:customerId,external_id:1001,username:'fixture_user'};
 let calls=0,reads=0,wrongIdentity=false;
 const createClient=(url,key,options)=>{
