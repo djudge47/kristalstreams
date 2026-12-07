@@ -1,3 +1,4 @@
+import {randomUUID} from 'node:crypto';
 import { createCustomerStatusHandler } from './ks-roomba-customer-status.js';
 
 const previewProject='https://wftfxerblhlsxiijtfbo.supabase.co';
@@ -72,12 +73,33 @@ export function createServiceSyncHandler(settings={}) {
         if(!item)return reply(400,{error:'That customer is outside this saved review.'});
         if(current.state==='applied'||item.state!=='pending')batch=current;
         else{
+          const context=productionRead?{batchId,load:async(loader)=>{
+            const lease=randomUUID();
+            const op=async(action,value=null)=>{
+              const {data,error}=await admin.rpc('ks_crm_service_sync_context',{p_batch:batchId,p_actor:actorId,p_action:action,p_lease:lease,p_context:value});
+              if(error)throw error;
+              return data;
+            };
+            const claim=await op('claim');
+            if(claim?.state==='ready')return claim.context;
+            if(claim?.state!=='claimed')throw Error('provider_context_paused');
+            try{
+              const result=await op('store',await loader());
+              if(result?.state!=='ready')throw Error('invalid_sync_context');
+              return result.context;
+            }catch(error){await op('pause').catch(()=>{});throw error;}
+          }}:undefined;
           let code,result;const headers={};
           await comparison({method:'GET',headers:req.headers,query:{view:'customer-comparison',customerId:body.customerId}},
-            {setHeader(k,v){headers[k]=v;},status(value){code=value;return this;},json(value){result=value;return this;}});
+            {setHeader(k,v){headers[k]=v;},status(value){code=value;return this;},json(value){result=value;return this;}},context);
           if([401,403,429,503].includes(code)){
             if(code===429)res.setHeader('Retry-After',headers['Retry-After']||'30');
             return reply(code,{error:code===429?'Waiting for the XUI connection.':'The admin or XUI connection could not be verified.',retryAfterSeconds:30});
+          }
+          // A connection-wide failure is not a failed customer. Preserve the
+          // pending manifest and stop the browser from spending more bandwidth.
+          if(code===502 && result?.diagnostic?.reason!=='identity_mismatch' && !(result?.diagnostic?.step==='line'&&result?.diagnostic?.reason==='verification_failed')){
+            return reply(503,{code:'provider_paused',error:'XUI connection unavailable. Bulk review paused; completed checks are saved.',retryAfterSeconds:300});
           }
           const line=result?.line;
           const values=code===200&&result?.mode==='read-only'&&result.databaseWrites===false&&line?.customerId===body.customerId
