@@ -11,7 +11,6 @@ import {liveCredentialDashboardEnabled} from '../../_shared/ks-live-credential-v
 import StreamingLoginHandoff from './StreamingLoginHandoff';
 import AdminShortcuts from './AdminShortcuts';
 import PwaInstallBanner from './PwaInstallBanner';
-import InstallPrompt from './InstallPrompt';
 
 export default function DashboardWorkspace({ accountId }: { accountId: string }) {
   const load = useCallback(async (scope: SupportScope) => {
@@ -37,7 +36,6 @@ export default function DashboardWorkspace({ accountId }: { accountId: string })
     <section aria-labelledby="streaming-setup-heading" className="mb-8 rounded-xl border border-gray-800 bg-dark-100 p-6"><h2 id="streaming-setup-heading" className="mb-3 text-xl font-semibold text-white">Your streaming setup</h2><p className="text-sm text-gray-300">Use the streaming login and device instructions supplied separately by our team. If they are missing, open a support ticket with your trial or order reference. A recorded payment alone does not confirm streaming activation.</p><div className="mt-5 flex flex-col flex-wrap gap-3 sm:flex-row"><Link to="/support/getting-started" className="inline-flex min-h-12 items-center rounded-lg bg-primary px-4 py-3 text-sm font-medium text-white">Getting Started Guide</Link><Link to="/download-app" className="inline-flex min-h-12 items-center rounded-lg border border-gray-700 px-4 py-3 text-sm font-medium text-gray-200">Apps &amp; device setup</Link><Link to="/client/support/new" state={{ setupHelp: true }} className="inline-flex min-h-12 items-center rounded-lg border border-gray-700 px-4 py-3 text-sm font-medium text-gray-200">Get Setup Help</Link></div></section>
     <PwaInstallBanner />
     <DashboardTicketSummary accountId={accountId} />
-    <InstallPrompt />
   </>;
 }
 
