@@ -15,8 +15,9 @@ export function unavailableAdminModule(pathname: string) {
 }
 
 export const adminShortcuts = [
-  { path: '/admin', label: 'Overview' },
-  { path: '/admin/crm', label: 'Customer Workspace' },
-  { path: '/admin/tickets', label: 'Support Tickets' },
-  { path: '/admin/modules', label: 'Unavailable Modules' },
+  { path: '/admin/customers', label: 'Customers' },
+  { path: '/admin/tickets', label: 'Tickets' },
+  { path: '/admin/analytics', label: 'Analytics' },
+  { path: '/admin/slider', label: 'Slider' },
+  { path: '/admin/demo-reel', label: 'Demo Reel' },
 ] as const;

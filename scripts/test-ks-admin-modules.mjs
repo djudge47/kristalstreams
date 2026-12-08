@@ -98,7 +98,7 @@ try {
   visit(source);
   const leaf = path => matchRoutes(routes.filter(route => !route.path.includes('*')), path)?.at(-1).route;
   for (const module of modules) { const route = leaf(module.path); assert.equal(route.handle.tag, 'A.UnavailableModule'); assert.ok(route.handle.layouts.includes('A.Layout')); }
-  assert.equal(leaf('/admin/modules').handle.tag, 'A.Modules'); assert.ok(leaf('/admin/modules').handle.layouts.includes('A.Layout'));
+  assert.equal(leaf('/admin/modules').handle.tag, 'Navigate'); assert.equal(leaf('/admin/modules').handle.to, '/admin'); assert.ok(leaf('/admin/modules').handle.layouts.includes('A.Layout'));
   assert.equal(leaf('/admin/customers').handle.tag, 'Navigate'); assert.equal(leaf('/admin/customers').handle.to, '/admin/crm');
   assert.equal(leaf('/admin/crm').handle.tag, 'A.CRM');
   for (const obsolete of ['Customers', 'Analytics', 'SliderManager', 'DemoReelManager', 'ProgramManager', 'Contacts', 'Companies', 'Deals', 'Activities']) {
@@ -114,10 +114,9 @@ try {
   await drain(); tree = renderLayout(Layout);
   const navigation = nodes(tree).find(node => node.props.id === 'admin-navigation');
   const links = nodes(navigation).filter(node => node.props.to);
-  assert.deepEqual(new Set(links.map(node => node.props.to)), new Set(['/admin', '/admin/roomba', '/admin/setup', '/admin/crm', '/admin/tickets', '/admin/modules']));
-  assert.equal(links.find(node => node.props.to === '/admin/modules').props['aria-current'], 'page');
+  assert.deepEqual(new Set(links.map(node => node.props.to)), new Set(['/admin', '/admin/crm', '/admin/tickets']));
   assert.equal(links.find(node => node.props.to === '/admin/crm').props['aria-current'], undefined);
-  window.innerWidth = 375; links.find(node => node.props.to === '/admin/modules').props.onClick(); tree = renderLayout(Layout);
+  window.innerWidth = 375; links.find(node => node.props.to === '/admin').props.onClick(); tree = renderLayout(Layout);
   assert.ok(nodes(tree).some(node => node.props['aria-label'] === 'Expand admin navigation'));
   for (const node of nodes(tree).filter(node => node.props.to)) assert.ok(node.props['aria-label'], 'Collapsed navigation must retain accessible labels');
   for (const failure of [null, { email: 'fictional-other@example.invalid' }]) {
@@ -127,17 +126,18 @@ try {
   fresh(); authResult = async () => { throw Error('Fictional Auth outage'); }; renderLayout(Layout); await drain(); assert.equal(renderLayout(Layout), null); assert.equal(redirects[0][0], '/login');
   fresh(); let release; authResult = () => new Promise(resolve => { release = resolve; }); renderLayout(Layout); unmount(); release({ data: { user: null }, error: null }); await drain(); assert.equal(redirects.length, 0);
   assert.ok(authReads > 0);
-  console.log('PASS: actual sidebar renders only reviewed destinations after the existing owner check, highlights legacy module paths, keeps mobile/collapsed labels and preserves unauthorized/error/unmount handling');
+  console.log('PASS: actual sidebar renders only reviewed destinations after the existing owner check, keeps legacy modules outside the sidebar, keeps mobile/collapsed labels and preserves unauthorized/error/unmount handling');
 
   const Shortcuts = (await compile('src/components/AdminShortcuts.tsx')).default;
   const shortcuts = render(Shortcuts, '/dashboard');
   assert.deepEqual(hrefs(shortcuts), adminShortcuts.map(item => item.path));
-  assert.ok(hrefs(shortcuts).includes('/admin/modules')); assert.ok(!hrefs(shortcuts).some(path => unavailableAdminModule(path)));
+  assert.deepEqual(hrefs(shortcuts), ['/admin/customers', '/admin/tickets', '/admin/analytics', '/admin/slider', '/admin/demo-reel']);
+  assert.deepEqual(hrefs(shortcuts).filter(path => unavailableAdminModule(path)), ['/admin/analytics', '/admin/slider', '/admin/demo-reel']);
   for (const path of hrefs(shortcuts)) assert.ok(leaf(path));
   const dashboard = await readFile('src/components/DashboardWorkspace.tsx', 'utf8'); assert.match(dashboard, /isAdmin && <AdminShortcuts \/>/);
   assert.match(dashboard, /import AdminShortcuts from ['"]\.\/AdminShortcuts['"]/);
   assert.doesNotMatch(shortcuts, /<button|onclick=/i); assert.match(shortcuts, /aria-label="Admin shortcuts"/);
-  console.log('PASS: actual dashboard shortcuts expose the maintained workspace and clearly labeled availability destination through real links, preserving their admin-only rendering condition');
+  console.log('PASS: actual dashboard shortcuts restore the original destinations and retain the existing unavailable-module pages through real links, preserving their admin-only rendering condition');
   window.addEventListener = () => {}; window.removeEventListener = () => {}; window.scrollY = 0;
   const Header = (await compile('src/components/Header.tsx', true)).default;
   const owner = { id: 'fictional-admin', email: 'djudge47@gmail.com', email_confirmed_at: '2026-01-01T00:00:00Z', is_anonymous: false };
