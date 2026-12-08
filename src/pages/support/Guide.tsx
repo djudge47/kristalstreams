@@ -1,16 +1,92 @@
-import { Link, useParams } from 'react-router-dom';
-import { findSetupGuide } from '../../lib/help-content';
-import SupportPage from './SupportPage';
+import { useState } from 'react';
+import { Link, Navigate, useParams } from 'react-router-dom';
+import { ArrowLeft, CheckCircle2, Copy, Download } from 'lucide-react';
+import { apkPath, apkUrl, findInstallGuide, type InstallGuide } from '../../lib/device-install-guides';
+
+function SetupGuide({ guide }: { guide: InstallGuide }) {
+  const [copyStatus, setCopyStatus] = useState('');
+  const copyUrl = async () => {
+    try {
+      await navigator.clipboard.writeText(apkUrl);
+      setCopyStatus('APK address copied.');
+    } catch {
+      setCopyStatus('Copy the APK address shown above.');
+    }
+  };
+
+  return (
+    <main className="min-h-screen bg-dark-300 px-4 py-16 sm:py-24">
+      <div className="mx-auto max-w-5xl">
+        <Link to="/support/devices" className="mb-6 inline-flex min-h-11 items-center gap-2 text-gray-300 hover:text-white"><ArrowLeft size={18} aria-hidden="true" />All device guides</Link>
+        <header className="rounded-3xl border border-red-500/25 bg-gradient-to-br from-[#241719] via-[#19191d] to-[#141418] p-7 sm:p-10">
+          <h1 className="text-3xl font-bold tracking-tight text-white sm:text-5xl">{guide.title}</h1>
+          <p className="mt-3 max-w-2xl text-lg text-gray-300">{guide.description}</p>
+          <nav aria-label="On this page" className="mt-6 flex flex-wrap gap-x-5 gap-y-1 text-sm font-semibold text-red-300">
+            <a href="#before" className="py-2 underline underline-offset-4">Before you start</a>
+            <a href="#steps" className="py-2 underline underline-offset-4">Setup steps</a>
+            <a href="#troubleshooting" className="py-2 underline underline-offset-4">Troubleshooting</a>
+          </nav>
+        </header>
+        <section id="before" className="mt-8 scroll-mt-24 rounded-2xl border border-gray-800 bg-dark-100 p-6">
+          <h2 className="text-xl font-semibold text-white">Before you start</h2>
+          <p className="mt-2 leading-7 text-gray-300">{guide.checklist}</p>
+          {guide.group === 'apk' && <>
+            <p className="mt-3 text-sm leading-6 text-gray-300">Updating an existing installation? Keep your saved users and settings. Ask support to verify your installed version before replacing it.</p>
+            <div className="mt-5 flex flex-wrap gap-3">
+              <a href={apkPath} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 font-semibold text-white"><Download size={18} aria-hidden="true" />Download APK</a>
+              <button type="button" onClick={copyUrl} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-gray-600 px-4 font-semibold text-white"><Copy size={16} aria-hidden="true" />Copy APK address</button>
+            </div>
+            <p className="mt-3 break-all font-mono text-sm text-gray-200">{apkUrl}</p>
+            {copyStatus && <p role="status" className="mt-2 text-sm text-gray-200">{copyStatus}</p>}
+          </>}
+        </section>
+        <section id="steps" className="mt-10 scroll-mt-24">
+          <h2 className="mb-5 text-2xl font-semibold text-white">Setup steps</h2>
+          <ol className="space-y-3">
+            {guide.steps.map((step, index) => (
+              <li key={step.title} className="flex gap-3 rounded-2xl border border-gray-800 bg-dark-100 p-5 sm:gap-4">
+                <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-red-500/15 text-sm font-semibold text-red-200">{index + 1}</span>
+                <div><h3 className="font-semibold text-white">{step.title}</h3><p className="mt-1 leading-7 text-gray-300">{step.detail}</p></div>
+              </li>
+            ))}
+          </ol>
+        </section>
+        <section id="troubleshooting" className="mt-10 scroll-mt-24">
+          <h2 className="mb-5 text-2xl font-semibold text-white">Troubleshooting</h2>
+          <div className="divide-y divide-gray-800 overflow-hidden rounded-2xl border border-gray-800 bg-dark-100">
+            {guide.troubleshooting.map(step => (
+              <details key={step.title} className="px-5 py-4">
+                <summary className="cursor-pointer font-semibold text-white">{step.title}</summary>
+                <p className="mt-3 leading-7 text-gray-300">{step.detail}</p>
+              </details>
+            ))}
+          </div>
+        </section>
+        {['samsung-tv', 'lg-tv', 'roku', 'other-smart-tv', 'apple-tv', 'console-setup'].includes(guide.slug) && (
+          <nav aria-label="HDMI device guides" className="mt-8 flex flex-wrap gap-3">
+            <Link to="/support/guide/fire-tv" className="inline-flex min-h-11 items-center rounded-lg border border-gray-600 px-4 font-semibold text-white">Fire TV guide</Link>
+            <Link to="/support/guide/onn-google-tv" className="inline-flex min-h-11 items-center rounded-lg border border-gray-600 px-4 font-semibold text-white">onn. guide</Link>
+            <Link to="/support/guide/android-google-tv" className="inline-flex min-h-11 items-center rounded-lg border border-gray-600 px-4 font-semibold text-white">Google TV guide</Link>
+          </nav>
+        )}
+        <aside className="mt-8 flex items-start gap-3 rounded-2xl border border-gray-700 p-5">
+          <CheckCircle2 size={20} className="mt-0.5 shrink-0 text-red-300" aria-hidden="true" />
+          <p className="text-gray-300">Still need help? <Link to="/client/support/new" className="font-semibold text-red-300 underline underline-offset-4">Open a support ticket</Link> with your device model, operating system, and the step where you got stuck.</p>
+        </aside>
+      </div>
+    </main>
+  );
+}
 
 export default function Guide() {
   const { slug } = useParams<{ slug: string }>();
-  const guide = findSetupGuide(slug);
-  if (!guide) return (
-    <div className="min-h-screen bg-dark-300 px-4 py-32 text-center">
+  if (slug === 'tv-setup' || slug === 'mobile-setup') return <Navigate to={slug === 'tv-setup' ? '/support/devices' : '/support/guide/android-phone-tablet'} replace />;
+  const guide = findInstallGuide(slug);
+  if (guide) return <SetupGuide key={guide.slug} guide={guide} />;
+  return (
+    <main className="min-h-screen bg-dark-300 px-4 py-32 text-center">
       <h1 className="mb-4 text-3xl font-bold text-white">Guide not found</h1>
-      <p className="mb-6 text-gray-400">Choose the instructions for your device from the setup guides.</p>
-      <Link to="/support/devices" className="text-primary hover:underline">Browse device setup guides</Link>
-    </div>
+      <Link to="/support/devices" className="text-red-300 underline">Browse device setup guides</Link>
+    </main>
   );
-  return <SupportPage {...guide} backLink={{ title: 'Back to Device Setup Guides', url: '/support/devices' }} />;
 }

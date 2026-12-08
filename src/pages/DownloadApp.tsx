@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Download, Monitor, Smartphone, Tv } from 'lucide-react';
+import { apkPath } from '../lib/device-install-guides';
 import type { BeforeInstallPromptEvent } from '../lib/install-prompt';
 
 export default function DownloadApp() {
@@ -59,13 +60,13 @@ export default function DownloadApp() {
 
         <section aria-labelledby="android-installer-title" className="mb-8 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-6 sm:p-8">
           <Smartphone className="mb-4 h-8 w-8 text-amber-300" aria-hidden="true" />
-          <p className="mb-2 text-sm font-semibold text-amber-300">Previously approved website installer · Build 2026102001</p>
+          <p className="mb-2 text-sm font-semibold text-amber-300">Official Kristal Streams installer</p>
           <h2 id="android-installer-title" className="mb-4 text-2xl font-bold text-white">Android streaming app</h2>
-          <p className="max-w-3xl text-gray-200">Recovery Preview: this is the previously approved October 20, 2026 website APK, not a claim that it is the newest mobile build. This protected Preview is for owner verification; public download access is not being changed.</p>
+          <p className="max-w-3xl text-gray-200">Install the APK on a compatible Android phone, tablet, Android TV, Google TV, or Fire OS device. Use the guide for your model to check compatibility, install, sign in, and verify playback.</p>
           <p className="mt-4 max-w-3xl text-gray-300">If Kristal Streams already works on your device, keep your current installation and saved users. Confirm your app version with support before changing or reinstalling it.</p>
           <nav aria-label="Installer assistance" className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-            <a href="/downloads/KristalStreams.apk?v=2026102001" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-primary px-5 py-3 font-semibold text-white hover:bg-red-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"><Download className="h-5 w-5" aria-hidden="true" />Download Android APK</a>
-            <Link to="/support" className="inline-flex min-h-12 items-center justify-center rounded-lg bg-primary px-5 py-3 font-semibold text-white hover:bg-red-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">Contact Support</Link>
+            <a href={apkPath} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-primary px-5 py-3 font-semibold text-white hover:bg-red-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"><Download className="h-5 w-5" aria-hidden="true" />Download Android APK</a>
+            <Link to="/support/devices" className="inline-flex min-h-12 items-center justify-center rounded-lg bg-primary px-5 py-3 font-semibold text-white hover:bg-red-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">Choose your device guide</Link>
             <a href="mailto:support@kristalstream.com" className="inline-flex min-h-12 items-center justify-center break-all rounded-lg border border-gray-600 px-5 py-3 font-semibold text-white hover:bg-dark-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">Email support@kristalstream.com</a>
           </nav>
         </section>
@@ -73,15 +74,16 @@ export default function DownloadApp() {
         <div className="mb-8 grid gap-6 md:grid-cols-2">
           <section aria-labelledby="tv-setup-title" className="rounded-xl border border-gray-800 bg-dark-100 p-6">
             <Tv className="mb-4 h-8 w-8 text-primary" aria-hidden="true" />
-            <h2 id="tv-setup-title" className="mb-3 text-xl font-semibold text-white">ONN &amp; Android TV setup</h2>
-            <p className="mb-4 text-gray-300">Use the guide for your device and confirm the current installer with support. Signing out of the website does not sign out of the TV app or return your TV to its home screen.</p>
-            <Link to="/support/tv-setup" className="inline-flex min-h-11 items-center py-2 text-white underline underline-offset-4 hover:text-red-300">TV Setup Help</Link>
+            <h2 id="tv-setup-title" className="mb-3 text-xl font-semibold text-white">Fire TV, onn. &amp; Android TV setup</h2>
+            <p className="mb-4 text-gray-300">Find separate guides for Fire TV Stick and Cube, onn., and Google TV or Android TV. The guide explains which Smart TVs need a different setup.</p>
+            <Link to="/support/devices" className="inline-flex min-h-11 items-center py-2 text-white underline underline-offset-4 hover:text-red-300">TV Setup Help</Link>
           </section>
           <section aria-labelledby="phone-setup-title" className="rounded-xl border border-gray-800 bg-dark-100 p-6">
             <Smartphone className="mb-4 h-8 w-8 text-primary" aria-hidden="true" />
             <h2 id="phone-setup-title" className="mb-3 text-xl font-semibold text-white">Phone &amp; tablet setup</h2>
-            <p className="mb-4 text-gray-300">Confirm the app and playback instructions supplied for your device. Your website account and streaming-app login are separate.</p>
-            <Link to="/support/mobile-setup" className="inline-flex min-h-11 items-center py-2 text-white underline underline-offset-4 hover:text-red-300">Mobile Setup Help</Link>
+            <p className="mb-4 text-gray-300">Follow the Android install guide or find the iPhone and iPad setup options in the device directory.</p>
+            <Link to="/support/guide/android-phone-tablet" className="inline-flex min-h-11 items-center py-2 text-white underline underline-offset-4 hover:text-red-300">Android guide</Link>
+            <Link to="/support/guide/iphone-ipad" className="ml-5 inline-flex min-h-11 items-center py-2 text-white underline underline-offset-4 hover:text-red-300">iPhone &amp; iPad guide</Link>
           </section>
         </div>
 

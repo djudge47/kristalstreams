@@ -1,6 +1,5 @@
-import SupportPage from './SupportPage';
-import { supportDocuments } from '../../lib/help-content';
+import { Navigate } from 'react-router-dom';
 
 export default function ConsoleSetup() {
-  return <SupportPage {...supportDocuments.console} />;
+  return <Navigate to="/support/guide/console-setup" replace />;
 }

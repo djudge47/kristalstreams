@@ -1,6 +1,5 @@
-import SupportPage from './SupportPage';
-import { supportDocuments } from '../../lib/help-content';
+import { Navigate } from 'react-router-dom';
 
 export default function ComputerSetup() {
-  return <SupportPage {...supportDocuments.computer} />;
+  return <Navigate to="/support/guide/computer-setup" replace />;
 }

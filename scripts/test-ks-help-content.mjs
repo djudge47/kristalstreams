@@ -21,6 +21,7 @@ async function compile(entry, routerFixture = false) {
         b.onResolve({ filter: /^react-router-dom$/ }, () => ({ path: 'router', namespace: 'fixture' }));
         b.onLoad({ filter: /.*/, namespace: 'fixture' }, () => ({ contents: `
           import React from 'react';
+          export const Navigate=({to})=>React.createElement('a',{href:to},'Redirect');
           export const useParams=()=>({slug:globalThis.__ksHelpSlug});
           export const useSearchParams=()=>[new URLSearchParams(globalThis.__ksHelpParams), value=>{globalThis.__ksHelpParams=value.toString();}];
           export const Link=({to,children,...props})=>React.createElement('a',{href:to,...props},children);
@@ -40,25 +41,36 @@ try {
   const DeviceSetup = (await compile('src/pages/support/DeviceSetup.tsx')).default;
   const Article = (await compile('src/pages/support/Article.tsx', true)).default;
   const Guide = (await compile('src/pages/support/Guide.tsx', true)).default;
-  const { helpArticles, setupGuides, helpCategories, supportDocuments } = catalog;
+  const { helpArticles, helpCategories, supportDocuments } = catalog;
+  const { installGuides, apkPath } = await compile('src/lib/device-install-guides.ts');
   assert.equal(helpArticles.length, 5);
-  assert.equal(setupGuides.length, 4);
+  assert.equal(installGuides.length, 12);
   const all = render(KnowledgeBase);
   const devices = render(DeviceSetup, '/support/devices');
   const checkedLinks = [...hrefs(all), ...hrefs(devices)];
-  for (const [documents, Component, kind] of [[helpArticles, Article, 'article'], [setupGuides, Guide, 'guide']]) {
+  for (const [documents, Component, kind] of [[helpArticles, Article, 'article'], [installGuides, Guide, 'guide']]) {
     for (const document of documents) {
       const link = `/support/${kind}/${document.slug}`;
       assert.ok((kind === 'article' ? hrefs(all) : hrefs(devices)).includes(link), link);
       globalThis.__ksHelpSlug = document.slug;
       const html = render(Component, link);
       assert.ok(html.includes(`>${escape(document.title)}</h1>`));
-      for (const section of document.sections) {
-        assert.ok(html.includes(escape(section.heading)));
-        assert.ok(html.includes(escape(section.content)));
+      if (kind === 'guide') {
+        assert.ok(html.includes(escape(document.checklist)));
+        assert.match(html, /<ol/);
+        assert.equal(hrefs(html).includes(apkPath), document.group === 'apk');
+        for (const step of [...document.steps, ...document.troubleshooting]) {
+          assert.ok(html.includes(escape(step.title)));
+          assert.ok(html.includes(escape(step.detail)));
+        }
+      } else {
+        for (const section of document.sections) {
+          assert.ok(html.includes(escape(section.heading)));
+          assert.ok(html.includes(escape(section.content)));
+        }
       }
       assert.doesNotMatch(html, /\d+ views|helpful votes|Last updated:|Estimated time:|Difficulty:/i);
-      checkedLinks.push(...hrefs(html));
+      checkedLinks.push(...hrefs(html).filter(link => link.startsWith('/support') || link.startsWith('/client')));
     }
     globalThis.__ksHelpSlug = 'unknown-document';
     const unknown = render(Component);
@@ -67,7 +79,7 @@ try {
     globalThis.__ksHelpSlug = documents[0].slug;
     assert.ok(render(Component).includes(escape(documents[0].title)), 'A valid next slug recovers immediately');
   }
-  console.log('PASS: all five listed articles and four guides render real content, preserve legacy slugs and recover from unknown slugs');
+  console.log('PASS: all five listed articles and twelve device guides render complete content and recover from unknown slugs');
 
   for (const category of helpCategories) {
     const html = render(KnowledgeBase, `/knowledge-base?category=${category.slug}`);
@@ -93,13 +105,13 @@ try {
   assert.match(render(KnowledgeBase), /for="help-search"/);
   console.log('PASS: topic filtering, section-text search, URL-safe input updates and empty-result recovery work');
 
-  for (const [file, key] of [['GettingStarted', 'gettingStarted'], ['Billing', 'billing'], ['StreamingHelp', 'streaming'], ['TVSetup', 'tv'], ['MobileSetup', 'mobile'], ['ComputerSetup', 'computer'], ['ConsoleSetup', 'console']]) {
+  for (const [file, key] of [['GettingStarted', 'gettingStarted'], ['Billing', 'billing'], ['StreamingHelp', 'streaming']]) {
     const Component = (await compile(`src/pages/support/${file}.tsx`)).default;
     const html = render(Component);
     for (const section of supportDocuments[key].sections) assert.ok(html.includes(escape(section.content)));
     checkedLinks.push(...hrefs(html));
   }
-  console.log('PASS: seven established support pages use the same maintained guide content');
+  console.log('PASS: three established support pages use the same maintained guide content');
 
   for (const [file, heading, availability] of [
     ['SystemStatus', 'System Status', 'Live status unavailable'],
