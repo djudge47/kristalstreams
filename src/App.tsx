@@ -125,6 +125,9 @@ const clientPages = {
 };
 
 const adminPages = {
+  DemoReelManager: lazyRetry(() => import('./pages/admin/DemoReelManager')),
+  SliderManager: lazyRetry(() => import('./pages/admin/SliderManager')),
+  Analytics: lazyRetry(() => import('./pages/admin/Analytics')),
   Layout: lazyRetry(() => import('./pages/admin/AdminLayout')),
   Dashboard: lazyRetry(() => import('./pages/admin/AdminDashboard')),
   RoombaConnection: lazyRetry(() => import('./pages/admin/RoombaConnection')),
@@ -254,9 +257,9 @@ function App() {
             <Route path="customers" element={<Navigate to="/admin/crm" replace />} />
             <Route path="tickets" element={<A.Tickets />} />
             <Route path="modules" element={<Navigate to="/admin" replace />} />
-            <Route path="analytics" element={<A.UnavailableModule />} />
-            <Route path="slider" element={<A.UnavailableModule />} />
-            <Route path="demo-reel" element={<A.UnavailableModule />} />
+            <Route path="analytics" element={<A.Analytics />} />
+            <Route path="slider" element={<A.SliderManager />} />
+            <Route path="demo-reel" element={<A.DemoReelManager />} />
             <Route path="programs" element={<A.UnavailableModule />} />
             <Route path="crm" element={<A.CRM />} />
             <Route path="crm/customer/:customerId" element={<A.CRM />} />

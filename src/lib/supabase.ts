@@ -53,6 +53,14 @@ const isRecoverySupportInsert = async (request: Request, url: URL) => {
   } catch { return false; }
 };
 
+const isSlideMutation = (method: string, url: URL) => {
+  if (url.pathname !== '/rest/v1/slides' || url.searchParams.get('select') !== 'id') return false;
+  const keys = Array.from(url.searchParams.keys()).sort().join(',');
+  if (method === 'POST') return keys === 'select';
+  return ['PATCH', 'DELETE'].includes(method) && keys === 'id,select' &&
+    /^eq\.[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(url.searchParams.get('id') || '');
+};
+
 const recoveryFetch: typeof fetch = async (input, init) => {
   const request = new Request(input, init);
   const url = new URL(request.url);
@@ -63,7 +71,7 @@ const recoveryFetch: typeof fetch = async (input, init) => {
     (['/auth/v1/signup','/auth/v1/recover'].includes(url.pathname) && method === 'POST') ||
     (url.pathname === '/auth/v1/user' && method === 'PUT' && await isWebsitePasswordUpdate(request));
   const allowedRead = url.pathname.startsWith('/rest/v1/') && !url.pathname.startsWith('/rest/v1/rpc/') && ['GET','HEAD'].includes(method);
-  if (url.origin !== 'https://jvmaliylbifeboxavrox.supabase.co' || !(allowedAuth || allowedRead || (url.pathname === '/functions/v1/recovery-support-notifications' && method === 'POST') || (url.pathname === '/functions/v1/resend-email' && ['GET','POST'].includes(method)) || await isRecoverySupportInsert(request,url) || await isRecoveryProfileInsert(request,url) || await isRecoveryCustomerPatch(request,url))) {
+  if (url.origin !== 'https://jvmaliylbifeboxavrox.supabase.co' || !(allowedAuth || allowedRead || isSlideMutation(method, url) || (url.pathname === '/functions/v1/recovery-support-notifications' && method === 'POST') || (url.pathname === '/functions/v1/resend-email' && ['GET','POST'].includes(method)) || await isRecoverySupportInsert(request,url) || await isRecoveryProfileInsert(request,url) || await isRecoveryCustomerPatch(request,url))) {
     return new Response(JSON.stringify({message:'Unavailable in restricted recovery Preview'}), {status:403,headers:{'Content-Type':'application/json'}});
   }
   return fetch(request, {redirect:'error'});

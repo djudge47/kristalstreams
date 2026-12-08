@@ -53,7 +53,7 @@ function fresh() { unmount(); hooks = { states: [], effects: [], pending: [], st
 function renderLayout(Component) { hooks.stateIndex = 0; hooks.effectIndex = 0; const tree = Component(); for (const effect of hooks.pending.splice(0)) effect(); return tree; }
 try {
   const { unavailableAdminModules: modules, unavailableAdminModule, adminShortcuts } = await compile('src/lib/admin-modules.ts');
-  assert.equal(modules.length, 8); assert.equal(new Set(modules.map(module => module.path)).size, 8);
+  assert.equal(modules.length, 5); assert.equal(new Set(modules.map(module => module.path)).size, 5);
   const Page = (await compile('src/pages/admin/AdminModuleUnavailable.tsx')).default;
   for (const module of modules) {
     for (const path of [module.path, module.path.toUpperCase() + '/']) {
@@ -69,9 +69,9 @@ try {
   assert.equal(unavailableAdminModule('/admin/analytics-lookalike'), undefined);
   const Modules = (await compile('src/pages/admin/AdminModules.tsx')).default;
   const index = render(Modules, '/admin/modules');
-  assert.equal((index.match(/<li\b/g) ?? []).length, 8); assert.match(index, /does not mean your saved customer records are empty/);
+  assert.equal((index.match(/<li\b/g) ?? []).length, 5); assert.match(index, /does not mean your saved customer records are empty/);
   assert.deepEqual(new Set(hrefs(index)), new Set(['/admin/crm', ...modules.map(module => module.path)]));
-  console.log('PASS: all eight actual module pages and the availability list disclose unfinished workflows with no fake empty data, editing controls, service access or reflected URL values');
+  console.log('PASS: all five actual module pages and the availability list disclose unfinished workflows with no fake empty data, editing controls, service access or reflected URL values');
 
   // Extract route identity and ancestry from the real App JSX, using no duplicate route map.
   const app = await readFile('src/App.tsx', 'utf8');
@@ -101,7 +101,12 @@ try {
   assert.equal(leaf('/admin/modules').handle.tag, 'Navigate'); assert.equal(leaf('/admin/modules').handle.to, '/admin'); assert.ok(leaf('/admin/modules').handle.layouts.includes('A.Layout'));
   assert.equal(leaf('/admin/customers').handle.tag, 'Navigate'); assert.equal(leaf('/admin/customers').handle.to, '/admin/crm');
   assert.equal(leaf('/admin/crm').handle.tag, 'A.CRM');
-  for (const obsolete of ['Customers', 'Analytics', 'SliderManager', 'DemoReelManager', 'ProgramManager', 'Contacts', 'Companies', 'Deals', 'Activities']) {
+  for (const [path, tag] of [['/admin/analytics', 'A.Analytics'], ['/admin/slider', 'A.SliderManager'], ['/admin/demo-reel', 'A.DemoReelManager']]) {
+    assert.equal(leaf(path).handle.tag, tag);
+    assert.ok(leaf(path).handle.layouts.includes('A.Layout'));
+    assert.equal(unavailableAdminModule(path), undefined);
+  }
+  for (const obsolete of ['Customers', 'ProgramManager', 'Contacts', 'Companies', 'Deals', 'Activities']) {
     assert.ok(!app.includes(`import('./pages/admin/${obsolete}')`), `Obsolete workflow still reachable: ${obsolete}`);
   }
   for (const link of [...hrefs(index), ...hrefs(render(Page, modules[0].path))]) assert.ok(leaf(link), link);
@@ -132,12 +137,12 @@ try {
   const shortcuts = render(Shortcuts, '/dashboard');
   assert.deepEqual(hrefs(shortcuts), adminShortcuts.map(item => item.path));
   assert.deepEqual(hrefs(shortcuts), ['/admin/customers', '/admin/tickets', '/admin/analytics', '/admin/slider', '/admin/demo-reel']);
-  assert.deepEqual(hrefs(shortcuts).filter(path => unavailableAdminModule(path)), ['/admin/analytics', '/admin/slider', '/admin/demo-reel']);
+  assert.deepEqual(hrefs(shortcuts).filter(path => unavailableAdminModule(path)), []);
   for (const path of hrefs(shortcuts)) assert.ok(leaf(path));
   const dashboard = await readFile('src/components/DashboardWorkspace.tsx', 'utf8'); assert.match(dashboard, /isAdmin && <AdminShortcuts \/>/);
   assert.match(dashboard, /import AdminShortcuts from ['"]\.\/AdminShortcuts['"]/);
   assert.doesNotMatch(shortcuts, /<button|onclick=/i); assert.match(shortcuts, /aria-label="Admin shortcuts"/);
-  console.log('PASS: actual dashboard shortcuts restore the original destinations and retain the existing unavailable-module pages through real links, preserving their admin-only rendering condition');
+  console.log('PASS: actual dashboard shortcuts restore the original destinations through real links, preserving their admin-only rendering condition');
   window.addEventListener = () => {}; window.removeEventListener = () => {}; window.scrollY = 0;
   const Header = (await compile('src/components/Header.tsx', true)).default;
   const owner = { id: 'fictional-admin', email: 'djudge47@gmail.com', email_confirmed_at: '2026-01-01T00:00:00Z', is_anonymous: false };
