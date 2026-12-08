@@ -185,6 +185,28 @@ const Hero: React.FC = () => {
         .hero-mobile-poster { display: block; }
         .hero-desktop-image { display: none; }
 
+        .hero-artwork-shade {
+          background: linear-gradient(to bottom,
+            rgb(10 10 10 / 8%) 0%,
+            transparent 31%,
+            rgb(10 10 10 / 36%) 51%,
+            rgb(10 10 10 / 84%) 77%,
+            #0a0a0a 100%);
+        }
+
+        @media (min-width: 640px) {
+          .hero-artwork-shade {
+            background:
+              linear-gradient(to top, #0a0a0a, rgb(10 10 10 / 28%) 13%, transparent 29%),
+              linear-gradient(to right,
+                rgb(10 10 10 / 92%) 0%,
+                rgb(10 10 10 / 78%) 28%,
+                rgb(10 10 10 / 44%) 49%,
+                rgb(10 10 10 / 9%) 72%,
+                transparent 90%);
+          }
+        }
+
         @media (orientation: landscape), (min-width: 1024px) {
           .hero-mobile-poster { display: none; }
           .hero-desktop-image { display: block; }
@@ -210,8 +232,7 @@ const Hero: React.FC = () => {
             }`}
             style={heroImageStyle}
           />
-          <div className="absolute inset-0 bg-gradient-to-b from-black/20 via-transparent to-black/90 sm:bg-gradient-to-r sm:from-dark-300/70 sm:via-dark-300/40 sm:to-transparent lg:from-dark-300/95 lg:via-dark-300/80"></div>
-          <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-dark-300 via-dark-300/45 to-transparent sm:h-full sm:bg-gradient-to-t sm:from-dark-300 sm:via-transparent sm:to-dark-300/30"></div>
+          <div aria-hidden="true" className="hero-artwork-shade pointer-events-none absolute inset-0" />
         </div>
       </div>
 

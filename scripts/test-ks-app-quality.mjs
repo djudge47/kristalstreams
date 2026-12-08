@@ -118,7 +118,7 @@ try {
   ]) {
     const Component = (await compile(entry, {
       react: hookSource,
-      'react-router-dom': 'export const useParams=()=>({slug:"fictional-unknown"}); export const Link=()=>null;',
+      'react-router-dom': 'export const useParams=()=>({slug:"fictional-unknown"}); export const Link=()=>null; export const Navigate=()=>null;',
       '../../lib/supabase': 'throw Error("Public help must not read connected data");',
     })).default;
     resetHooks();
@@ -221,6 +221,10 @@ try {
   })).default;
   resetHooks();
   let tree = render(Hero);
+  const shades = nodes(tree).filter(e => e.type === 'div' && e.props.className?.includes('hero-artwork-shade'));
+  assert.equal(shades.length, 1);
+  assert.equal(shades[0].props['aria-hidden'], 'true');
+  assert.match(shades[0].props.className, /pointer-events-none/);
   const imageTitle = () => nodes(tree).find(e => e.type === 'img').props.alt;
   const initial = imageTitle();
   [...intervals.values()][0](); tree = render(Hero);
