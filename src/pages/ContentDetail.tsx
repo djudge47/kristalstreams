@@ -28,6 +28,18 @@ export default function ContentDetail() {
         </div>
       </header>
       <div className="container mx-auto space-y-8 px-4">
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+          <section aria-labelledby="title-preview-overview" className="rounded-2xl border border-gray-800 bg-dark-100 p-6 sm:p-8">
+            <h2 id="title-preview-overview" className="mb-3 text-2xl font-bold text-white">What it’s about</h2>
+            <p className="max-w-prose leading-7 text-gray-300">{content.description}</p>
+          </section>
+          <section aria-labelledby="title-preview-cast" className="rounded-2xl border border-gray-800 bg-dark-100 p-6 sm:p-8">
+            <h2 id="title-preview-cast" className="mb-3 text-2xl font-bold text-white">Principal cast</h2>
+            <ul className="flex flex-wrap gap-2">
+              {content.cast.map(name => <li key={name} className="rounded-lg border border-gray-700 px-3 py-2 text-sm text-gray-200">{name}</li>)}
+            </ul>
+          </section>
+        </div>
         <section aria-labelledby="viewing-information" className="rounded-xl border border-primary/30 bg-dark-100 p-6 sm:p-8">
           <h2 id="viewing-information" className="mb-3 text-xl font-semibold text-white">How to watch your service</h2>
           <p className="mb-5 max-w-3xl text-gray-300">This page shows example title information. Streaming is accessed through the player and login supplied for your service. Check that player for current title availability.</p>
@@ -36,10 +48,6 @@ export default function ContentDetail() {
             <Link to="/client/subscription" className="rounded-lg border border-gray-600 px-5 py-3 font-semibold text-white hover:border-primary">My Subscription</Link>
             <Link to="/player-demo" className="inline-flex items-center gap-2 rounded-lg border border-gray-600 px-5 py-3 text-white hover:border-primary"><Play size={18} aria-hidden="true" />Try the Sample Player</Link>
           </div>
-        </section>
-        <section aria-labelledby="title-preview-overview" className="max-w-3xl">
-          <h2 id="title-preview-overview" className="mb-4 text-2xl font-bold text-white">Example Title Overview</h2>
-          <p className="leading-relaxed text-gray-300">{content.description}</p>
         </section>
       </div>
     </div>

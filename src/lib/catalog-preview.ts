@@ -2,6 +2,7 @@
 export interface CatalogPreviewItem {
   id: number; title: string; image: string; category: string; releaseYear: number;
   type: 'movie' | 'tv' | 'sports'; description: string;
+  cast: readonly string[];
 }
 
 export const catalogPreviewItems: readonly CatalogPreviewItem[] = [
@@ -12,7 +13,8 @@ export const catalogPreviewItems: readonly CatalogPreviewItem[] = [
     "category": "Horror",
     "releaseYear": 2025,
     "type": "movie",
-    "description": "Trying to leave their troubled lives behind, twin brothers return to their hometown to start again, only to discover that an even greater evil is waiting to welcome them back."
+    "description": "In 1932 Mississippi, twin brothers Smoke and Stack come home hoping to start over. They open a juke joint, where a night of blues and celebration draws something dangerous to their door. As the crowd realizes what has found them, the brothers must fight to protect the people they brought together.",
+    "cast": ["Michael B. Jordan", "Hailee Steinfeld", "Miles Caton", "Jack O’Connell", "Wunmi Mosaku", "Delroy Lindo"]
   },
   {
     "id": 502,
@@ -21,7 +23,8 @@ export const catalogPreviewItems: readonly CatalogPreviewItem[] = [
     "category": "Sci-Fi",
     "releaseYear": 2025,
     "type": "movie",
-    "description": "Mickey Barnes has found himself in the extraordinary circumstance of working for an employer who demands the ultimate commitment to the job... to die, for a living."
+    "description": "Mickey Barnes signs up as an expendable worker on a mission to colonize an icy planet. When a dangerous assignment kills him, the crew prints a replacement with his memories. After one mission, two versions of Mickey are alive at once, forcing him to reckon with the rules of a system that treats him as disposable.",
+    "cast": ["Robert Pattinson", "Naomi Ackie", "Steven Yeun", "Toni Collette", "Mark Ruffalo"]
   },
   {
     "id": 503,
@@ -30,7 +33,8 @@ export const catalogPreviewItems: readonly CatalogPreviewItem[] = [
     "category": "Action",
     "releaseYear": 2025,
     "type": "movie",
-    "description": "Superman embarks on a journey to reconcile his Kryptonian heritage with his human upbringing as Clark Kent of Smallville, Kansas."
+    "description": "Clark Kent tries to live by the values he learned growing up in Smallville while using his powers to help people as Superman. When Lex Luthor turns public opinion against him, Clark has to decide what kind of hero he wants to be. Journalist Lois Lane follows the story as the stakes rise.",
+    "cast": ["David Corenswet", "Rachel Brosnahan", "Nicholas Hoult"]
   },
   {
     "id": 504,
@@ -39,7 +43,8 @@ export const catalogPreviewItems: readonly CatalogPreviewItem[] = [
     "category": "Adventure",
     "releaseYear": 2025,
     "type": "movie",
-    "description": "Four misfits find themselves struggling with ordinary problems when they are suddenly pulled through a mysterious portal into the Overworld: a bizarre, cubic wonderland that thrives on imagination."
+    "description": "Four unlikely companions are pulled through a portal into the Overworld, a block-built realm where imagination and practical skills can keep you alive. They team up with an experienced crafter named Steve, learning to build, improvise, and fend off the world's creatures as they search for a way home.",
+    "cast": ["Jason Momoa", "Jack Black", "Emma Myers", "Danielle Brooks", "Sebastian Eugene Hansen", "Jennifer Coolidge"]
   },
   {
     "id": 505,
@@ -48,7 +53,8 @@ export const catalogPreviewItems: readonly CatalogPreviewItem[] = [
     "category": "Thriller",
     "releaseYear": 2025,
     "type": "tv",
-    "description": "Mark leads a team of office workers whose memories have been surgically divided between their work and personal lives. Season 2 continues as Mark and his friends learn the dire consequences of trifling with the severance barrier."
+    "description": "At Lumon Industries, an experimental procedure splits employees’ work memories from their lives outside the office. After testing the boundaries of that division, Mark and his teammates return to work with new questions about what Lumon is hiding. Season two follows the consequences on both sides of the split.",
+    "cast": ["Adam Scott", "Britt Lower", "Patricia Arquette", "John Turturro", "Zach Cherry", "Tramell Tillman"]
   },
   {
     "id": 506,
@@ -57,7 +63,8 @@ export const catalogPreviewItems: readonly CatalogPreviewItem[] = [
     "category": "Sci-Fi",
     "releaseYear": 2025,
     "type": "tv",
-    "description": "In an era filled with danger, deception and intrigue, Cassian Andor will discover the difference he can make in the struggle against the tyrannical Galactic Empire."
+    "description": "Cassian Andor becomes more deeply involved in the growing rebellion against the Galactic Empire. As Imperial surveillance tightens, rebels, politicians, and ordinary people must decide how much they’re willing to risk. The second season traces the years that lead to the events of Rogue One.",
+    "cast": ["Diego Luna", "Stellan Skarsgård", "Genevieve O’Reilly", "Denise Gough", "Adria Arjona", "Kyle Soller"]
   },
   {
     "id": 507,
@@ -66,7 +73,8 @@ export const catalogPreviewItems: readonly CatalogPreviewItem[] = [
     "category": "Drama",
     "releaseYear": 2025,
     "type": "tv",
-    "description": "A social satire set at an exclusive Thai resort following various guests and employees over the span of a week as darker complexities emerge."
+    "description": "At a luxury wellness resort in Thailand, a wealthy family, three longtime friends, and other guests arrive hoping for an escape. The resort staff watch as old resentments surface and private troubles follow the visitors into their holiday. This preview covers the third season of the anthology.",
+    "cast": ["Leslie Bibb", "Carrie Coon", "Walton Goggins", "Jason Isaacs", "Michelle Monaghan", "Parker Posey", "Natasha Rothwell"]
   },
   {
     "id": 508,
@@ -75,7 +83,8 @@ export const catalogPreviewItems: readonly CatalogPreviewItem[] = [
     "category": "Crime",
     "releaseYear": 2025,
     "type": "tv",
-    "description": "When a 13-year-old is accused of the murder of a classmate, his family, therapist and the detective in charge are all left asking: what really happened?"
+    "description": "When 13-year-old Jamie Miller is arrested in connection with the killing of a classmate, his family’s ordinary life is upended. As investigators and a psychologist try to understand what happened, Jamie’s parents confront the distance between the boy they know and the world he inhabits online and at school.",
+    "cast": ["Owen Cooper", "Stephen Graham", "Ashley Walters", "Erin Doherty", "Christine Tremarco", "Faye Marsay"]
   }
 ];
 
