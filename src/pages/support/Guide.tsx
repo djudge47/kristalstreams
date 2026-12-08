@@ -1,10 +1,48 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { ArrowLeft, CheckCircle2, Copy, Download } from 'lucide-react';
 import { apkPath, apkUrl, findInstallGuide, type InstallGuide } from '../../lib/device-install-guides';
 
+const xtreamFields = [
+  ['Any Name or Playlist Name', 'A name you choose, such as Kristal Streams.'],
+  ['Username', 'The streaming username in your setup message.'],
+  ['Password', 'The streaming password in your setup message.'],
+  ['Server URL', 'The full server address provided, including http:// or https:// and the port if shown.'],
+] as const;
+
+function SmartersLoginFields() {
+  return (
+    <section id="player-login" aria-labelledby="player-login-heading" className="mt-4 scroll-mt-24">
+      <h4 id="player-login-heading" className="font-semibold text-white">Match your setup message to the screen</h4>
+      <p className="mt-2 text-sm leading-6 text-gray-300">Use the details from your streaming setup message. Your website email and password open your website dashboard.</p>
+      <div className="mt-3 space-y-3">
+        <div className="rounded-xl border border-gray-700 p-4">
+          <p className="font-semibold text-white">I have a server address, username, and password</p>
+          <p className="mt-1 text-sm text-gray-300">Choose <strong className="text-white">Login with Xtream Codes API</strong>.</p>
+          <table className="mt-3 w-full border-collapse text-left text-sm leading-6">
+            <caption className="sr-only">IPTV Smarters Xtream Codes field guide</caption>
+            <thead><tr className="border-b border-gray-700 text-gray-200"><th scope="col" className="pb-1 pr-3">Field on screen</th><th scope="col" className="pb-1">What to enter</th></tr></thead>
+            <tbody className="divide-y divide-gray-700 text-gray-300">
+              {xtreamFields.map(([field, value]) => <tr key={field}><th scope="row" className="py-2 pr-3 align-top font-medium text-white">{field}</th><td className="py-2 align-top">{value}</td></tr>)}
+            </tbody>
+          </table>
+        </div>
+        <div className="rounded-xl border border-gray-700 p-4">
+          <p className="font-semibold text-white">I have one playlist link</p>
+          <p className="mt-1 text-sm leading-6 text-gray-300">Choose <strong className="text-white">Load Your Playlist or File/URL</strong>, then select <strong className="text-white">URL</strong>. Enter a playlist name and paste the full link into the playlist URL field.</p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function SetupGuide({ guide }: { guide: InstallGuide }) {
   const [copyStatus, setCopyStatus] = useState('');
+  useEffect(() => {
+    if (guide.slug === 'iptv-smarters' && window.location.hash === '#player-login') {
+      document.getElementById('player-login')?.scrollIntoView();
+    }
+  }, [guide.slug]);
   const copyUrl = async () => {
     try {
       await navigator.clipboard.writeText(apkUrl);
@@ -24,6 +62,7 @@ function SetupGuide({ guide }: { guide: InstallGuide }) {
           <nav aria-label="On this page" className="mt-6 flex flex-wrap gap-x-5 gap-y-1 text-sm font-semibold text-red-300">
             <a href="#before" className="py-2 underline underline-offset-4">Before you start</a>
             <a href="#steps" className="py-2 underline underline-offset-4">Setup steps</a>
+            {guide.slug === 'iptv-smarters' && <a href="#player-login" className="py-2 underline underline-offset-4">Login fields</a>}
             <a href="#troubleshooting" className="py-2 underline underline-offset-4">Troubleshooting</a>
           </nav>
         </header>
@@ -47,7 +86,12 @@ function SetupGuide({ guide }: { guide: InstallGuide }) {
             {guide.steps.map((step, index) => (
               <li key={step.title} className="flex gap-3 rounded-2xl border border-gray-800 bg-dark-100 p-5 sm:gap-4">
                 <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-red-500/15 text-sm font-semibold text-red-200">{index + 1}</span>
-                <div><h3 className="font-semibold text-white">{step.title}</h3><p className="mt-1 leading-7 text-gray-300">{step.detail}</p></div>
+                <div className="min-w-0 flex-1">
+                  <h3 className="font-semibold text-white">{step.title}</h3>
+                  <p className="mt-1 leading-7 text-gray-300">{step.detail}</p>
+                  {guide.slug === 'iptv-smarters' && index === 2 && <SmartersLoginFields />}
+                  {step.checkpoint && <p className="mt-3 flex items-start gap-2 text-sm leading-6 text-emerald-200"><CheckCircle2 size={16} className="mt-1 shrink-0" aria-hidden="true" /><span><strong>What you should see:</strong> {step.checkpoint}</span></p>}
+                </div>
               </li>
             ))}
           </ol>

@@ -47,6 +47,9 @@ try {
   assert.equal(installGuides.length, 14);
   const all = render(KnowledgeBase);
   const devices = render(DeviceSetup, '/support/devices');
+  assert.match(devices, /Start Here/);
+  assert.match(devices, /Fire Stick with a Samsung TV, choose Fire TV/);
+  assert.ok(hrefs(devices).includes('/support/guide/iptv-smarters#player-login'));
   const checkedLinks = [...hrefs(all), ...hrefs(devices)];
   for (const [documents, Component, kind] of [[helpArticles, Article, 'article'], [installGuides, Guide, 'guide']]) {
     for (const document of documents) {
@@ -58,6 +61,12 @@ try {
       if (kind === 'guide') {
         assert.ok(html.includes(escape(document.checklist)));
         assert.match(html, /<ol/);
+        if (document.slug === 'iptv-smarters') {
+          assert.match(html, /id="player-login"/);
+          assert.match(html, /IPTV Smarters Xtream Codes field guide/);
+          assert.match(html, /I have one playlist link/);
+          assert.match(html, /What you should see/);
+        }
         assert.equal(hrefs(html).includes(apkPath), document.group === 'apk');
         for (const step of [...document.steps, ...document.troubleshooting]) {
           assert.ok(html.includes(escape(step.title)));
