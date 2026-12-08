@@ -1,56 +1,45 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useCallback, useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 import { catalogPreviewItems as trendingContent } from '../lib/catalog-preview';
 
 const TrendingSlider: React.FC = () => {
-  const [currentIndex, setCurrentIndex] = useState(0);
+  const [position, setPosition] = useState({ index: 0, animate: false });
   const [itemsPerPage, setItemsPerPage] = useState(4);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const swiped = useRef(false);
+  const maxIndex = Math.max(0, trendingContent.length - itemsPerPage);
+  const currentIndex = Math.min(position.index, maxIndex);
 
   useEffect(() => {
     const mobile = window.matchMedia('(max-width: 767px)');
-    const update = () => setItemsPerPage(mobile.matches ? 1 : 4);
+    const update = () => {
+      const count = mobile.matches ? 1 : 4;
+      setItemsPerPage(count);
+      setPosition(previous => ({ index: Math.min(previous.index, Math.max(0, trendingContent.length - count)), animate: false }));
+    };
     update();
     mobile.addEventListener('change', update);
     return () => mobile.removeEventListener('change', update);
   }, []);
 
-  useEffect(() => {
-    setCurrentIndex(trendingContent.length);
-  }, []);
+  const move = useCallback((direction: -1 | 1) => {
+    setPosition(previous => {
+      const next = Math.min(previous.index, maxIndex) + direction;
+      if (next < 0) return { index: maxIndex, animate: false };
+      if (next > maxIndex) return { index: 0, animate: false };
+      return { index: next, animate: true };
+    });
+  }, [maxIndex]);
 
   useEffect(() => {
-    const interval = setInterval(() => {
-      setCurrentIndex((prev) => prev + 1);
-    }, 5000);
-
+    const interval = setInterval(() => move(1), 5000);
     return () => clearInterval(interval);
-  }, []);
+  }, [move]);
 
-  useEffect(() => {
-    if (currentIndex >= trendingContent.length * 2) {
-      const timeout = setTimeout(() => {
-        setCurrentIndex(trendingContent.length);
-      }, 500);
-      return () => clearTimeout(timeout);
-    } else if (currentIndex < trendingContent.length) {
-      const timeout = setTimeout(() => {
-        setCurrentIndex(trendingContent.length);
-      }, 500);
-      return () => clearTimeout(timeout);
-    }
-  }, [currentIndex]);
-
-  const handlePrevious = () => {
-    setCurrentIndex((prev) => prev - 1);
-  };
-
-  const handleNext = () => {
-    setCurrentIndex((prev) => prev + 1);
-  };
+  const handlePrevious = () => move(-1);
+  const handleNext = () => move(1);
 
   return (
     <section className="py-16 bg-dark-300">
@@ -89,12 +78,12 @@ const TrendingSlider: React.FC = () => {
             }}
           >
             <div
-              className="flex transition-transform duration-500 ease-in-out"
+              className={position.animate ? "flex motion-safe:transition-transform motion-safe:duration-500 motion-safe:ease-in-out" : "flex"}
               style={{ transform: `translateX(-${currentIndex * (100 / itemsPerPage)}%)` }}
             >
-              {[...trendingContent, ...trendingContent, ...trendingContent].map((item, index) => (
+              {trendingContent.map(item => (
                 <div
-                  key={`${item.id}-${index}`}
+                  key={item.id}
                   className="w-full md:w-1/4 flex-shrink-0 px-0 md:px-2"
                 >
                   <Link

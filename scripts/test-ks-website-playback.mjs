@@ -18,7 +18,7 @@ globalThis.__catalogTestHooks = {
   useEffect() {}, // Layout/timer effects are outside these browse/content assertions.
 };
 const reactPath = import.meta.resolve('react');
-const hookSource = `import React from ${JSON.stringify(reactPath)};export default React;export const {useState,useRef,useEffect}=globalThis.__catalogTestHooks;`;
+const hookSource = `import React from ${JSON.stringify(reactPath)};export default React;export const {useState,useRef,useEffect}=globalThis.__catalogTestHooks;export const useCallback=fn=>fn;`;
 const routerSource = `import React from ${JSON.stringify(reactPath)};export const useParams=()=>globalThis.__catalogTestParams;export const Link=({to,children,...props})=>React.createElement('a',{href:to,...props},children);`;
 const mediaSource = `import React from ${JSON.stringify(reactPath)};export default function FixturePlayer(props){return React.createElement('div',{'data-sample-player':'true','data-source':props.src,'data-title':props.title});}`;
 let number = 0;
@@ -49,7 +49,9 @@ try {
   assert.equal(catalog.catalogPreviewItems.length, 8);
   assert.match(browse, /Catalog Preview/); assert.match(browse, /current availability/);
   const checkedLinks = [...hrefs(browse)];
-  const unique = new Set(hrefs(browse).filter(url => url.startsWith('/content/')));
+  const titleLinks = hrefs(browse).filter(url => url.startsWith('/content/'));
+  assert.equal(titleLinks.length, catalog.catalogPreviewItems.length, 'Each title must render exactly one catalog link');
+  const unique = new Set(titleLinks);
   assert.equal(unique.size, 8);
   for (const item of catalog.catalogPreviewItems) {
     const url = `/content/${item.type}/${item.id}`; assert.ok(unique.has(url));
