@@ -44,7 +44,7 @@ try {
   const { helpArticles, helpCategories, supportDocuments } = catalog;
   const { installGuides, apkPath } = await compile('src/lib/device-install-guides.ts');
   assert.equal(helpArticles.length, 5);
-  assert.equal(installGuides.length, 12);
+  assert.equal(installGuides.length, 14);
   const all = render(KnowledgeBase);
   const devices = render(DeviceSetup, '/support/devices');
   const checkedLinks = [...hrefs(all), ...hrefs(devices)];
@@ -79,7 +79,7 @@ try {
     globalThis.__ksHelpSlug = documents[0].slug;
     assert.ok(render(Component).includes(escape(documents[0].title)), 'A valid next slug recovers immediately');
   }
-  console.log('PASS: all five listed articles and twelve device guides render complete content and recover from unknown slugs');
+  console.log('PASS: all five listed articles and fourteen device and player guides render complete content and recover from unknown slugs');
 
   for (const category of helpCategories) {
     const html = render(KnowledgeBase, `/knowledge-base?category=${category.slug}`);

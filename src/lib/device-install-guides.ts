@@ -8,6 +8,7 @@ export type InstallGuide = {
   description: string;
   group: 'apk' | 'other';
   checklist: string;
+  store?: { label: string; url: string };
   steps: readonly Step[];
   troubleshooting: readonly Step[];
 };
@@ -27,6 +28,14 @@ const mobileInstall = step('Install and open the app', 'Return to the downloaded
 const browserAccount = step('Open your website account', 'On your device, open a web browser and go to www.kristalstream.com. Select Sign In and use your website email and password. Open Dashboard to check account and setup status, or Support to request help.');
 const browserPlayback = step('Confirm the supported playback option', 'Use a player only if it was supplied for your platform in your setup instructions. If you need an approved player, send support the device model and OS version. A website shortcut provides account and support access.');
 const hdmi = step('Use a supported HDMI streaming device', 'Connect a supported Fire OS Fire TV or Google TV / Android TV device to a free HDMI port, connect its power adapter, and select that HDMI input with the TV remote. Follow the setup guide for the attached device, using its own remote.');
+const preparePlayer = 'Have your Kristal Streams setup message ready. It should identify the streaming server URL, streaming username, and streaming password, or supply an M3U playlist URL. Use only the method and credentials supplied for your account.';
+const smartersLogin = step('Choose the login type that matches your setup message', 'Open IPTV Smarters. If you received a server URL, username, and password, choose Login with Xtream Codes API (some versions shorten this to Xtream Codes). If you received a complete M3U playlist URL, choose Load Your Playlist or File/URL, select URL, paste the complete playlist URL into the playlist field, name it Kristal Streams, and choose Add User or Add Playlist. If neither login option appears, send support a screenshot of the menu before continuing.');
+const playerCheck = step('Confirm the guide loaded and test a channel', 'Open Live TV, select a category, then choose one channel. Wait for the picture and sound. If the app offers an Update or Refresh option for channels, use it once when the account loads but the list is empty.');
+const smartersTroubleshooting = [
+  step('“Authorization failed,” “Invalid details,” or a server error', 'Enter the server URL exactly as provided, including http:// or https:// and any port. Check the username and password for spaces and capitalization. In Xtream Codes mode, enter the base server URL in the server field. A URL containing a playlist path or username/password parameters belongs in the M3U field only if support provided it as a playlist.'),
+  step('The store listing is missing or an app asks for activation', 'Store availability varies by device, country, and model. If the app asks for an activation fee, device key, MAC address, or a provider-branded sign-in, confirm the listing and setup method with support before paying or sharing device information.'),
+  playbackIssue,
+];
 const alternateTv = step('If a store search has no result', 'Send support the TV model and operating system to confirm your options. An external HDMI streaming device can provide access to the Android installer.');
 const googlePermission = step('Allow Downloader to install the APK', 'On Google TV, open Settings → Apps → Security & Restrictions → Install unknown apps and enable Downloader. On some Android TV versions this is under Settings → Device Preferences → Security & Restrictions → Unknown sources. If the list differs, open the APK in Downloader and use Settings on the blocked-install prompt to allow that source.');
 const googleTroubleshooting = [tvInstallIssue, updateIssue, loginIssue, playbackIssue];
@@ -60,13 +69,23 @@ export const installGuides: readonly InstallGuide[] = [
   {
     slug: 'samsung-tv', title: 'Samsung Smart TV', description: 'Samsung televisions running Tizen, including many QLED and The Frame models.', group: 'other',
     checklist: 'Samsung Tizen TVs do not install Android APKs. Have your TV model and region ready if you need a compatible player.',
-    steps: [step('Open the TV app catalog', 'Press Home on the Samsung remote, open Apps, and select Search. On some models, Apps is under Media.'), step('Install the player named in your setup instructions', 'Search for the exact player name supplied by support. If it appears, select Install and Open, then follow the player-specific setup message.'), hdmi],
+    steps: [
+      step('Find your Samsung model', 'Press Home → Settings → All Settings → Support → About This TV. On older models, start at Settings → Support. Record the model code and software version.'),
+      step('Search Samsung Apps', 'Press Home → Apps (or Media → Apps), then select the search icon. If support approved IPTV Smarters for your model, search for IPTV Smarters and compare the listing to the name supplied by support.'),
+      step('Open the app and select a login method', 'Select Install and then Open if the approved listing is available. Follow the IPTV Smarters guide below for the exact fields and the first playback check. If the app is missing, skip to the HDMI steps.'),
+      step('Switch to an external device when needed', 'Plug a supported streaming device into a numbered HDMI port and connect its power adapter. On the Samsung remote press Home → Connected Devices or Source, then select that HDMI number. Finish on the streaming device’s own remote.'),
+    ],
     troubleshooting: [alternateTv],
   },
   {
     slug: 'lg-tv', title: 'LG Smart TV', description: 'LG televisions running webOS, including OLED and NanoCell models.', group: 'other',
     checklist: 'LG webOS TVs do not install Android APKs. Have your TV model and region ready if you need a compatible player.',
-    steps: [step('Open LG’s app catalog', 'Press Home on the LG remote and open Apps or LG Content Store, depending on your model. Select Search.'), step('Install the player named in your setup instructions', 'Search for the exact player name supplied by support. If present, choose Install, then Launch and follow the player-specific setup message.'), hdmi],
+    steps: [
+      step('Find your LG model and webOS version', 'Use the model label on the back of the TV, or open Settings → All Settings → Support and look for TV Information. The name and location may differ on older webOS models.'),
+      step('Search Apps or LG Content Store', 'Press Home on the LG remote. Open Apps on newer models or LG Content Store on older models, then select the search icon. If support approved IPTV Smarters for your model, search for IPTV Smarters and compare the listing with the one support named.'),
+      step('Install and set up the approved player', 'Select Install, then Launch or Open. Follow the IPTV Smarters guide below for the login screen and first channel test. If the app is missing from your store, use the HDMI option.'),
+      step('Switch to an external device when needed', 'Connect the streaming device to power and a numbered HDMI port. Press Input on the LG remote, select the matching HDMI input, and use the streaming device remote for the remaining steps.'),
+    ],
     troubleshooting: [alternateTv],
   },
   {
@@ -78,8 +97,32 @@ export const installGuides: readonly InstallGuide[] = [
   {
     slug: 'other-smart-tv', title: 'Other Smart TVs', description: 'VIDAA, Vizio, and TVs whose operating system is unclear.', group: 'other',
     checklist: 'Find your model number in Settings → About, System Information, or on the TV label. The operating system determines the setup path.',
-    steps: [step('Identify your TV operating system', 'Check the About or System Information screen. If it lists Google TV or Android TV, use that guide. If it lists Fire OS, use the Fire TV guide. Samsung Tizen, LG webOS, and Roku OS have their own guides.'), step('Check the built-in app store', 'If the TV uses VIDAA, Vizio’s platform, or another system, use its app store only for the exact player named in your setup instructions. If you have no player instructions for that system, contact support.'), hdmi],
+    steps: [step('Identify your TV operating system', 'Press Home on the TV remote, then open Settings. Look under System, Support, About, or System Information for the model and operating system. If the menus only show a model number, look it up on the manufacturer’s support site. Open the matching device guide below.'), step('Check the built-in app store', 'If the TV uses VIDAA, Vizio’s platform, or another system, use its app store only for the exact player named in your setup instructions. If you have no player instructions for that system, contact support.'), hdmi],
     troubleshooting: [alternateTv],
+  },
+  {
+    slug: 'iptv-smarters', title: 'IPTV Smarters player setup', description: 'Find the right Smarters app, enter your Xtream Codes or M3U details, and check playback.', group: 'other',
+    store: { label: 'Smarters Player Lite on the App Store', url: 'https://apps.apple.com/us/app/smarters-player-lite/id1628995509' },
+    checklist: preparePlayer + ' IPTV Smarters is a player. Use an approved version available on your device or open the Kristal Streams app on a compatible Android or Fire OS device.',
+    steps: [
+      step('Find the approved version in your device’s store', 'On Samsung, search from Home → Apps. On LG, search in Apps or LG Content Store. Availability varies, so match the listing to the one supplied by support. On iPhone, iPad, or Apple TV, search the App Store for Smarters Player Lite if your setup instructions approve it. On Google TV or Android TV, search through Apps or Google Play, or use the official Kristal Streams APK guide.'),
+      step('Install, open, and get to the login screen', 'Choose Install, Get, or Open from the store. Review the player’s startup screens, select TV as the device type if offered, and choose Add User or Add Playlist.'),
+      smartersLogin,
+      step('Save and open your streaming account', 'For Xtream Codes, Any Name or Playlist Name is a label, such as Kristal Streams. Username and Password are the streaming credentials from your setup message. Server URL is the complete server address including its port, if provided. Choose Add User or Login. For either login method, select the account or playlist you just added.'),
+      playerCheck,
+    ],
+    troubleshooting: smartersTroubleshooting,
+  },
+  {
+    slug: 'tivimate', title: 'TiviMate player setup', description: 'Set up an approved third-party player on Google TV or Android TV.', group: 'other',
+    store: { label: 'TiviMate on Google Play', url: 'https://play.google.com/store/apps/details?id=ar.tvplayer.tv' },
+    checklist: preparePlayer + ' TiviMate is a separate Android TV player. Check that Kristal Streams support confirmed your service and login method for it.',
+    steps: [
+      step('Install TiviMate from Google Play', 'On the TV, open Apps or Google Play Store and search TiviMate IPTV Player. Verify the developer shown is Armobsoft FZE, then choose Install and Open.'),
+      step('Add your playlist', 'Choose Add playlist. Select Xtream Codes when you have a server address, username, and password, or M3U playlist when support supplied a complete playlist URL. Enter the matching details, then select Next.'),
+      step('Finish setup and open the guide', 'After the playlist processes, name it Kristal Streams and select Done. Open the channel guide and select a channel to test picture and sound.'),
+    ],
+    troubleshooting: smartersTroubleshooting,
   },
   {
     slug: 'iphone-ipad', title: 'iPhone & iPad', description: 'Website access and approved iOS or iPadOS playback options.', group: 'other',

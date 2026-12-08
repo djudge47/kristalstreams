@@ -17,6 +17,7 @@ export default function DeviceSetup() {
           <p className="mt-4 max-w-2xl text-lg leading-relaxed text-gray-300">Find the guide for your device, follow the install steps, and verify your first stream.</p>
           <nav aria-label="Device guide categories" className="mt-7 flex flex-wrap gap-3">
             {groups.map(group => <a key={group.id} href={'#' + group.id} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-gray-600 px-4 font-semibold text-white hover:border-red-400">{group.title}<ArrowRight size={16} aria-hidden="true" /></a>)}
+            <Link to="/support/guide/iptv-smarters" className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-gray-600 px-4 font-semibold text-white hover:border-red-400">IPTV Smarters setup<ArrowRight size={16} aria-hidden="true" /></Link>
           </nav>
         </header>
         {groups.map(group => (

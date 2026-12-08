@@ -30,6 +30,7 @@ function SetupGuide({ guide }: { guide: InstallGuide }) {
         <section id="before" className="mt-8 scroll-mt-24 rounded-2xl border border-gray-800 bg-dark-100 p-6">
           <h2 className="text-xl font-semibold text-white">Before you start</h2>
           <p className="mt-2 leading-7 text-gray-300">{guide.checklist}</p>
+          {guide.store && <a href={guide.store.url} className="mt-3 inline-flex min-h-11 items-center font-semibold text-red-300 underline underline-offset-4">{guide.store.label}</a>}
           {guide.group === 'apk' && <>
             <p className="mt-3 text-sm leading-6 text-gray-300">Updating an existing installation? Keep your saved users and settings. Ask support to verify your installed version before replacing it.</p>
             <div className="mt-5 flex flex-wrap gap-3">
@@ -62,6 +63,17 @@ function SetupGuide({ guide }: { guide: InstallGuide }) {
             ))}
           </div>
         </section>
+        {['samsung-tv', 'lg-tv', 'other-smart-tv', 'android-google-tv', 'onn-google-tv', 'iphone-ipad', 'apple-tv', 'iptv-smarters', 'tivimate'].includes(guide.slug) && (
+          <nav aria-label="TV player setup guides" className="mt-8 flex flex-wrap gap-3">
+            {guide.slug !== 'iptv-smarters' && <Link to="/support/guide/iptv-smarters" className="inline-flex min-h-11 items-center rounded-lg border border-gray-600 px-4 font-semibold text-white">IPTV Smarters setup</Link>}
+            {['other-smart-tv', 'android-google-tv', 'onn-google-tv', 'iptv-smarters'].includes(guide.slug) && <Link to="/support/guide/tivimate" className="inline-flex min-h-11 items-center rounded-lg border border-gray-600 px-4 font-semibold text-white">TiviMate setup</Link>}
+            {guide.slug === 'other-smart-tv' && <>
+              <Link to="/support/guide/samsung-tv" className="inline-flex min-h-11 items-center rounded-lg border border-gray-600 px-4 font-semibold text-white">Samsung TV guide</Link>
+              <Link to="/support/guide/lg-tv" className="inline-flex min-h-11 items-center rounded-lg border border-gray-600 px-4 font-semibold text-white">LG TV guide</Link>
+              <Link to="/support/guide/roku" className="inline-flex min-h-11 items-center rounded-lg border border-gray-600 px-4 font-semibold text-white">Roku guide</Link>
+            </>}
+          </nav>
+        )}
         {['samsung-tv', 'lg-tv', 'roku', 'other-smart-tv', 'apple-tv', 'console-setup'].includes(guide.slug) && (
           <nav aria-label="HDMI device guides" className="mt-8 flex flex-wrap gap-3">
             <Link to="/support/guide/fire-tv" className="inline-flex min-h-11 items-center rounded-lg border border-gray-600 px-4 font-semibold text-white">Fire TV guide</Link>
@@ -80,7 +92,7 @@ function SetupGuide({ guide }: { guide: InstallGuide }) {
 
 export default function Guide() {
   const { slug } = useParams<{ slug: string }>();
-  if (slug === 'tv-setup' || slug === 'mobile-setup') return <Navigate to={slug === 'tv-setup' ? '/support/devices' : '/support/guide/android-phone-tablet'} replace />;
+  if (slug === 'tv-setup' || slug === 'mobile-setup') return <Navigate to={slug === 'tv-setup' ? '/support/guide/other-smart-tv' : '/support/guide/android-phone-tablet'} replace />;
   const guide = findInstallGuide(slug);
   if (guide) return <SetupGuide key={guide.slug} guide={guide} />;
   return (
