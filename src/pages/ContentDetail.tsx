@@ -44,7 +44,7 @@ export default function ContentDetail() {
           <div className="flex flex-wrap gap-4">
             <Link to="/support/getting-started" className="rounded-lg bg-primary px-5 py-3 font-semibold text-white hover:bg-red-700">Streaming Setup</Link>
             <Link to="/client/subscription" className="rounded-lg border border-gray-600 px-5 py-3 font-semibold text-white hover:border-primary">My Subscription</Link>
-            <Link to="/player-demo" className="inline-flex items-center gap-2 rounded-lg border border-gray-600 px-5 py-3 text-white hover:border-primary"><Play size={18} aria-hidden="true" />Try the Sample Player</Link>
+            <a href="/player-demo" className="inline-flex items-center gap-2 rounded-lg border border-gray-600 px-5 py-3 text-white hover:border-primary"><Play size={18} aria-hidden="true" />Try the Sample Player</a>
           </div>
         </section>
       </div>

@@ -53,7 +53,8 @@ const VideoPlayer: React.FC<VideoPlayerProps> = memo(({
     if (isHLS) {
       if (Hls.isSupported()) {
         const hls = new Hls({
-          enableWorker: true,
+          // The website policy blocks workers. Run HLS processing on the main thread.
+          enableWorker: false,
           lowLatencyMode: true,
           backBufferLength: 90
         });

@@ -26,7 +26,16 @@
       "status": 403
     },
     {
-      "src": "/.*",
+      "src": "^/player-demo/?$",
+      "headers": {
+        "X-Robots-Tag": "noindex, nofollow",
+        "Content-Security-Policy": "connect-src 'self' https://jvmaliylbifeboxavrox.supabase.co https://test-streams.mux.dev/x36xhzz/; form-action 'none'; frame-src 'none'; object-src 'none'; base-uri 'self'; worker-src 'none'",
+        "Referrer-Policy": "no-referrer"
+      },
+      "continue": true
+    },
+    {
+      "src": "^/(?!player-demo/?$).*",
       "headers": {
         "X-Robots-Tag": "noindex, nofollow",
         "Content-Security-Policy": "connect-src 'self' https://jvmaliylbifeboxavrox.supabase.co; form-action 'none'; frame-src 'none'; object-src 'none'; base-uri 'self'; worker-src 'none'",

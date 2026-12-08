@@ -41,6 +41,17 @@ const nodes = element => !React.isValidElement(element) ? [] : [element, ...Reac
 const text = element => typeof element === 'string' ? element : React.isValidElement(element) ? React.Children.toArray(element.props.children).map(text).join('') : '';
 const hrefs = html => [...html.matchAll(/href="([^"]+)"/g)].map(match => match[1].replaceAll('&amp;', '&'));
 try {
+  const routes = JSON.parse(await readFile('vercel.json', 'utf8')).routes;
+  const policies = path => routes.filter(route => route.headers?.['Content-Security-Policy'] && new RegExp(route.src).test(path)).map(route => route.headers['Content-Security-Policy']);
+  const demoPolicies = policies('/player-demo');
+  const sitePolicies = policies('/content/movie/501');
+  assert.equal(demoPolicies.length, 1);
+  assert.equal(sitePolicies.length, 1);
+  assert.match(demoPolicies[0], /https:\/\/test-streams\.mux\.dev\/x36xhzz\//);
+  assert.doesNotMatch(sitePolicies[0], /test-streams/);
+  assert.ok([demoPolicies[0], sitePolicies[0]].every(policy => policy.includes("worker-src 'none'")));
+  assert.match(await readFile('src/components/VideoPlayer.tsx', 'utf8'), /enableWorker: false/);
+  assert.match(await readFile('src/pages/ContentDetail.tsx', 'utf8'), /<a href="\/player-demo"/);
   const catalog = await compile('src/lib/catalog-preview.ts');
   const Detail = (await compile('src/pages/ContentDetail.tsx')).default;
   const Slider = (await compile('src/components/TrendingSlider.tsx')).default;
