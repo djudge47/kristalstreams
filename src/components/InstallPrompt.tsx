@@ -51,7 +51,7 @@ const InstallPrompt: React.FC = () => {
       to="/download-app"
       onClick={handleDismiss}
       aria-label="App and device setup"
-      className="fixed bottom-4 left-4 z-40 inline-flex min-h-11 items-center gap-2 rounded-lg border border-gray-600 bg-dark-100 px-3 text-sm font-semibold text-white shadow-lg transition-colors hover:border-red-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+      className="fixed bottom-24 right-4 z-40 inline-flex min-h-11 items-center gap-2 rounded-lg border border-gray-600 bg-dark-100 px-3 text-sm font-semibold text-white shadow-lg transition-colors hover:border-red-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
     >
       <Smartphone size={16} className="text-red-300" aria-hidden="true" />
       App
@@ -67,7 +67,7 @@ const InstallPrompt: React.FC = () => {
           setPrompt('minimized');
         }
       }}
-      className="fixed bottom-4 left-4 right-4 z-40 motion-safe:animate-slide-up md:right-auto md:w-96"
+      className="fixed bottom-24 right-4 z-40 w-[calc(100%-2rem)] max-w-sm motion-safe:animate-slide-up"
     >
       <div className="rounded-xl border border-gray-800 bg-dark-100 p-5 shadow-2xl">
         <button

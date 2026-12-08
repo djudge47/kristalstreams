@@ -102,10 +102,12 @@ try {
   replace('localStorage', { getItem() { throw Error('fictional blocked storage'); }, setItem() { throw Error('fictional blocked storage'); } });
   const renderPrompt = () => { hooks.stateIndex = 0; hooks.refIndex = 0; const tree = Prompt(); for (const effect of hooks.pending.splice(0)) effect(); return tree; };
   fresh(); assert.equal(renderPrompt(), null); runTimer(3000); tree = renderPrompt();
+  assert.match(tree.props.className, /right-4/);
   assert.match(markup(tree), /Apps &amp; Device Setup/); assert.match(markup(tree), /href="\/download-app"/);
   assert.match(text(tree), /Keep your current app and saved users/);
   assert.doesNotMatch(markup(tree), /\.apk|Get APK|build 9506|Direct verified|unknown sources/);
   runTimer(5000); tree = renderPrompt();
+  assert.match(tree.props.className, /right-4/);
   assert.match(markup(tree), /aria-label="App and device setup"/);
   assert.match(markup(tree), /href="\/download-app"/);
   assert.doesNotMatch(markup(tree), /Apps &amp; Device Setup|Not Now/);

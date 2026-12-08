@@ -57,6 +57,12 @@ try {
     const tree = render(Detail, true), html = renderToStaticMarkup(tree);
     assert.equal(nodes(tree).find(node => node.type === 'h1').props.children, item.title);
     assert.match(html, /Catalog Preview/); assert.match(html, /example title information/);
+    assert.equal(nodes(tree).find(node => node.type === 'img').props.src, item.image);
+    assert.ok(text(tree).includes(item.description));
+    assert.match(html, /Principal cast/);
+    assert.ok(item.cast.length >= 3);
+    for (const name of item.cast) assert.ok(text(tree).includes(name), `Missing cast member: ${name}`);
+
     assert.ok(hrefs(html).includes('/support/getting-started'));
     assert.ok(hrefs(html).includes('/player-demo'));
     assert.ok(!nodes(tree).some(node => node.type === 'video' || node.props.src?.endsWith('.m3u8')));
