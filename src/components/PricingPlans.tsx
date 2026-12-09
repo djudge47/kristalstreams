@@ -101,7 +101,7 @@ export default function PricingPlans() {
                         type="button"
                         aria-pressed={selectedConnections === count}
                         onClick={() => setParams({ connections: String(count) }, { replace: true })}
-                        className={`rounded-lg border px-3 py-2 text-sm transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-white ${
+                        className={`rounded-lg border px-3 py-2 text-sm transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-gray-400 ${
                           selectedConnections === count
                             ? 'border-gray-400 bg-gray-400 text-black'
                             : 'border-gray-700 bg-dark-200 text-gray-300 hover:border-gray-400/70'
@@ -274,7 +274,7 @@ export default function PricingPlans() {
               <li key={price}>
                 <Link
                   to={`${twentyFourMonthRoute}?connections=${index + 1}`}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-black/20 px-3 py-3 transition hover:border-red-500/70 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-400"
+                  className="flex items-center justify-between gap-3 rounded-xl border border-gray-400/40 bg-gray-400/10 px-3 py-3 transition hover:border-gray-400 hover:bg-gray-400/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gray-400"
                 >
                   <span className="text-sm text-zinc-300">{index + 1} {index === 0 ? 'connection' : 'connections'}</span>
                   <span className="font-semibold">${price}</span>
