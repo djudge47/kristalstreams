@@ -4,10 +4,11 @@ import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { promisify } from 'node:util';
 import Stripe from 'stripe';
+import { twentyFourMonthPricesCents } from '../../_shared/ks-24-month-checkout.js';
 import { createTwentyFourMonthSandboxWebhook } from '../_server/ks-24-month-sandbox-webhook.js';
 
 const [sessionId, ...extra] = process.argv.slice(2);
-const userId = '11111111-1111-4111-8111-111111111111';
+const fixtureUserId = '11111111-1111-4111-8111-111111111111';
 const signingSecret = process.env.KS_SANDBOX_STRIPE_LISTEN_SECRET;
 if (!/^cs_test_[A-Za-z0-9]+$/.test(sessionId || '') || extra.length
   || !/^whsec_[A-Za-z0-9]+$/.test(signingSecret || '')) {
@@ -34,11 +35,24 @@ const initialSession = await retrieveTestSession(sessionId, { expand: ['payment_
 if (initialSession.status !== 'open' || initialSession.payment_status !== 'unpaid') {
   throw new Error('This test checkout is no longer open and unpaid.');
 }
+const { metadata } = initialSession;
+const userId = metadata?.user_id;
+const connections = /^[1-5]$/.test(metadata?.connections || '') ? Number(metadata.connections) : 0;
+const amountCents = twentyFourMonthPricesCents[connections - 1];
+const standaloneFixture = metadata?.purpose === undefined && userId === fixtureUserId && connections === 1;
+if ((!standaloneFixture && metadata?.purpose !== 'ks_24_month_sandbox_review')
+  || typeof userId !== 'string' || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(userId)
+  || initialSession.client_reference_id !== userId || metadata.duration_months !== '24'
+  || initialSession.currency !== 'usd' || initialSession.mode !== 'payment'
+  || !amountCents || initialSession.amount_total !== amountCents || initialSession.amount_subtotal !== amountCents
+  || initialSession.total_details?.amount_tax !== 0) {
+  throw new Error('Stripe session does not match an approved 24-month sandbox checkout.');
+}
 const { PGlite } = await import(process.env.KS_PGLITE_MODULE || '@electric-sql/pglite');
 const db = new PGlite();
 const { webhooks } = new Stripe('sk_test_LOCAL_SIGNATURE_VERIFICATION_ONLY');
 const stripe = { webhooks, checkout: { sessions: { retrieve: retrieveTestSession } } };
-const binding = { sessionId, userId, connections: 1, durationMonths: 24, amountCents: 17000, livemode: false };
+const binding = Object.freeze({ sessionId, userId, connections, durationMonths: 24, amountCents, livemode: false });
 const handle = createTwentyFourMonthSandboxWebhook({
   enabled: true, stripe, signingSecret, db,
   bindings: { load: async id => id === sessionId ? binding : null },
