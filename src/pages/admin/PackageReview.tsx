@@ -12,10 +12,46 @@ export default function PackageReview() {
   const [cooldown, setCooldown] = useState(0);
   const [summaryMessage, setSummaryMessage] = useState('');
   const [connections, setConnections] = useState(1);
+  const [openingCheckout, setOpeningCheckout] = useState(false);
+  const [checkoutError, setCheckoutError] = useState('');
   const checkoutPreview = previewTwentyFourMonthCheckout(connections);
   const total = checkoutPreview.line_items[0].price_data.unit_amount / 100;
   const controller = useRef<AbortController | null>(null);
   const busy = useRef(false);
+  const checkoutBusy = useRef(false);
+  const checkoutRequestIds = useRef(new Map<number, string>());
+
+  const openSandboxCheckout = async () => {
+    if (checkoutBusy.current) return;
+    checkoutBusy.current = true;
+    setOpeningCheckout(true);
+    setCheckoutError('');
+    try {
+      const { data, error: authError } = await supabase.auth.getSession();
+      if (authError || !data.session?.access_token) throw new Error('Please sign in again to your admin account.');
+      const requestId = checkoutRequestIds.current.get(connections) ?? crypto.randomUUID();
+      checkoutRequestIds.current.set(connections, requestId);
+      const response = await fetch('/api/ks-roomba-crm?view=sandbox-checkout-24-months', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session.access_token}` },
+        body: JSON.stringify({ connections, requestId }),
+      });
+      const payload = await response.json();
+      if (!response.ok || payload?.sandbox !== true || typeof payload.url !== 'string') {
+        throw new Error(payload?.error || 'Sandbox checkout could not be opened.');
+      }
+      const url = new URL(payload.url);
+      if (url.origin !== 'https://checkout.stripe.com' || !/\/cs_test_[A-Za-z0-9]+$/.test(url.pathname)) {
+        throw new Error('Stripe did not return a sandbox checkout link.');
+      }
+      window.location.assign(url.href);
+    } catch (failure) {
+      setCheckoutError(failure instanceof Error ? failure.message : 'Sandbox checkout could not be opened.');
+    } finally {
+      checkoutBusy.current = false;
+      setOpeningCheckout(false);
+    }
+  };
 
   useEffect(() => () => {
     const request = controller.current;
@@ -109,15 +145,20 @@ export default function PackageReview() {
       {packages && <p role="status" className="mt-4 text-gray-300">{summaryMessage || `${packages.length} packages loaded.`}</p>}
       <section aria-labelledby="checkout-preview-heading" className="mt-8 rounded-xl border border-gray-700 p-5">
         <h2 id="checkout-preview-heading" className="text-xl font-semibold">24-month checkout preview</h2>
-        <p className="mt-2 text-sm text-gray-300">Review the one-time sandbox payment details before checkout is enabled.</p>
+        <p className="mt-2 text-sm text-gray-300">Review the one-time payment details or open Stripe Checkout in test mode.</p>
         <label htmlFor="checkout-preview-connections" className="mb-2 mt-5 block text-sm font-semibold">Connections</label>
-        <select id="checkout-preview-connections" value={connections} onChange={event => setConnections(Number(event.target.value))}
+        <select id="checkout-preview-connections" value={connections} disabled={openingCheckout} onChange={event => setConnections(Number(event.target.value))}
           className="rounded-lg border border-gray-600 bg-gray-900 px-4 py-2 text-white">
           {twentyFourMonthPricesCents.map((cents, i) => (
             <option key={i + 1} value={i + 1}>{i + 1} {i === 0 ? 'connection' : 'connections'} · ${cents / 100}</option>
           ))}
         </select>
         <p aria-live="polite" className="mt-4 text-lg font-semibold">${total.toFixed(2)} USD upfront · 24 months · $0.00 tax</p>
+        <button type="button" onClick={openSandboxCheckout} disabled={openingCheckout}
+          className="mt-4 rounded-lg bg-red-700 px-4 py-3 font-semibold hover:bg-red-600 disabled:opacity-60">
+          {openingCheckout ? 'Opening test checkout…' : 'Open Stripe sandbox checkout'}
+        </button>
+        {checkoutError && <p role="alert" className="mt-3 text-red-300">{checkoutError}</p>}
         <details className="mt-4 text-sm text-gray-300">
           <summary className="cursor-pointer font-medium">View Stripe request preview</summary>
           <pre className="mt-2 overflow-x-auto rounded-lg bg-gray-950 p-4 text-xs">{JSON.stringify(checkoutPreview, null, 2)}</pre>
