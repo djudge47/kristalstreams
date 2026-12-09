@@ -15,9 +15,42 @@ function providerDetails(pkg) {
   };
 }
 
-export function buildPaidPlanMapping(summary) {
+function reviewSource(summary) {
   if (summary?.schemaVersion !== 1 || summary.readOnly !== true) throw new Error('Use a package-summary export for this review.');
-  const safe = buildPackageSummary(summary.packages, summary.checkedAt);
+  return buildPackageSummary(summary.packages, summary.checkedAt);
+}
+
+// Two-year plans use provider calendar months. The checkout receipt schema
+// currently supports only the existing four tiers' fixed day counts.
+export function buildTwentyFourMonthReview(summary) {
+  const safe = reviewSource(summary);
+  const prices = [17000, 29500, 42500, 55000, 67500];
+  const entries = prices.map((customerPriceCents, index) => {
+    const connections = index + 1;
+    const matches = safe.packages.filter(pkg => {
+      const label = /^24\s+months?\s*\+\s*([1-5])\s+connections?$/i.exec(pkg.name);
+      return label && Number(label[1]) === connections;
+    });
+    if (matches.length !== 1) throw new Error(`24 months, ${connections} connection(s): exactly one standard package is required.`);
+    const pkg = matches[0];
+    if (pkg.issues.length || !pkg.paid || pkg.trial || pkg.paid.unit !== 'months'
+      || pkg.paid.count !== 24 || pkg.maxConnections !== connections || pkg.paid.credits <= 0 || !pkg.bouquets?.length) {
+      throw new Error(`24 months, ${connections} connection(s): provider details need review.`);
+    }
+    const provider = providerDetails(pkg);
+    return { connections, customerPriceCents, currency: 'usd', provider: { ...provider, fingerprint: hash(provider) } };
+  });
+  return {
+    schemaVersion: 1,
+    status: 'review_draft',
+    paidProvisioningEnabled: false,
+    source: { kind: 'administrator_uploaded_package_summary', checkedAt: safe.checkedAt, catalogFingerprint: hash(safe) },
+    entries,
+  };
+}
+
+export function buildPaidPlanMapping(summary) {
+  const safe = reviewSource(summary);
   const entries = [];
   for (const [tier, months] of Object.entries(monthsByTier)) {
     for (let connections = 1; connections <= 5; connections++) {
