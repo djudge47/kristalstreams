@@ -132,7 +132,7 @@ const adminPages = {
   Dashboard: lazyRetry(() => import('./pages/admin/AdminDashboard')),
   RoombaConnection: lazyRetry(() => import('./pages/admin/RoombaConnection')),
   LiveFulfillment: lazyRetry(() => import('./pages/admin/LiveFulfillment')),
-  PrepareSetup: lazyRetry(() => import('./pages/admin/PrepareSetup')),
+  PackageReview: lazyRetry(() => import('./pages/admin/PackageReview')),
   Tickets: lazyRetry(() => import('./pages/admin/SupportTickets')),
   Modules: lazyRetry(() => import('./pages/admin/AdminModules')),
   UnavailableModule: lazyRetry(() => import('./pages/admin/AdminModuleUnavailable')),
@@ -253,7 +253,7 @@ function App() {
           <Route path="admin" element={<A.Layout />}>
             <Route index element={<A.Dashboard />} />
             <Route path="roomba" element={<Navigate to="/admin/crm" replace />} />
-            <Route path="setup" element={<Navigate to="/admin/crm" replace />} />
+            <Route path="setup" element={<A.PackageReview />} />
             <Route path="live-fulfillment" element={<Navigate to="/admin/crm" replace />} />
             <Route path="customers" element={<Navigate to="/admin/crm" replace />} />
             <Route path="tickets" element={<A.Tickets />} />
