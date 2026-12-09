@@ -53,10 +53,11 @@ const features = [
 ];
 
 const twentyFourMonthPrices = [170, 295, 425, 550, 675];
+const goldConnectionColor = { tile: 'border-yellow-500/50 bg-yellow-500/10 hover:border-yellow-500 hover:bg-yellow-500/20 focus-visible:outline-yellow-500', selected: 'border-yellow-500 bg-yellow-500 text-black' };
 const connectionColors = [
   { tile: 'border-amber-500/50 bg-amber-500/10 hover:border-amber-500 hover:bg-amber-500/20 focus-visible:outline-amber-500', selected: 'border-amber-500 bg-amber-500 text-black' },
-  { tile: 'border-gray-400/50 bg-gray-400/10 hover:border-gray-400 hover:bg-gray-400/20 focus-visible:outline-gray-400', selected: 'border-gray-400 bg-gray-400 text-black' },
-  { tile: 'border-yellow-500/50 bg-yellow-500/10 hover:border-yellow-500 hover:bg-yellow-500/20 focus-visible:outline-yellow-500', selected: 'border-yellow-500 bg-yellow-500 text-black' },
+  goldConnectionColor,
+  goldConnectionColor,
   { tile: 'border-purple-400/50 bg-purple-400/10 hover:border-purple-400 hover:bg-purple-400/20 focus-visible:outline-purple-400', selected: 'border-purple-400 bg-purple-400 text-black' },
   { tile: 'border-indigo-400/50 bg-indigo-400/10 hover:border-indigo-400 hover:bg-indigo-400/20 focus-visible:outline-indigo-400', selected: 'border-indigo-400 bg-indigo-400 text-black' },
 ];
