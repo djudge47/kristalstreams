@@ -61,6 +61,26 @@ const isSlideMutation = (method: string, url: URL) => {
     /^eq\.[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(url.searchParams.get('id') || '');
 };
 
+const demoVideoObject = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.mp4$/;
+const isDemoVideoMutation = async (request: Request, url: URL) => {
+  const storagePath = '/storage/v1/object/website-demo-video';
+  if (request.method === 'POST' && url.pathname.startsWith(storagePath + '/')) {
+    return !url.search && demoVideoObject.test(url.pathname.slice(storagePath.length + 1));
+  }
+  const remove = request.method === 'DELETE' && url.pathname === storagePath && !url.search;
+  const publish = request.method === 'PATCH' && url.pathname === '/rest/v1/website_demo_video' &&
+    [...url.searchParams.keys()].sort().join(',') === 'id,object_path,select' &&
+    url.searchParams.get('select') === 'object_path' && url.searchParams.get('id') === 'eq.1' &&
+    (url.searchParams.get('object_path') === 'is.null' || demoVideoObject.test((url.searchParams.get('object_path') || '').replace(/^eq\./, '')));
+  if (!remove && !publish) return false;
+  try {
+    const body = await request.clone().json();
+    if (remove) return Object.keys(body).join(',') === 'prefixes' && Array.isArray(body.prefixes) &&
+      body.prefixes.length === 1 && typeof body.prefixes[0] === 'string' && demoVideoObject.test(body.prefixes[0]);
+    return Object.keys(body).join(',') === 'object_path' && typeof body.object_path === 'string' && demoVideoObject.test(body.object_path);
+  } catch { return false; }
+};
+
 const recoveryFetch: typeof fetch = async (input, init) => {
   const request = new Request(input, init);
   const url = new URL(request.url);
@@ -71,7 +91,7 @@ const recoveryFetch: typeof fetch = async (input, init) => {
     (['/auth/v1/signup','/auth/v1/recover'].includes(url.pathname) && method === 'POST') ||
     (url.pathname === '/auth/v1/user' && method === 'PUT' && await isWebsitePasswordUpdate(request));
   const allowedRead = url.pathname.startsWith('/rest/v1/') && !url.pathname.startsWith('/rest/v1/rpc/') && ['GET','HEAD'].includes(method);
-  if (url.origin !== 'https://jvmaliylbifeboxavrox.supabase.co' || !(allowedAuth || allowedRead || isSlideMutation(method, url) || (url.pathname === '/functions/v1/recovery-support-notifications' && method === 'POST') || (url.pathname === '/functions/v1/resend-email' && ['GET','POST'].includes(method)) || await isRecoverySupportInsert(request,url) || await isRecoveryProfileInsert(request,url) || await isRecoveryCustomerPatch(request,url))) {
+  if (url.origin !== 'https://jvmaliylbifeboxavrox.supabase.co' || !(allowedAuth || allowedRead || await isDemoVideoMutation(request,url) || isSlideMutation(method, url) || (url.pathname === '/functions/v1/recovery-support-notifications' && method === 'POST') || (url.pathname === '/functions/v1/resend-email' && ['GET','POST'].includes(method)) || await isRecoverySupportInsert(request,url) || await isRecoveryProfileInsert(request,url) || await isRecoveryCustomerPatch(request,url))) {
     return new Response(JSON.stringify({message:'Unavailable in restricted recovery Preview'}), {status:403,headers:{'Content-Type':'application/json'}});
   }
   return fetch(request, {redirect:'error'});

@@ -29,7 +29,7 @@ async function compile(entry, api = false) {
     b.onResolve({ filter: /^react-router-dom$/ }, () => ({ path: 'router', namespace: 'fixture' }));
     b.onResolve({ filter: /\/components\/VideoPlayer$/ }, () => ({ path: 'media', namespace: 'fixture' }));
     b.onResolve({ filter: /supabase$/ }, () => {
-      if (!api) throw Error('Public catalog and demo must not depend on account access');
+      if (!api) throw Error('Public catalog browsing must not depend on account access');
       return { path: 'db', namespace: 'fixture' };
     });
     b.onLoad({ filter: /.*/, namespace: 'fixture' }, a => ({ contents: a.path === 'hooks' ? hookSource : a.path === 'router' ? routerSource : a.path === 'media' ? mediaSource : 'export const supabase=new Proxy({}, {get(){throw Error("Unexpected connected access");}});' }));
@@ -55,7 +55,7 @@ try {
   const catalog = await compile('src/lib/catalog-preview.ts');
   const Detail = (await compile('src/pages/ContentDetail.tsx')).default;
   const Slider = (await compile('src/components/TrendingSlider.tsx')).default;
-  const Demo = (await compile('src/pages/PlayerDemo.tsx')).default;
+  const Demo = (await compile('src/pages/PlayerDemo.tsx', true)).default;
   const browse = renderToStaticMarkup(render(Slider, true));
   assert.equal(catalog.catalogPreviewItems.length, 8);
   assert.match(browse, /Catalog Preview/); assert.match(browse, /current availability/);
@@ -94,6 +94,15 @@ try {
   assert.equal(nodes(render(Detail)).find(node => node.type === 'h1').props.children, 'Severance');
   console.log('PASS: partial IDs, wrong types and missing titles recover safely; changing routes cannot retain a previous title');
   let tree = render(Demo, true);
+  assert.doesNotMatch(text(tree), /Upload or Replace Video|Publish Demo Video/);
+  slots[1] = null; slots[2] = true;
+  tree = render(Demo);
+  const uploadToggle = nodes(tree).find(node => node.type === 'button' && text(node) === 'Upload or Replace Video');
+  assert.ok(uploadToggle);
+  uploadToggle.props.onClick(); tree = render(Demo);
+  assert.match(renderToStaticMarkup(tree), /accept="\.mp4,video\/mp4"/);
+  assert.equal(nodes(tree).find(node => node.props.type === 'submit').props.disabled, true);
+  tree = render(Demo, true);
   assert.match(text(tree), /Sample Video Only/); assert.match(text(tree), /does not confirm streaming access/);
   assert.ok(!nodes(tree).some(node => node.props.src));
   nodes(tree).find(node => node.type === 'button' && text(node) === 'Open Sample Player').props.onClick(); tree = render(Demo);

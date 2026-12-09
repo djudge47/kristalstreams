@@ -29,7 +29,7 @@
       "src": "^/player-demo/?$",
       "headers": {
         "X-Robots-Tag": "noindex, nofollow",
-        "Content-Security-Policy": "connect-src 'self' https://jvmaliylbifeboxavrox.supabase.co https://test-streams.mux.dev/x36xhzz/; form-action 'none'; frame-src 'none'; object-src 'none'; base-uri 'self'; worker-src 'none'",
+        "Content-Security-Policy": "connect-src 'self' https://jvmaliylbifeboxavrox.supabase.co https://test-streams.mux.dev/x36xhzz/; media-src 'self' blob: https://test-streams.mux.dev/x36xhzz/ https://jvmaliylbifeboxavrox.supabase.co/storage/v1/object/public/website-demo-video/; form-action 'none'; frame-src 'none'; object-src 'none'; base-uri 'self'; worker-src 'none'",
         "Referrer-Policy": "no-referrer"
       },
       "continue": true
