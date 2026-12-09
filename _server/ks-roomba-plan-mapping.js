@@ -2,6 +2,7 @@
 import { createHash } from 'node:crypto';
 import { getPlan } from './ks-payment-validation.js';
 import { buildPackageSummary } from '../_shared/ks-roomba-package-summary.js';
+import { twentyFourMonthPricesCents } from '../_shared/ks-24-month-checkout.js';
 
 const monthsByTier = { bronze: 1, silver: 3, gold: 6, platinum: 12 };
 const standardName = /^(1|3|6|12)\s+months?\s*\+\s*([1-5])\s+connections?$/i;
@@ -24,8 +25,7 @@ function reviewSource(summary) {
 // currently supports only the existing four tiers' fixed day counts.
 export function buildTwentyFourMonthReview(summary) {
   const safe = reviewSource(summary);
-  const prices = [17000, 29500, 42500, 55000, 67500];
-  const entries = prices.map((customerPriceCents, index) => {
+  const entries = twentyFourMonthPricesCents.map((customerPriceCents, index) => {
     const connections = index + 1;
     const matches = safe.packages.filter(pkg => {
       const label = /^24\s+months?\s*\+\s*([1-5])\s+connections?$/i.exec(pkg.name);

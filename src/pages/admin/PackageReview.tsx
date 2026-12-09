@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { previewTwentyFourMonthCheckout, twentyFourMonthPricesCents } from '../../../_shared/ks-24-month-checkout.js';
 import { buildPackageSummary } from '../../../_shared/ks-roomba-package-summary.js';
 import type { RoombaPackage } from '../../../_shared/ks-roomba-setup.js';
 import { supabase } from '../../lib/supabase';
@@ -10,6 +11,9 @@ export default function PackageReview() {
   const [error, setError] = useState<string | null>(null);
   const [cooldown, setCooldown] = useState(0);
   const [summaryMessage, setSummaryMessage] = useState('');
+  const [connections, setConnections] = useState(1);
+  const checkoutPreview = previewTwentyFourMonthCheckout(connections);
+  const total = checkoutPreview.line_items[0].price_data.unit_amount / 100;
   const controller = useRef<AbortController | null>(null);
   const busy = useRef(false);
 
@@ -103,6 +107,22 @@ export default function PackageReview() {
       </div>
       {error && <p role="alert" className="mt-4 text-red-300">{error}</p>}
       {packages && <p role="status" className="mt-4 text-gray-300">{summaryMessage || `${packages.length} packages loaded.`}</p>}
+      <section aria-labelledby="checkout-preview-heading" className="mt-8 rounded-xl border border-gray-700 p-5">
+        <h2 id="checkout-preview-heading" className="text-xl font-semibold">24-month checkout preview</h2>
+        <p className="mt-2 text-sm text-gray-300">Review the one-time sandbox payment details before checkout is enabled.</p>
+        <label htmlFor="checkout-preview-connections" className="mb-2 mt-5 block text-sm font-semibold">Connections</label>
+        <select id="checkout-preview-connections" value={connections} onChange={event => setConnections(Number(event.target.value))}
+          className="rounded-lg border border-gray-600 bg-gray-900 px-4 py-2 text-white">
+          {twentyFourMonthPricesCents.map((cents, i) => (
+            <option key={i + 1} value={i + 1}>{i + 1} {i === 0 ? 'connection' : 'connections'} · ${cents / 100}</option>
+          ))}
+        </select>
+        <p aria-live="polite" className="mt-4 text-lg font-semibold">${total.toFixed(2)} USD upfront · 24 months · $0.00 tax</p>
+        <details className="mt-4 text-sm text-gray-300">
+          <summary className="cursor-pointer font-medium">View Stripe request preview</summary>
+          <pre className="mt-2 overflow-x-auto rounded-lg bg-gray-950 p-4 text-xs">{JSON.stringify(checkoutPreview, null, 2)}</pre>
+        </details>
+      </section>
     </section>
   );
 }

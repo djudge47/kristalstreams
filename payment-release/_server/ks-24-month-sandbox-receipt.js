@@ -1,6 +1,6 @@
 import { verifySettledPaidIntent } from './ks-paid-settlement.js';
+import { twentyFourMonthPricesCents } from '../../_shared/ks-24-month-checkout.js';
 
-const prices = [17000, 29500, 42500, 55000, 67500];
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // Call only with an immutable server-side binding and a freshly retrieved
@@ -9,7 +9,7 @@ export async function recordTwentyFourMonthSandboxReceipt({ session, binding, db
   if (!binding || binding.livemode !== false || !/^cs_test_[A-Za-z0-9]+$/.test(binding.sessionId || '')
     || !uuid.test(binding.userId || '') || !Number.isInteger(binding.connections)
     || binding.connections < 1 || binding.connections > 5 || binding.durationMonths !== 24
-    || binding.amountCents !== prices[binding.connections - 1]) {
+    || binding.amountCents !== twentyFourMonthPricesCents[binding.connections - 1]) {
     throw new Error('sandbox_checkout_binding_required');
   }
 

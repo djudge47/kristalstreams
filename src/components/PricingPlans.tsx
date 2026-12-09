@@ -1,4 +1,5 @@
 import { getRetailPrice } from '../../_shared/ks-retail-pricing.js';
+import { twentyFourMonthPricesCents } from '../../_shared/ks-24-month-checkout.js';
 import { ArrowLeft, Award, Check } from "lucide-react";
 import { Link, useMatch, useNavigate, useSearchParams } from "react-router-dom";
 
@@ -52,7 +53,7 @@ const features = [
   "24/7 Support",
 ];
 
-const twentyFourMonthPrices = [170, 295, 425, 550, 675];
+const twentyFourMonthPrices = twentyFourMonthPricesCents.map(cents => cents / 100);
 const goldConnectionColor = { tile: 'border-yellow-500/50 bg-yellow-500/10 hover:border-yellow-500 hover:bg-yellow-500/20 focus-visible:outline-yellow-500', selected: 'border-yellow-500 bg-yellow-500 text-black', shell: 'border-yellow-500 shadow-yellow-500/20', header: 'border-yellow-500/30 from-yellow-500/30 via-yellow-500/15', badge: 'bg-yellow-500 text-black shadow-yellow-500/30', divider: 'border-yellow-500/30', check: 'text-yellow-500' };
 const connectionColors = [
   { tile: 'border-amber-500/50 bg-amber-500/10 hover:border-amber-500 hover:bg-amber-500/20 focus-visible:outline-amber-500', selected: 'border-amber-500 bg-amber-500 text-black', shell: 'border-amber-500 shadow-amber-500/20', header: 'border-amber-500/30 from-amber-500/30 via-amber-500/15', badge: 'bg-amber-500 text-black shadow-amber-500/30', divider: 'border-amber-500/30', check: 'text-amber-500' },
