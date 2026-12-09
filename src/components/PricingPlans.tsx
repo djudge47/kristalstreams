@@ -53,6 +53,13 @@ const features = [
 ];
 
 const twentyFourMonthPrices = [170, 295, 425, 550, 675];
+const connectionColors = [
+  { tile: 'border-amber-500/50 bg-amber-500/10 hover:border-amber-500 hover:bg-amber-500/20 focus-visible:outline-amber-500', selected: 'border-amber-500 bg-amber-500 text-black' },
+  { tile: 'border-gray-400/50 bg-gray-400/10 hover:border-gray-400 hover:bg-gray-400/20 focus-visible:outline-gray-400', selected: connectionColors[index].selected },
+  { tile: 'border-yellow-500/50 bg-yellow-500/10 hover:border-yellow-500 hover:bg-yellow-500/20 focus-visible:outline-yellow-500', selected: 'border-yellow-500 bg-yellow-500 text-black' },
+  { tile: 'border-purple-400/50 bg-purple-400/10 hover:border-purple-400 hover:bg-purple-400/20 focus-visible:outline-purple-400', selected: 'border-purple-400 bg-purple-400 text-black' },
+  { tile: 'border-indigo-400/50 bg-indigo-400/10 hover:border-indigo-400 hover:bg-indigo-400/20 focus-visible:outline-indigo-400', selected: 'border-indigo-400 bg-indigo-400 text-black' },
+];
 const twentyFourMonthRoute = "/pricing/24-months";
 
 export default function PricingPlans() {
@@ -274,7 +281,7 @@ export default function PricingPlans() {
               <li key={price}>
                 <Link
                   to={`${twentyFourMonthRoute}?connections=${index + 1}`}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-gray-400/40 bg-gray-400/10 px-3 py-3 transition hover:border-gray-400 hover:bg-gray-400/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gray-400"
+                  className={`flex items-center justify-between gap-3 rounded-xl border px-3 py-3 transition focus-visible:outline focus-visible:outline-2 ${connectionColors[index].tile}`}
                 >
                   <span className="text-sm text-zinc-300">{index + 1} {index === 0 ? 'connection' : 'connections'}</span>
                   <span className="font-semibold">${price}</span>
