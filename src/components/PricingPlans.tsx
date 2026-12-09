@@ -1,6 +1,6 @@
 import { getRetailPrice } from '../../_shared/ks-retail-pricing.js';
 import { Check } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { Link, useMatch, useNavigate, useSearchParams } from "react-router-dom";
 
 type DevicePrice = {
   count: number;
@@ -53,9 +53,42 @@ const features = [
 ];
 
 const twentyFourMonthPrices = [170, 295, 425, 550, 675];
+const twentyFourMonthRoute = "/pricing/24-months";
 
 export default function PricingPlans() {
   const navigate = useNavigate();
+  const showingTwentyFourMonths = useMatch(twentyFourMonthRoute);
+  const [params, setParams] = useSearchParams();
+  const requestedConnections = params.get("connections") ?? "";
+  const selectedConnections = /^[1-5]$/.test(requestedConnections) ? Number(requestedConnections) : 1;
+
+  if (showingTwentyFourMonths) {
+    return (
+      <section className="bg-zinc-950 px-6 py-16 text-white">
+        <div className="mx-auto max-w-2xl">
+          <Link to="/pricing" className="text-sm font-semibold text-red-400 hover:underline">Back to Pricing</Link>
+          <div className="mt-6 rounded-3xl border border-white/10 bg-white/5 p-6 sm:p-8">
+            <h1 className="text-3xl font-bold">24-Month Plan</h1>
+            <label htmlFor="24-month-connections" className="mb-2 mt-6 block text-sm font-semibold">Connections</label>
+            <select
+              id="24-month-connections"
+              value={selectedConnections}
+              onChange={event => setParams({ connections: event.target.value }, { replace: true })}
+              className="w-full rounded-xl border border-zinc-700 bg-zinc-900 px-4 py-3 text-white"
+            >
+              {twentyFourMonthPrices.map((price, index) => (
+                <option key={price} value={index + 1}>
+                  {index + 1} {index === 0 ? 'connection' : 'connections'} · ${price}
+                </option>
+              ))}
+            </select>
+            <p className="mt-6 text-xl font-semibold" aria-live="polite">${twentyFourMonthPrices[selectedConnections - 1]} total for 24 months</p>
+            <p className="mt-2 text-sm text-zinc-300">One upfront payment. Online checkout for this plan is pending.</p>
+          </div>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section className="w-full bg-gradient-to-b from-black via-zinc-950 to-black px-6 py-20 text-white">
@@ -186,9 +219,14 @@ export default function PricingPlans() {
           </div>
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
             {twentyFourMonthPrices.map((price, index) => (
-              <li key={price} className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-black/20 px-3 py-3">
-                <span className="text-sm text-zinc-300">{index + 1} {index === 0 ? 'connection' : 'connections'}</span>
-                <span className="font-semibold">${price}</span>
+              <li key={price}>
+                <Link
+                  to={`${twentyFourMonthRoute}?connections=${index + 1}`}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-black/20 px-3 py-3 transition hover:border-red-500/70 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-400"
+                >
+                  <span className="text-sm text-zinc-300">{index + 1} {index === 0 ? 'connection' : 'connections'}</span>
+                  <span className="font-semibold">${price}</span>
+                </Link>
               </li>
             ))}
           </ul>

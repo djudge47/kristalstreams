@@ -164,6 +164,7 @@ function App() {
             <Route path="pricing/silver" element={<P.SilverPlan />} />
             <Route path="pricing/gold" element={<P.GoldPlan />} />
             <Route path="pricing/platinum" element={<P.PlatinumPlan />} />
+            <Route path="pricing/24-months" element={<P.Pricing />} />
             <Route path="checkout" element={checkoutReviewEnabled||checkoutUiEnabled?<P.LiveCheckoutReview />:<PaymentUnavailable />} />
             <Route path="recovery-checkout" element={<PaymentUnavailable />} />
             <Route path="pilot-checkout" element={checkoutReviewEnabled||pilotCheckoutUiEnabled?<P.LiveCheckoutReview pilot />:<PaymentUnavailable />} />
