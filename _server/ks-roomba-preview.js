@@ -1,5 +1,5 @@
 import { timingSafeEqual } from 'node:crypto';
-import { fetch } from 'undici';
+import { Agent, fetch } from 'undici';
 import { createFixieDispatcher, fixieProxyUrl } from './ks-fixie-proxy.js';
 import { readAccountJson, readPackageJson, readLineJson } from './ks-roomba-account-reader.js';
 import { normalizeProviderLine } from './ks-roomba-line-snapshot.js';
@@ -41,12 +41,14 @@ function failureReason(error, stage) {
 }
 
 // Dependencies are injectable so tests never contact the provider.
-export function createRoombaPreviewHandler({ env = process.env, fetchImpl = fetch, dispatcherFactory = createFixieDispatcher, readAction = 'user_info', lineId, productionReadOnly = false } = {}) {
+export function createRoombaPreviewHandler({ env = process.env, fetchImpl = fetch, dispatcherFactory = createFixieDispatcher, readAction = 'user_info', lineId, productionReadOnly = false, directProbe = false } = {}) {
   if (!['user_info', 'packages', 'get_line'].includes(readAction)) throw new Error('Unsupported read action');
+  if (directProbe && (readAction !== 'user_info' || productionReadOnly)) throw new Error('Direct probe is Preview account-read only');
   // The line is selected by server code after ownership checks, never by URL query/body.
   if (readAction === 'get_line' && (typeof lineId !== 'string' || !/^[1-9]\d{0,14}$/.test(lineId))) throw new Error('Invalid line reference');
   let dispatcher;
   let dispatcherSetting;
+  const directDispatcher = directProbe ? new Agent() : null;
   return async function handler(req, res) {
     res.setHeader('Cache-Control', 'no-store');
     const reply = (code, status, extra = {}) => res.status(code).json({
@@ -57,12 +59,15 @@ export function createRoombaPreviewHandler({ env = process.env, fetchImpl = fetc
       return reply(405, 'method_not_allowed');
     }
     const productionRead = productionReadOnly === true && env.VERCEL_ENV === 'production' && env.KS_LIVE_PROVIDER_READ_ENABLED === 'true' && env.KS_LIVE_PROVIDER_WRITE_ENABLED === 'false';
+    if (directProbe && env.VERCEL_ENV !== 'preview') return reply(404, 'preview_only');
     if (env.VERCEL_ENV === 'production' && !productionRead) return reply(404, 'preview_only');
     if (readAction === 'get_line' && env.VERCEL_ENV !== 'preview' && !productionRead) return reply(404, 'preview_only');
     const apiUrl = productionRead ? env.KS_LIVE_ROOMBA_API_URL : env.ROOMBA_API_URL;
     const configuredKey = productionRead ? env.KS_LIVE_ROOMBA_API_KEY : env.ROOMBA_API_KEY;
     if (!authorized(req.headers?.authorization, env.ROOMBA_PREVIEW_SECRET)) return reply(401, 'unauthorized');
-    const missing = [['API URL',apiUrl],['API key',configuredKey],['proxy',env.FIXIE_URL]].filter(([,value])=>typeof value!=='string'||!value.trim()).map(([name])=>name);
+    const configuration = [['API URL',apiUrl],['API key',configuredKey]];
+    if (!directProbe) configuration.push(['proxy',env.FIXIE_URL]);
+    const missing = configuration.filter(([,value])=>typeof value!=='string'||!value.trim()).map(([name])=>name);
     if (missing.length) return reply(503, 'not_configured', { missing });
 
     // Only this HTTPS destination is permitted. No request parameters can
@@ -76,12 +81,12 @@ export function createRoombaPreviewHandler({ env = process.env, fetchImpl = fetc
     if (!apiKey || /\s/.test(apiKey)) return reply(503, 'invalid_configuration');
 
     let proxyUrl;
-    try { proxyUrl = fixieProxyUrl(env.FIXIE_URL); }
+    try { if (!directProbe) proxyUrl = fixieProxyUrl(env.FIXIE_URL); }
     catch { return reply(503, 'invalid_proxy_configuration'); }
     // A rotated proxy setting needs a fresh dispatcher, without changing the
     // global dispatcher used by payments, email, or other API routes.
     try {
-      if (!dispatcher || dispatcherSetting !== proxyUrl.href) {
+      if (proxyUrl && (!dispatcher || dispatcherSetting !== proxyUrl.href)) {
         const next = dispatcherFactory(proxyUrl.href);
         if (!next || typeof next.dispatch !== 'function') throw new Error('Invalid dispatcher');
         const previous = dispatcher;
@@ -94,14 +99,14 @@ export function createRoombaPreviewHandler({ env = process.env, fetchImpl = fetc
     url.searchParams.set('api_key', apiKey);
     url.searchParams.set('action', readAction);
     if (readAction === 'get_line') url.searchParams.set('id', lineId);
-    let stage = 'proxy_request';
+    let stage = directProbe ? 'direct_request' : 'proxy_request';
     let upstreamStatus;
     let responseType;
     try {
       const response = await fetchImpl(url, {
         method: 'GET', redirect: 'manual', headers: { Accept: 'application/json' },
         signal: AbortSignal.timeout(15000),
-        dispatcher,
+        dispatcher: directDispatcher ?? dispatcher,
       });
       upstreamStatus = response.status;
       const mediaType = (response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
@@ -115,7 +120,7 @@ export function createRoombaPreviewHandler({ env = process.env, fetchImpl = fetc
       }
       stage = 'response_body';
       const payload = await (readAction === 'packages' ? readPackageJson(response) : readAction === 'get_line' ? readLineJson(response) : readAccountJson(response));
-      const secrets = [apiKey, env.FIXIE_URL, proxyUrl.password, decodeURIComponent(proxyUrl.password)];
+      const secrets = proxyUrl ? [apiKey, env.FIXIE_URL, proxyUrl.password, decodeURIComponent(proxyUrl.password)] : [apiKey];
       if (readAction === 'get_line') {
         const line = normalizeProviderLine(payload, secrets);
         if (line.id !== lineId) return reply(502, 'unexpected_response', { error: 'The provider returned a different line.' });
@@ -134,6 +139,7 @@ export function createRoombaPreviewHandler({ env = process.env, fetchImpl = fetc
           || !['id', 'username', 'credits'].some(key => ['string', 'number'].includes(typeof account[key]))) {
         return reply(502, 'unexpected_response', { error: 'Provider response did not contain recognizable account data.' });
       }
+      if (directProbe) return reply(200, 'connected', { transport: 'direct' });
       const safeValue = value => (typeof value === 'number' && Number.isFinite(value)) || (typeof value === 'string' && value.length <= 256 && !secrets.some(secret => value.includes(secret))) ? value : null;
       return reply(200, 'connected', { transport: 'fixie', account: {
         id: safeValue(account.id), username: safeValue(account.username), credits: safeValue(account.credits),

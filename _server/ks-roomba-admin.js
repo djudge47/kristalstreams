@@ -8,7 +8,8 @@ const safeScalar = value => (typeof value === 'number' && Number.isFinite(value)
 // Uses the existing verified admin identity, never a browser-supplied role/email.
 export function createAdminRoombaHandler({ createClient, env = process.env,
   accountHandler = createRoombaPreviewHandler({ env }), now = Date.now, dataKind = 'account' } = {}) {
-  if (!['account', 'packages'].includes(dataKind)) throw new Error('Unsupported admin read');
+  if (!['account', 'packages', 'direct-check'].includes(dataKind)) throw new Error('Unsupported admin read');
+  const transport = dataKind === 'direct-check' ? 'direct' : 'fixie';
   let cached;
   let pending;
   let retryAt = 0;
@@ -22,13 +23,18 @@ export function createAdminRoombaHandler({ createClient, env = process.env,
       json(value) { body = value; return this; },
     };
     await accountHandler({ method: 'GET', headers: { authorization: `Bearer ${env.ROOMBA_PREVIEW_SECRET}` } }, internalResponse);
-    if (code !== 200 || body?.transport !== 'fixie' || body?.mode !== 'read-only' || body?.databaseWrites !== false) {
-      throw new Error('account_unavailable');
+    if (code !== 200 || body?.transport !== transport || body?.mode !== 'read-only' || body?.databaseWrites !== false) {
+      const message = dataKind === 'direct-check' && Number.isInteger(body?.upstreamStatus)
+        ? `Direct XUI request returned HTTP ${body.upstreamStatus}.` : 'account_unavailable';
+      throw new Error(message);
     }
     let content;
     if (dataKind === 'packages') {
       if (body.status !== 'packages_ready' || !Array.isArray(body.packages)) throw new Error('packages_unavailable');
       content = { status: 'packages_ready', packages: body.packages };
+    } else if (dataKind === 'direct-check') {
+      if (body.status !== 'connected') throw new Error('account_unavailable');
+      content = { status: 'connected' };
     } else {
       if (body.status !== 'connected' || !body.account) throw new Error('account_unavailable');
       const account = { id: safeScalar(body.account.id), username: safeScalar(body.account.username), credits: safeScalar(body.account.credits) };
@@ -38,7 +44,7 @@ export function createAdminRoombaHandler({ createClient, env = process.env,
     const checkedAt = now();
     cached = { checkedAt, body: {
       ...content, mode: 'read-only', databaseWrites: false,
-      transport: 'fixie', checkedAt: new Date(checkedAt).toISOString(),
+      transport, checkedAt: new Date(checkedAt).toISOString(),
     } };
     return cached.body;
   }
@@ -82,7 +88,12 @@ export function createAdminRoombaHandler({ createClient, env = process.env,
         pending = checkAccount().finally(() => { pending = null; });
       }
       return reply(200, { ...await pending, cached: false });
-    } catch {
+    } catch (error) {
+      if (dataKind === 'direct-check') {
+        const message = /^Direct XUI request returned HTTP [1-5]\d\d\.$/.test(error?.message || '')
+          ? error.message : 'Direct XUI connection could not be verified.';
+        return reply(502, { error: message, retryAfterSeconds: 30 });
+      }
       return reply(502, { error: 'Roomba could not be checked. Please try again shortly.', retryAfterSeconds: 30 });
     }
   };

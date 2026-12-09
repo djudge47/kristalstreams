@@ -17,8 +17,14 @@ const readPackages = createAdminRoombaHandler({
   dataKind: 'packages',
   accountHandler: createRoombaPreviewHandler({ readAction: 'packages' }),
 });
+const checkDirectXui = createAdminRoombaHandler({
+  createClient,
+  dataKind: 'direct-check',
+  accountHandler: createRoombaPreviewHandler({ directProbe: true }),
+});
 
 export default function handler(req, res) {
+  if (req.query?.view === 'direct-xui-check') return checkDirectXui(req, res);
   if (req.query?.view === 'sandbox-checkout-24-months') return openSandboxCheckout(req, res);
   if (req.query?.view === 'package-review') return readPackages(req, res);
   return readCrm(req, res);

@@ -11,6 +11,8 @@ export default function PackageReview() {
   const [error, setError] = useState<string | null>(null);
   const [cooldown, setCooldown] = useState(0);
   const [summaryMessage, setSummaryMessage] = useState('');
+  const [directCheckBusy, setDirectCheckBusy] = useState(false);
+  const [directCheckResult, setDirectCheckResult] = useState('');
   const [connections, setConnections] = useState(1);
   const [openingCheckout, setOpeningCheckout] = useState(false);
   const [checkoutError, setCheckoutError] = useState('');
@@ -20,6 +22,28 @@ export default function PackageReview() {
   const busy = useRef(false);
   const checkoutBusy = useRef(false);
   const checkoutRequestIds = useRef(new Map<number, string>());
+
+  const checkDirectXui = async () => {
+    setDirectCheckBusy(true);
+    setDirectCheckResult('');
+    try {
+      const { data, error: authError } = await supabase.auth.getSession();
+      if (authError || !data.session?.access_token) throw new Error('Please sign in again to your admin account.');
+      const response = await fetch('/api/ks-roomba-crm?view=direct-xui-check', {
+        cache: 'no-store',
+        headers: { Accept: 'application/json', Authorization: `Bearer ${data.session.access_token}` },
+      });
+      const result = await response.json();
+      if (!response.ok || result?.status !== 'connected' || result.transport !== 'direct') {
+        throw new Error(result?.error || 'Direct XUI connection could not be verified.');
+      }
+      setDirectCheckResult('Direct read succeeded. XUI answered this preview request without Fixie.');
+    } catch (failure) {
+      setDirectCheckResult(failure instanceof Error ? failure.message : 'Direct XUI connection could not be verified.');
+    } finally {
+      setDirectCheckBusy(false);
+    }
+  };
 
   const openSandboxCheckout = async () => {
     if (checkoutBusy.current) return;
@@ -140,7 +164,12 @@ export default function PackageReview() {
             Download package summary
           </button>
         )}
+        <button type="button" onClick={checkDirectXui} disabled={directCheckBusy}
+          className="rounded-lg border border-gray-600 px-4 py-3 font-semibold hover:bg-gray-800 disabled:opacity-60">
+          {directCheckBusy ? 'Checking direct XUI…' : 'Check direct XUI connection'}
+        </button>
       </div>
+      {directCheckResult && <p role="status" className="mt-4 text-gray-300">{directCheckResult}</p>}
       {error && <p role="alert" className="mt-4 text-red-300">{error}</p>}
       {packages && <p role="status" className="mt-4 text-gray-300">{summaryMessage || `${packages.length} packages loaded.`}</p>}
       <section aria-labelledby="checkout-preview-heading" className="mt-8 rounded-xl border border-gray-700 p-5">
