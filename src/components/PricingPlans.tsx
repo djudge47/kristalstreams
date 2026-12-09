@@ -53,13 +53,13 @@ const features = [
 ];
 
 const twentyFourMonthPrices = [170, 295, 425, 550, 675];
-const goldConnectionColor = { tile: 'border-yellow-500/50 bg-yellow-500/10 hover:border-yellow-500 hover:bg-yellow-500/20 focus-visible:outline-yellow-500', selected: 'border-yellow-500 bg-yellow-500 text-black' };
+const goldConnectionColor = { tile: 'border-yellow-500/50 bg-yellow-500/10 hover:border-yellow-500 hover:bg-yellow-500/20 focus-visible:outline-yellow-500', selected: 'border-yellow-500 bg-yellow-500 text-black', shell: 'border-yellow-500 shadow-yellow-500/20', header: 'border-yellow-500/30 from-yellow-500/30 via-yellow-500/15', badge: 'bg-yellow-500 text-black shadow-yellow-500/30', divider: 'border-yellow-500/30', check: 'text-yellow-500' };
 const connectionColors = [
-  { tile: 'border-amber-500/50 bg-amber-500/10 hover:border-amber-500 hover:bg-amber-500/20 focus-visible:outline-amber-500', selected: 'border-amber-500 bg-amber-500 text-black' },
+  { tile: 'border-amber-500/50 bg-amber-500/10 hover:border-amber-500 hover:bg-amber-500/20 focus-visible:outline-amber-500', selected: 'border-amber-500 bg-amber-500 text-black', shell: 'border-amber-500 shadow-amber-500/20', header: 'border-amber-500/30 from-amber-500/30 via-amber-500/15', badge: 'bg-amber-500 text-black shadow-amber-500/30', divider: 'border-amber-500/30', check: 'text-amber-500' },
   goldConnectionColor,
   goldConnectionColor,
-  { tile: 'border-purple-400/50 bg-purple-400/10 hover:border-purple-400 hover:bg-purple-400/20 focus-visible:outline-purple-400', selected: 'border-purple-400 bg-purple-400 text-black' },
-  { tile: 'border-indigo-400/50 bg-indigo-400/10 hover:border-indigo-400 hover:bg-indigo-400/20 focus-visible:outline-indigo-400', selected: 'border-indigo-400 bg-indigo-400 text-black' },
+  { tile: 'border-purple-400/50 bg-purple-400/10 hover:border-purple-400 hover:bg-purple-400/20 focus-visible:outline-purple-400', selected: 'border-purple-400 bg-purple-400 text-black', shell: 'border-purple-400 shadow-purple-400/20', header: 'border-purple-400/30 from-purple-400/30 via-purple-400/15', badge: 'bg-purple-400 text-black shadow-purple-400/30', divider: 'border-purple-400/30', check: 'text-purple-400' },
+  { tile: 'border-indigo-400/50 bg-indigo-400/10 hover:border-indigo-400 hover:bg-indigo-400/20 focus-visible:outline-indigo-400', selected: 'border-indigo-400 bg-indigo-400 text-black', shell: 'border-indigo-400 shadow-indigo-400/20', header: 'border-indigo-400/30 from-indigo-400/30 via-indigo-400/15', badge: 'bg-indigo-400 text-black shadow-indigo-400/30', divider: 'border-indigo-400/30', check: 'text-indigo-400' },
 ];
 const twentyFourMonthRoute = "/pricing/24-months";
 
@@ -71,6 +71,7 @@ export default function PricingPlans() {
   const selectedConnections = /^[1-5]$/.test(requestedConnections) ? Number(requestedConnections) : 1;
 
   if (showingTwentyFourMonths) {
+    const color = connectionColors[selectedConnections - 1];
     const connectionLabel = `${selectedConnections} ${selectedConnections === 1 ? 'Connection' : 'Connections'}`;
 
     return (
@@ -81,11 +82,11 @@ export default function PricingPlans() {
             Back to Pricing
           </Link>
 
-          <div className="overflow-hidden rounded-2xl border border-gray-400 bg-dark-100 shadow-2xl shadow-gray-500/20">
-            <header className="border-b border-gray-400/20 bg-gradient-to-br from-gray-400/30 via-gray-400/15 to-dark-100 p-6 sm:p-8">
+          <div className={`overflow-hidden rounded-2xl border bg-dark-100 shadow-2xl ${color.shell}`}>
+            <header className={`border-b bg-gradient-to-br to-dark-100 p-6 sm:p-8 ${color.header}`}>
               <div className="mb-4 flex items-center gap-4">
-                <div className="shrink-0 rounded-xl bg-gradient-to-br from-gray-300 to-gray-400 p-3 shadow-lg shadow-gray-500/50 sm:p-4">
-                  <Award aria-hidden="true" className="h-7 w-7 text-white" />
+                <div className={`shrink-0 rounded-xl p-3 shadow-lg sm:p-4 ${color.badge}`}>
+                  <Award aria-hidden="true" className="h-7 w-7" />
                 </div>
                 <div>
                   <h1 className="text-3xl font-bold text-white">24-Month Plan</h1>
@@ -125,11 +126,11 @@ export default function PricingPlans() {
             </header>
 
             <div className="bg-gradient-to-b from-dark-100 to-dark-200/50 p-6 sm:p-8">
-              <h2 className="mb-6 border-b border-gray-400/20 pb-4 text-xl font-semibold text-white">What's Included</h2>
+              <h2 className={`mb-6 border-b pb-4 text-xl font-semibold text-white ${color.divider}`}>What's Included</h2>
               <ul className="mb-8 space-y-4">
                 {[connectionLabel, 'Live TV and EPG Guide', 'Movies and Series', '4K / HD Streaming', '24/7 Support'].map(feature => (
                   <li key={feature} className="flex items-center rounded-lg p-2 text-gray-200 hover:bg-gray-400/10">
-                    <Check aria-hidden="true" className="mr-3 h-5 w-5 shrink-0 text-gray-400" />
+                    <Check aria-hidden="true" className={`mr-3 h-5 w-5 shrink-0 ${color.check}`} />
                     {feature}
                   </li>
                 ))}
