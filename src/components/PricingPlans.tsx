@@ -52,6 +52,8 @@ const features = [
   "24/7 Support",
 ];
 
+const twentyFourMonthPrices = [170, 295, 425, 550, 675];
+
 export default function PricingPlans() {
   const navigate = useNavigate();
 
@@ -177,6 +179,20 @@ export default function PricingPlans() {
             );
           })}
         </div>
+        <section aria-labelledby="pricing-24-months" className="mt-8 rounded-3xl border border-white/10 bg-white/5 p-6 sm:p-8">
+          <div className="mb-6">
+            <h3 id="pricing-24-months" className="text-2xl font-bold">24 Months</h3>
+            <p className="mt-2 text-sm text-zinc-300">One upfront payment for the full term. Online checkout for this plan is pending.</p>
+          </div>
+          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            {twentyFourMonthPrices.map((price, index) => (
+              <li key={price} className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-black/20 px-3 py-3">
+                <span className="text-sm text-zinc-300">{index + 1} {index === 0 ? 'connection' : 'connections'}</span>
+                <span className="font-semibold">${price}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
       </div>
     </section>
   );
