@@ -9,7 +9,7 @@ const env = {
   FIXIE_URL: 'http://fixie:fake-proxy-password@test-proxy.usefixie.com:80',
 };
 let checks = 0;
-async function run({ overrides = {}, method = 'GET', auth = `Bearer ${env.ROOMBA_PREVIEW_SECRET}`, response, throws = false, transportError, factoryThrows = false } = {}) {
+async function run({ overrides = {}, method = 'GET', auth = `Bearer ${env.ROOMBA_PREVIEW_SECRET}`, response, throws = false, transportError, factoryThrows = false, productionReadOnly = false, directReadOnly = false } = {}) {
   const calls = [];
   const proxyCalls = [];
   const dispatcher = { dispatch() {}, async close() {} };
@@ -25,7 +25,7 @@ async function run({ overrides = {}, method = 'GET', auth = `Bearer ${env.ROOMBA
     return response || Response.json({ data: { id: 12, username: 'test-reseller', credits: 5 } });
   };
   const res = { headers: {}, setHeader(k, v) { this.headers[k] = v; }, status(code) { this.code = code; return this; }, json(body) { this.body = body; return this; } };
-  await createRoombaPreviewHandler({ env: { ...env, ...overrides }, fetchImpl, dispatcherFactory })({ method, headers: { authorization: auth }, query: { action: 'create_user', url: 'http://evil.invalid', FIXIE_URL: 'http://evil.invalid' } }, res);
+  await createRoombaPreviewHandler({ env: { ...env, ...overrides }, fetchImpl, dispatcherFactory, productionReadOnly, directReadOnly })({ method, headers: { authorization: auth }, query: { action: 'create_user', url: 'http://evil.invalid', FIXIE_URL: 'http://evil.invalid' } }, res);
   assert.equal(res.headers['Cache-Control'], 'no-store');
   assert.equal(res.body.databaseWrites, false);
   assert.ok(!JSON.stringify(res.body).includes(env.ROOMBA_API_KEY));
@@ -48,9 +48,9 @@ await check('the existing cron secret cannot authorize the Roomba test', async (
   assert.equal(result.code, 401); assert.equal(result.calls.length, 0);
 });
 await check('missing settings are identified by name without exposing their values', async () => {
-  for (const name of ['ROOMBA_API_URL', 'ROOMBA_API_KEY', 'FIXIE_URL']) {
+  for (const [name, label] of [['ROOMBA_API_URL', 'API URL'], ['ROOMBA_API_KEY', 'API key'], ['FIXIE_URL', 'proxy']]) {
     const result = await run({ overrides: { [name]: '' } });
-    assert.equal(result.code, 503); assert.deepEqual(result.body.missing, [name]);
+    assert.equal(result.code, 503); assert.deepEqual(result.body.missing, [label]);
     assert.equal(result.calls.length, 0);
   }
   const result = await run({ auth: '', overrides: { ROOMBA_API_KEY: '' } });
@@ -121,6 +121,25 @@ await check('missing or invalid Fixie settings never fall back to a direct reque
   const result = await run({ factoryThrows: true });
   assert.equal(result.code, 503); assert.equal(result.calls.length, 0);
 });
+await check('production CRM direct mode uses no proxy and preserves authorization, destination and read locks', async () => {
+  const options = { productionReadOnly: true, directReadOnly: true, overrides: {
+    VERCEL_ENV: 'production', KS_LIVE_PROVIDER_READ_ENABLED: 'true', KS_LIVE_PROVIDER_WRITE_ENABLED: 'false',
+    KS_LIVE_ROOMBA_API_URL: env.ROOMBA_API_URL, KS_LIVE_ROOMBA_API_KEY: env.ROOMBA_API_KEY, FIXIE_URL: undefined,
+  } };
+  const result = await run(options);
+  assert.equal(result.code, 200);
+  assert.equal(result.body.transport, 'direct');
+  assert.equal(result.proxyCalls.length, 0);
+  assert.equal(result.calls[0].options.dispatcher, undefined);
+  assert.equal(result.calls[0].options.redirect, 'manual');
+  assert.equal(new URL(result.calls[0].url).searchParams.get('action'), 'user_info');
+  assert.equal((await run({ ...options, auth: '' })).calls.length, 0);
+  assert.equal((await run({ ...options, overrides: { ...options.overrides, KS_LIVE_PROVIDER_WRITE_ENABLED: 'true' } })).calls.length, 0);
+  const denied = await run({ ...options, response: new Response('', { status: 403 }) });
+  assert.equal(denied.body.upstreamStatus, 403);
+  assert.equal(denied.proxyCalls.length, 0);
+});
+
 await check('every approved request gets its own route-scoped Fixie dispatcher and fixed action', async () => {
   const result = await run();
   assert.equal(result.calls[0].options.dispatcher, result.dispatcher);

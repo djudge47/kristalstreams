@@ -5,7 +5,7 @@ import {createCustomerStatusHandler} from './ks-roomba-customer-status.js';
 // No saved trial, renewal, payment or provider-write handlers are registered.
 export function createRestoredCrmReadRoute({env=process.env,createClient,readFactory,now=Date.now,dispatcherFactory}={}){
  const internalEnv={...env,ROOMBA_PREVIEW_SECRET:randomBytes(32).toString('hex')};
- const settings={env:internalEnv,createClient,readFactory,now,dispatcherFactory,productionReadOnly:true};
+ const settings={env:internalEnv,createClient,readFactory,now,dispatcherFactory,productionReadOnly:true,directReadOnly:env.KS_CRM_XUI_TRANSPORT==='direct'};
  const status=createCustomerStatusHandler(settings);
  const comparison=createCustomerStatusHandler({...settings,comparePackage:true});
  const serviceSync=createServiceSyncHandler(settings);

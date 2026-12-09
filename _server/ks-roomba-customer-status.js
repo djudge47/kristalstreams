@@ -38,7 +38,7 @@ function failureReply(error, reviewRenewal) {
 // The server selects the line reference, verifies the current reseller, and
 // never persists provider data. Requested term/allowance are read-only inputs.
 export function createCustomerStatusHandler({ createClient, env = process.env, now = Date.now,
-  readFactory, dispatcherFactory = createFixieDispatcher, reviewRenewal = false, reviewRequestedOrder = false, comparePackage = false, productionReadOnly = false } = {}) {
+  readFactory, dispatcherFactory = createFixieDispatcher, reviewRenewal = false, reviewRequestedOrder = false, comparePackage = false, productionReadOnly = false, directReadOnly = false } = {}) {
   let dispatcher;
   let proxySetting;
   const sharedDispatcher = setting => {
@@ -50,7 +50,7 @@ export function createCustomerStatusHandler({ createClient, env = process.env, n
     }
     return dispatcher;
   };
-  const factory = readFactory || (settings => createRoombaPreviewHandler({ env, dispatcherFactory: sharedDispatcher, productionReadOnly, ...settings }));
+  const factory = readFactory || (settings => createRoombaPreviewHandler({ env, dispatcherFactory: sharedDispatcher, productionReadOnly, directReadOnly, ...settings }));
   const accountHandler = factory({ readAction: 'user_info' });
   const cache = new Map();
   let pending;

@@ -41,7 +41,7 @@ function failureReason(error, stage) {
 }
 
 // Dependencies are injectable so tests never contact the provider.
-export function createRoombaPreviewHandler({ env = process.env, fetchImpl = fetch, dispatcherFactory = createFixieDispatcher, readAction = 'user_info', lineId, productionReadOnly = false } = {}) {
+export function createRoombaPreviewHandler({ env = process.env, fetchImpl = fetch, dispatcherFactory = createFixieDispatcher, readAction = 'user_info', lineId, productionReadOnly = false, directReadOnly = false } = {}) {
   if (!['user_info', 'packages', 'get_line'].includes(readAction)) throw new Error('Unsupported read action');
   // The line is selected by server code after ownership checks, never by URL query/body.
   if (readAction === 'get_line' && (typeof lineId !== 'string' || !/^[1-9]\d{0,14}$/.test(lineId))) throw new Error('Invalid line reference');
@@ -59,10 +59,12 @@ export function createRoombaPreviewHandler({ env = process.env, fetchImpl = fetc
     const productionRead = productionReadOnly === true && env.VERCEL_ENV === 'production' && env.KS_LIVE_PROVIDER_READ_ENABLED === 'true' && env.KS_LIVE_PROVIDER_WRITE_ENABLED === 'false';
     if (env.VERCEL_ENV === 'production' && !productionRead) return reply(404, 'preview_only');
     if (readAction === 'get_line' && env.VERCEL_ENV !== 'preview' && !productionRead) return reply(404, 'preview_only');
+    const direct = productionRead && directReadOnly;
+    const transport = direct ? 'direct' : 'fixie';
     const apiUrl = productionRead ? env.KS_LIVE_ROOMBA_API_URL : env.ROOMBA_API_URL;
     const configuredKey = productionRead ? env.KS_LIVE_ROOMBA_API_KEY : env.ROOMBA_API_KEY;
     if (!authorized(req.headers?.authorization, env.ROOMBA_PREVIEW_SECRET)) return reply(401, 'unauthorized');
-    const missing = [['API URL',apiUrl],['API key',configuredKey],['proxy',env.FIXIE_URL]].filter(([,value])=>typeof value!=='string'||!value.trim()).map(([name])=>name);
+    const missing = [['API URL',apiUrl],['API key',configuredKey], ...(direct ? [] : [['proxy',env.FIXIE_URL]])].filter(([,value])=>typeof value!=='string'||!value.trim()).map(([name])=>name);
     if (missing.length) return reply(503, 'not_configured', { missing });
 
     // Only this HTTPS destination is permitted. No request parameters can
@@ -76,32 +78,34 @@ export function createRoombaPreviewHandler({ env = process.env, fetchImpl = fetc
     if (!apiKey || /\s/.test(apiKey)) return reply(503, 'invalid_configuration');
 
     let proxyUrl;
-    try { proxyUrl = fixieProxyUrl(env.FIXIE_URL); }
-    catch { return reply(503, 'invalid_proxy_configuration'); }
-    // A rotated proxy setting needs a fresh dispatcher, without changing the
-    // global dispatcher used by payments, email, or other API routes.
-    try {
-      if (!dispatcher || dispatcherSetting !== proxyUrl.href) {
-        const next = dispatcherFactory(proxyUrl.href);
-        if (!next || typeof next.dispatch !== 'function') throw new Error('Invalid dispatcher');
-        const previous = dispatcher;
-        dispatcher = next;
-        dispatcherSetting = proxyUrl.href;
-        if (previous) void Promise.resolve(previous.close()).catch(() => {});
-      }
-    } catch { return reply(503, 'invalid_proxy_configuration'); }
+    if (!direct) {
+      try { proxyUrl = fixieProxyUrl(env.FIXIE_URL); }
+      catch { return reply(503, 'invalid_proxy_configuration'); }
+      // A rotated proxy setting needs a fresh dispatcher, without changing the
+      // global dispatcher used by payments, email, or other API routes.
+      try {
+        if (!dispatcher || dispatcherSetting !== proxyUrl.href) {
+          const next = dispatcherFactory(proxyUrl.href);
+          if (!next || typeof next.dispatch !== 'function') throw new Error('Invalid dispatcher');
+          const previous = dispatcher;
+          dispatcher = next;
+          dispatcherSetting = proxyUrl.href;
+          if (previous) void Promise.resolve(previous.close()).catch(() => {});
+        }
+      } catch { return reply(503, 'invalid_proxy_configuration'); }
+    }
 
     url.searchParams.set('api_key', apiKey);
     url.searchParams.set('action', readAction);
     if (readAction === 'get_line') url.searchParams.set('id', lineId);
-    let stage = 'proxy_request';
+    let stage = direct ? 'direct_request' : 'proxy_request';
     let upstreamStatus;
     let responseType;
     try {
       const response = await fetchImpl(url, {
         method: 'GET', redirect: 'manual', headers: { Accept: 'application/json' },
         signal: AbortSignal.timeout(15000),
-        dispatcher,
+        ...(direct ? {} : { dispatcher }),
       });
       upstreamStatus = response.status;
       const mediaType = (response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
@@ -115,18 +119,18 @@ export function createRoombaPreviewHandler({ env = process.env, fetchImpl = fetc
       }
       stage = 'response_body';
       const payload = await (readAction === 'packages' ? readPackageJson(response) : readAction === 'get_line' ? readLineJson(response) : readAccountJson(response));
-      const secrets = [apiKey, env.FIXIE_URL, proxyUrl.password, decodeURIComponent(proxyUrl.password)];
+      const secrets = direct ? [apiKey] : [apiKey, env.FIXIE_URL, proxyUrl.password, decodeURIComponent(proxyUrl.password)];
       if (readAction === 'get_line') {
         const line = normalizeProviderLine(payload, secrets);
         if (line.id !== lineId) return reply(502, 'unexpected_response', { error: 'The provider returned a different line.' });
-        return reply(200, 'line_ready', { transport: 'fixie', line });
+        return reply(200, 'line_ready', { transport, line });
       }
       if (readAction === 'packages') {
         if (payload?.error || (payload?.status !== undefined && ![true, 'STATUS_SUCCESS', 'success'].includes(payload.status)) || !Array.isArray(payload?.data)) {
           return reply(502, 'unexpected_response', { error: 'The provider package list could not be verified.' });
         }
         const packages = normalizePackages(payload.data, secrets);
-        return reply(200, 'packages_ready', { transport: 'fixie', packages });
+        return reply(200, 'packages_ready', { transport, packages });
       }
       const account = payload?.data;
       if (payload?.error || (payload?.status !== undefined && ![true, 'STATUS_SUCCESS', 'success'].includes(payload.status))
@@ -135,7 +139,7 @@ export function createRoombaPreviewHandler({ env = process.env, fetchImpl = fetc
         return reply(502, 'unexpected_response', { error: 'Provider response did not contain recognizable account data.' });
       }
       const safeValue = value => (typeof value === 'number' && Number.isFinite(value)) || (typeof value === 'string' && value.length <= 256 && !secrets.some(secret => value.includes(secret))) ? value : null;
-      return reply(200, 'connected', { transport: 'fixie', account: {
+      return reply(200, 'connected', { transport, account: {
         id: safeValue(account.id), username: safeValue(account.username), credits: safeValue(account.credits),
       } });
     } catch (error) {
