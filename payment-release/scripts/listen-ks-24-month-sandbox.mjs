@@ -1,22 +1,43 @@
+import { execFile } from 'node:child_process';
 import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
+import { promisify } from 'node:util';
 import Stripe from 'stripe';
 import { createTwentyFourMonthSandboxWebhook } from '../_server/ks-24-month-sandbox-webhook.js';
 
 const [sessionId, ...extra] = process.argv.slice(2);
 const userId = '11111111-1111-4111-8111-111111111111';
-const stripeKey = process.env.KS_SANDBOX_STRIPE_KEY;
 const signingSecret = process.env.KS_SANDBOX_STRIPE_LISTEN_SECRET;
 if (!/^cs_test_[A-Za-z0-9]+$/.test(sessionId || '') || extra.length
-  || !/^(sk|rk)_test_[A-Za-z0-9]+$/.test(stripeKey || '')
   || !/^whsec_[A-Za-z0-9]+$/.test(signingSecret || '')) {
-  throw new Error('Supply a test session ID, sandbox Stripe API key, and Stripe CLI listener signing secret.');
+  throw new Error('Supply a test session ID and the Stripe CLI listener signing secret.');
 }
 
+const run = promisify(execFile);
+const stripeCommand = process.platform === 'win32' ? 'stripe.exe' : 'stripe';
+async function retrieveTestSession(id, { expand }) {
+  if (id !== sessionId) throw new Error('Unexpected sandbox session.');
+  try {
+    const { stdout } = await run(stripeCommand, [
+      'get', `/v1/checkout/sessions/${id}`, '--expand', expand[0], '--color', 'off',
+    ], { timeout: 15000, maxBuffer: 1024 * 1024, windowsHide: true });
+    const result = JSON.parse(stdout);
+    if (result.id !== id || result.livemode !== false) throw new Error('Unexpected Stripe response.');
+    return result;
+  } catch {
+    throw new Error('Stripe CLI could not read this test session. Check that it is signed in to the Kristal Streams sandbox.');
+  }
+}
+
+const initialSession = await retrieveTestSession(sessionId, { expand: ['payment_intent.latest_charge'] });
+if (initialSession.status !== 'open' || initialSession.payment_status !== 'unpaid') {
+  throw new Error('This test checkout is no longer open and unpaid.');
+}
 const { PGlite } = await import(process.env.KS_PGLITE_MODULE || '@electric-sql/pglite');
 const db = new PGlite();
-const stripe = new Stripe(stripeKey, { timeout: 10000, maxNetworkRetries: 1 });
+const { webhooks } = new Stripe('sk_test_LOCAL_SIGNATURE_VERIFICATION_ONLY');
+const stripe = { webhooks, checkout: { sessions: { retrieve: retrieveTestSession } } };
 const binding = { sessionId, userId, connections: 1, durationMonths: 24, amountCents: 17000, livemode: false };
 const handle = createTwentyFourMonthSandboxWebhook({
   enabled: true, stripe, signingSecret, db,
