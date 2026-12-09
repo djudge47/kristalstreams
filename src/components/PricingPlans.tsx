@@ -1,5 +1,5 @@
 import { getRetailPrice } from '../../_shared/ks-retail-pricing.js';
-import { Check } from "lucide-react";
+import { ArrowLeft, Award, Check } from "lucide-react";
 import { Link, useMatch, useNavigate, useSearchParams } from "react-router-dom";
 
 type DevicePrice = {
@@ -63,27 +63,79 @@ export default function PricingPlans() {
   const selectedConnections = /^[1-5]$/.test(requestedConnections) ? Number(requestedConnections) : 1;
 
   if (showingTwentyFourMonths) {
+    const connectionLabel = `${selectedConnections} ${selectedConnections === 1 ? 'Connection' : 'Connections'}`;
+
     return (
-      <section className="bg-zinc-950 px-6 py-16 text-white">
+      <section className="min-h-screen bg-dark-300 px-4 py-12">
         <div className="mx-auto max-w-2xl">
-          <Link to="/pricing" className="text-sm font-semibold text-red-400 hover:underline">Back to Pricing</Link>
-          <div className="mt-6 rounded-3xl border border-white/10 bg-white/5 p-6 sm:p-8">
-            <h1 className="text-3xl font-bold">24-Month Plan</h1>
-            <label htmlFor="24-month-connections" className="mb-2 mt-6 block text-sm font-semibold">Connections</label>
-            <select
-              id="24-month-connections"
-              value={selectedConnections}
-              onChange={event => setParams({ connections: event.target.value }, { replace: true })}
-              className="w-full rounded-xl border border-zinc-700 bg-zinc-900 px-4 py-3 text-white"
-            >
-              {twentyFourMonthPrices.map((price, index) => (
-                <option key={price} value={index + 1}>
-                  {index + 1} {index === 0 ? 'connection' : 'connections'} · ${price}
-                </option>
-              ))}
-            </select>
-            <p className="mt-6 text-xl font-semibold" aria-live="polite">${twentyFourMonthPrices[selectedConnections - 1]} total for 24 months</p>
-            <p className="mt-2 text-sm text-zinc-300">One upfront payment. Online checkout for this plan is pending.</p>
+          <Link to="/pricing" className="mb-8 inline-flex items-center text-gray-400 transition-colors hover:text-white">
+            <ArrowLeft aria-hidden="true" className="mr-2 h-5 w-5" />
+            Back to Pricing
+          </Link>
+
+          <div className="overflow-hidden rounded-2xl border border-gray-400 bg-dark-100 shadow-2xl shadow-gray-500/20">
+            <header className="border-b border-gray-400/20 bg-gradient-to-br from-gray-400/30 via-gray-400/15 to-dark-100 p-6 sm:p-8">
+              <div className="mb-4 flex items-center gap-4">
+                <div className="shrink-0 rounded-xl bg-gradient-to-br from-gray-300 to-gray-400 p-3 shadow-lg shadow-gray-500/50 sm:p-4">
+                  <Award aria-hidden="true" className="h-7 w-7 text-white" />
+                </div>
+                <div>
+                  <h1 className="text-3xl font-bold text-white">24-Month Plan</h1>
+                  <p className="text-gray-400">One upfront payment for the full term</p>
+                </div>
+              </div>
+
+              <div className="mb-6 flex items-baseline gap-2" aria-live="polite">
+                <span className="text-5xl font-bold text-white">${twentyFourMonthPrices[selectedConnections - 1]}</span>
+                <span className="text-xl text-gray-400">/ 24 months</span>
+              </div>
+
+              <fieldset className="mb-4">
+                <legend className="mb-2 text-sm font-medium text-gray-300">Number of Connections</legend>
+                <div className="flex flex-wrap gap-2">
+                  {twentyFourMonthPrices.map((price, index) => {
+                    const count = index + 1;
+                    return (
+                      <button
+                        key={price}
+                        type="button"
+                        aria-pressed={selectedConnections === count}
+                        onClick={() => setParams({ connections: String(count) }, { replace: true })}
+                        className={`rounded-lg border px-3 py-2 text-sm transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-white ${
+                          selectedConnections === count
+                            ? 'border-gray-400 bg-gray-400 text-black'
+                            : 'border-gray-700 bg-dark-200 text-gray-300 hover:border-gray-400/70'
+                        }`}
+                      >
+                        {count}
+                      </button>
+                    );
+                  })}
+                </div>
+              </fieldset>
+              <p className="font-medium text-gray-400">{connectionLabel} • 24 Months</p>
+            </header>
+
+            <div className="bg-gradient-to-b from-dark-100 to-dark-200/50 p-6 sm:p-8">
+              <h2 className="mb-6 border-b border-gray-400/20 pb-4 text-xl font-semibold text-white">What's Included</h2>
+              <ul className="mb-8 space-y-4">
+                {[connectionLabel, 'Live TV and EPG Guide', 'Movies and Series', '4K / HD Streaming', '24/7 Support'].map(feature => (
+                  <li key={feature} className="flex items-center rounded-lg p-2 text-gray-200 hover:bg-gray-400/10">
+                    <Check aria-hidden="true" className="mr-3 h-5 w-5 shrink-0 text-gray-400" />
+                    {feature}
+                  </li>
+                ))}
+              </ul>
+
+              <div className="space-y-4">
+                <p className="rounded-xl bg-gradient-to-r from-gray-700 to-gray-600 px-6 py-4 text-center font-bold text-white">
+                  Online checkout pending
+                </p>
+                <Link to="/pricing" className="block rounded-lg bg-dark-200 px-6 py-3 text-center text-white transition-colors hover:bg-dark-100">
+                  Compare All Plans
+                </Link>
+              </div>
+            </div>
           </div>
         </div>
       </section>
