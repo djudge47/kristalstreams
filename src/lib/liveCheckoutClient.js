@@ -7,7 +7,7 @@ export function checkedNewOrder(state){
  if(state.interval!==p.interval||state.price!==price)return null;
  return {plan,connections:state.connections,interval:p.interval,price};
 }
-export async function requestVerifiedCheckout({enabled=false,order,confirmed=false,auth,storage,attemptKey,getAttempt,saveReference,fetchImpl=fetch,assign}={}){
+export async function requestVerifiedCheckout({enabled=false,order,confirmed=false,auth,storage,attemptKey,getAttempt,saveReference,resetExpiredAttempt,fetchImpl=fetch,assign}={}){
  if(!enabled)throw Error('Online checkout is locked.');
  const normalized=checkedNewOrder(order);
  if(!normalized||confirmed!==true)throw Error('Choose a valid new-service order.');
@@ -16,6 +16,15 @@ export async function requestVerifiedCheckout({enabled=false,order,confirmed=fal
  const key=attemptKey(s.user.id,normalized.plan,normalized.price,normalized.interval,normalized.connections,'new_service',true);
  const a=getAttempt(storage,key);
  const response=await fetchImpl('/api/ks-create-checkout',{method:'POST',cache:'no-store',credentials:'same-origin',redirect:'error',signal:AbortSignal.timeout(20000),headers:{Authorization:'Bearer '+s.access_token,'Content-Type':'application/json'},body:JSON.stringify({...normalized,purchaseKind:'new_service',checkoutRequestId:a.requestId,...(a.reference?{checkoutReference:a.reference}:{})})});
+ if(response.status===409&&typeof resetExpiredAttempt==='function'){
+  let expired=null;try{expired=await response.json();}catch{/* Ambiguous result: retain the attempt. */}
+  if(expired?.code==='checkout_expired_unpaid'&&expired.requestId===a.requestId&&/^cs_live_[A-Za-z0-9]+$/.test(expired.reference||'')&&(!a.reference||a.reference===expired.reference)){
+   const current=await auth.getSession();
+   if(current.error||current.data?.session?.user?.id!==s.user.id||current.data.session.access_token!==s.access_token)throw Error('Your sign-in changed. Retry the same order.');
+   resetExpiredAttempt(storage,key,a.requestId,expired.reference);
+   throw Error('Your previous checkout expired without payment. Review your order and click Continue again when ready.');
+  }
+ }
  if(!response.ok)throw Error('Checkout needs attention. Retry the same order or contact support. Do not pay again if you already paid.');
  const v=await response.json();
  if(!/^cs_live_[A-Za-z0-9]+$/.test(v?.reference||''))throw Error('Checkout verification needs attention.');

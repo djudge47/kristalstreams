@@ -2,7 +2,7 @@
 // network connection or production credential fallback is implemented here.
 import {createHmac,randomUUID} from 'node:crypto';
 import {createAutomaticWorkerCandidate,createProductionAutomaticWorker,automaticProductionEnabled,liveReviewDigest,liveExecutionEnabled} from './ks-live-worker-contract.js';
-import {evaluateAutomaticApproval} from './ks-automatic-approval-policy.js';
+import {evaluateAutomaticApproval, publicCatalogPolicyEnabled} from './ks-automatic-approval-policy.js';
 const uuid=x=>typeof x==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(x);
 export const autoCandidateEnabled=env=>env.KS_AUTO_EXECUTION_CANDIDATE==='fixture'&&env.KS_AUTO_SCHEDULE_CANDIDATE==='fixture'&&liveExecutionEnabled(env);
 function scheduledCore({env={},claimNext,makeScope,readPolicy,review,payments,notify,approvalKey,now=Date.now}={},production=false){
@@ -19,6 +19,7 @@ function scheduledCore({env={},claimNext,makeScope,readPolicy,review,payments,no
    const r=await review({sessionId:claim.sessionId,ownerId:claim.ownerId});
    if(r.paymentIntentId!==claim.paymentIntentId||r.ownerId!==claim.ownerId||r.sessionId!==claim.sessionId)return {state:'requires_review'};
    const p=await readPolicy(r);
+   if(!publicCatalogPolicyEnabled(env,p?.policy))return {state:'requires_review'};
    // review() independently checks Stripe settlement, receipt and confirmed
    // customer. A real runtime must use that exact trusted implementation.
    const decision=evaluateAutomaticApproval({policy:p?.policy,budget:p?.budget,review:r,payment:{livemode:true,settlementVerified:true,refunded:false,disputed:false,receiptRecorded:true,orderState:'awaiting_activation',purchaseKind:'new_service',tier:r.tier,connections:r.connections,amountCents:r.amountCents,currency:'usd',ownerId:r.ownerId,sessionId:r.sessionId,paymentIntentId:r.paymentIntentId}});

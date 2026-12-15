@@ -171,7 +171,7 @@ export default function PricingPlans() {
                       : "bg-zinc-800 text-white hover:bg-zinc-700"
                   }`}
                 >
-                  Buy Now
+                  View Plan
                 </button>
               </div>
             );

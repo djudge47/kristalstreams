@@ -1,0 +1,13 @@
+{
+  "name": "kristal-streams-native-release-validation",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "admission": "node native-admission.mjs",
+    "rehearsal": "node public-rehearsal.mjs"
+  },
+  "dependencies": {
+    "@embedded-postgres/linux-x64": "15.14.0-beta.15",
+    "pg": "8.16.3"
+  }
+}

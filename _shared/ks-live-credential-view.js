@@ -1,6 +1,6 @@
 // Browser-only controller. No credentials are persisted, logged or put in a URL.
-import {livePilotUiEnabled} from './ks-pilot-ui.js';
-export const liveCredentialDashboardEnabled=livePilotUiEnabled;
+import {livePilotUiEnabled,publicCatalogUiEnabled} from './ks-pilot-ui.js';
+export const liveCredentialDashboardEnabled=livePilotUiEnabled||publicCatalogUiEnabled;
 const validRef=v=>typeof v==='string'&&v.length<=200&&/^cs_live_[A-Za-z0-9]+$/.test(v);
 const validOwner=v=>typeof v==='string'&&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(v);
 const exact=(o,keys)=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).sort().join(',')===keys;
