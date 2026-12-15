@@ -2,6 +2,7 @@ import Stripe from 'stripe';
 import {createClient} from '@supabase/supabase-js';
 import {checkoutAdmissionEnabled,createCheckoutCandidate} from './ks-checkout-candidate.js';
 import {createPublicCheckoutAdmission,publicCheckoutRequested,publicCheckoutEnabled} from './ks-public-checkout-admission.js';
+import {ExpiredUnpaidCheckout} from './ks-public-checkout-recovery.js';
 const target='https://jvmaliylbifeboxavrox.supabase.co';
 export function checkoutRouteEnabled(env){return checkoutAdmissionEnabled(env)&&env.KS_LIVE_CHECKOUT_ROUTE_ENABLED==='true';}
 // Internal candidate only; not registered as a public API in this release.
@@ -17,10 +18,10 @@ export function createVerifiedCheckoutRoute({env={},auth,admin,stripe,now=Date.n
   try{
    if(!req.body||typeof req.body!=='object'||Array.isArray(req.body)||JSON.stringify(req.body).length>4096)return reply(400,{code:'invalid_checkout'});
    if(publicCheckoutRequested(env)&&!publicCheckoutEnabled(env))return reply(503,{code:'checkout_locked'});
-   const narrow=publicCheckoutRequested(env)?createPublicCheckoutAdmission({env,admin,providerFactory:publicProviderFactory,now}):{rpc(name,args){const allowed={ks_reserve_live_checkout_request:'ks_reserve_verified_new_checkout',ks_bind_live_checkout_request:'ks_bind_verified_new_checkout'};if(!Object.hasOwn(allowed,name))throw Error('checkout_rpc_denied');return admin.rpc(allowed[name],args);}};
+   const narrow=publicCheckoutRequested(env)?createPublicCheckoutAdmission({env,admin,stripe,providerFactory:publicProviderFactory,now}):{rpc(name,args){const allowed={ks_reserve_live_checkout_request:'ks_reserve_verified_new_checkout',ks_bind_live_checkout_request:'ks_bind_verified_new_checkout'};if(!Object.hasOwn(allowed,name))throw Error('checkout_rpc_denied');return admin.rpc(allowed[name],args);}};
    const result=await createCheckoutCandidate({env,auth,admin:narrow,stripe,now})(req);
    return reply(200,result);
-  }catch(e){const status=[400,401,403,405,409].includes(e?.status)?e.status:503;return reply(status,{code:status===400?'invalid_checkout':status===401?'sign_in_required':status===403?'checkout_denied':'checkout_requires_review'});}
+  }catch(e){if(e instanceof ExpiredUnpaidCheckout)return reply(409,{code:'checkout_expired_unpaid',requestId:e.requestId,reference:e.reference});const status=[400,401,403,405,409].includes(e?.status)?e.status:503;return reply(status,{code:status===400?'invalid_checkout':status===401?'sign_in_required':status===403?'checkout_denied':'checkout_requires_review'});}
  };
 }
 export default async function handler(req,res){

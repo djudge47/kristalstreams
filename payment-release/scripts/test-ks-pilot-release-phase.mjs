@@ -6,3 +6,12 @@ assert.equal(pilotReleasePhase(receipt),'receipt');for(const k of ['KS_LIVE_WORK
 const fulfillment={...receipt,KS_LIVE_PILOT_RELEASE_MODE:'fulfillment',KS_CHECKOUT_INTENT_ENABLED:'false',KS_LIVE_CHECKOUT_ROUTE_ENABLED:'false',KS_LIVE_CUSTOMER_ADMISSION_ENABLED:'false',KS_LIVE_CREDENTIAL_ENABLED:'true',KS_LIVE_WORKER_ENABLED:'true',KS_LIVE_EXECUTION_STORE_ENABLED:'true',KS_LIVE_PROVIDER_WRITE_ENABLED:'true',KS_LIVE_OPERATOR_ROUTE_ENABLED:'true',KS_LIVE_EMAIL_ENABLED:'true'};
 assert.equal(pilotReleasePhase(fulfillment),'fulfillment');for(const k of ['KS_CHECKOUT_INTENT_ENABLED','KS_LIVE_CHECKOUT_ROUTE_ENABLED','KS_LIVE_CUSTOMER_ADMISSION_ENABLED'])assert.throws(()=>pilotReleasePhase({...fulfillment,[k]:'true'}));console.log('PASS fulfillment phase excludes new checkout');
 for(const env of [receipt,fulfillment])for(const patch of [{VERCEL_ENV:'preview'},{KS_LIVE_PAYMENTS_ENABLED:'true'},{VITE_KS_LIVE_PILOT_UI:'0'},{KS_LIVE_PROVIDER_READ_ENABLED:'false'},{KS_LIVE_PILOT_RELEASE_MODE:'unknown'}])assert.throws(()=>pilotReleasePhase({...env,...patch}));console.log('PASS both phases deny preview, legacy payments and inconsistent flags');
+
+const publicCandidate={...receipt,KS_LIVE_PILOT_RELEASE_MODE:'automatic',VITE_KS_LIVE_PILOT_UI:'0',VITE_KS_PUBLIC_CATALOG_UI:'1',
+ KS_PUBLIC_CATALOG_POLICY_ENABLED:'true',KS_PUBLIC_CHECKOUT_ENABLED:'true',KS_PUBLIC_CATALOG_DAILY_UNITS:'47000000',
+ KS_LIVE_CREDENTIAL_ENABLED:'true',KS_LIVE_WORKER_ENABLED:'true',KS_LIVE_EXECUTION_STORE_ENABLED:'true',KS_LIVE_PROVIDER_WRITE_ENABLED:'true',KS_LIVE_EMAIL_ENABLED:'true',
+ KS_AUTO_WORKER_DB_PASSWORD:'a'.repeat(96),KS_LIVE_WORKER_DB_PASSWORD:'b'.repeat(96),CRON_SECRET:'fixture_secret_123456789'};
+assert.equal(pilotReleasePhase(publicCandidate),'automatic');
+for(const patch of [{VERCEL_ENV:'preview'},{VITE_KS_LIVE_PILOT_UI:'1'},{VITE_KS_PUBLIC_CATALOG_UI:'0'},{VITE_KS_CHECKOUT_SCREEN_REVIEW:'1'},{KS_PUBLIC_CATALOG_POLICY_ENABLED:'false'},{KS_PUBLIC_CHECKOUT_ENABLED:'false'},{KS_PUBLIC_CATALOG_DAILY_UNITS:'48000000'},{KS_LIVE_PILOT_RELEASE_MODE:'receipt'}])assert.throws(()=>pilotReleasePhase({...publicCandidate,...patch}));
+assert.throws(()=>pilotReleasePhase({VITE_KS_PUBLIC_CATALOG_UI:'1'}));
+console.log('PASS public customer build requires production automatic mode, exact policy, and no pilot/review UI');

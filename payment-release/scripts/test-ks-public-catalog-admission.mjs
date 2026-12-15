@@ -58,6 +58,8 @@ try{
   for(const role of ['anon','authenticated','service_role','ks_auto_order_worker']){
    const x=await q("select has_function_privilege($1,'public.ks_reserve_public_new_checkout(uuid,uuid,text,integer,text,text,text,text,text,text,bigint,bigint,timestamp with time zone)','EXECUTE') as reserve,has_function_privilege($1,'public.ks_bind_public_new_checkout(uuid,uuid,text)','EXECUTE') as bind,has_table_privilege($1,'ks_auto_execution_gateway.public_checkout_holds','SELECT') as read_holds",[role]);
    assert.deepEqual(x[0],{reserve:false,bind:false,read_holds:false});
+   const y=await q("select has_function_privilege($1,'public.ks_public_checkout_recovery_candidates(uuid,uuid)','EXECUTE') as candidates,has_function_privilege($1,'public.ks_release_expired_public_checkout(uuid,uuid,text,timestamp with time zone)','EXECUTE') as release,has_table_privilege($1,'ks_auto_execution_gateway.public_checkout_releases','SELECT') as read_releases",[role]);
+   assert.deepEqual(y[0],{candidates:false,release:false,read_releases:false});
   }
  });
  await check('live controls default locked',async()=>{await assert.rejects(()=>reserve('bronze',1),/public_checkout_locked/);});
@@ -93,6 +95,48 @@ try{
   assert.deepEqual((await read())[0],{used_units:24000000,used_orders:1,outstanding_units:24000000});
   await db.exec("update public.ks_live_provisioning_attempts set state='credentials_ready'");
   assert.deepEqual((await read())[0],{used_units:24000000,used_orders:1,outstanding_units:0});
+ });
+ const recovery=()=>q('select public.ks_public_checkout_recovery_candidates($1,$2) as v',[user(1),request(1)]);
+ const release=(sid='cs_live_Fixture',age=1)=>q("select public.ks_release_expired_public_checkout($1,$2,$3,clock_timestamp()-make_interval(secs=>$4::double precision)) as v",[user(1),request(1),sid,age]);
+ // Fixture-only time travel; the actual immutable trigger is never disabled in release SQL.
+ const expire=async()=>{await db.exec("alter table public.ks_live_checkout_requests disable trigger ks_live_checkout_request_history;update public.ks_live_checkout_requests set created_epoch=floor(extract(epoch from clock_timestamp()))-7200,expires_epoch=floor(extract(epoch from clock_timestamp()))-3600;alter table public.ks_live_checkout_requests enable trigger ks_live_checkout_request_history");};
+ const budget=()=>q("select used_units::int,used_orders::int,outstanding_units::int from ks_auto_execution_gateway.public_catalog_budget($1,null,null)",[reseller]);
+ await check('unexpired and unbound requests cannot be released',async()=>{
+  await reserve('bronze',1);await db.exec('savepoint notbound');await assert.rejects(()=>release(),/checkout_recovery_denied/);await db.exec('rollback to savepoint notbound');await bind();await assert.rejects(()=>release(),/checkout_recovery_denied/);
+ });
+ await check('expired unbound request is retained and never listed',async()=>{
+  await reserve('bronze',1);await expire();assert.deepEqual((await recovery())[0].v.candidates,[]);
+  assert.equal((await budget())[0].used_units,1000000);await assert.rejects(()=>release(),/checkout_recovery_denied/);
+ });
+ await check('expired bound request is listed and release restores capacity; original binding remains immutable',async()=>{
+  await reserve('gold',5);await bind();await expire();
+  assert.equal((await recovery())[0].v.candidates[0].checkout_session_id,'cs_live_Fixture');
+  assert.equal((await budget())[0].used_units,24000000);
+  assert.deepEqual((await release())[0].v,{request_id:request(1),checkout_session_id:'cs_live_Fixture'});
+  assert.deepEqual((await release())[0].v,{request_id:request(1),checkout_session_id:'cs_live_Fixture'});
+  assert.deepEqual((await budget())[0],{used_units:0,used_orders:0,outstanding_units:0});
+  assert.deepEqual(await counts(),{holds:1,requests:1});
+  assert.equal((await recovery())[0].v.released.request_id,request(1));
+  assert.equal((await q("select ks_auto_execution_gateway.has_public_checkout_hold('cs_live_Fixture') as v"))[0].v,true);
+  assert.equal((await q("select * from ks_auto_execution_gateway.public_catalog_order('cs_live_Fixture')")).length,0);
+  // Same customer may reserve a different request; old IDs stay disqualified.
+  const p=plan('bronze',1);
+  const newRow=(await q("select public.ks_reserve_public_new_checkout($1,$2,'bronze',1,'new_service','https://kristalstream.com',$3,$4,$5,$6,$7,100000000,clock_timestamp()-interval '1 second') as v",[user(1),request(5),'fixture1@example.invalid',reseller,p.id,p.fingerprint,p.cost]))[0].v;
+  assert.equal(newRow.request_id,request(5));assert.equal((await budget())[0].used_units,1000000);
+ });
+ await check('wrong session and stale proof are denied',async()=>{
+  await reserve('bronze',1);await bind();await expire();
+  await db.exec('savepoint wrongsid');await assert.rejects(()=>release('cs_live_Wrong'),/checkout_recovery_denied/);await db.exec('rollback to savepoint wrongsid');
+  await assert.rejects(()=>release('cs_live_Fixture',31),/checkout_recovery_denied/);
+ });
+ await check('a durable receipt blocks release even after expiry',async()=>{
+  await reserve('bronze',1);await bind();await expire();
+  await q("insert into public.ks_payment_receipts(checkout_session_id,user_id,livemode) values('cs_live_Fixture',$1,true)",[user(1)]);
+  assert.deepEqual((await recovery())[0].v.candidates,[]);
+  await assert.rejects(()=>release(),/checkout_recovery_denied/);
+ });
+ await check('released request cannot be rebound',async()=>{
+  await reserve('bronze',1);await bind();await expire();await release();await assert.rejects(()=>bind(),/new_service_checkout_requires_review/);
  });
  await check('non-worker cannot call automatic claim gateway',async()=>{await assert.rejects(()=>q('select ks_auto_execution_gateway.claim_next()'),/automatic_worker_identity_required/);});
  console.log('PASS '+n+' isolated public catalog admission/capacity fixture groups; no external requests, no Stripe payment or provider credits.');

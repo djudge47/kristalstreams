@@ -2,7 +2,7 @@ import {useRef,useState} from 'react';
 import {Link,useLocation} from 'react-router-dom';
 import {checkedNewOrder,requestVerifiedCheckout} from '../lib/liveCheckoutClient.js';
 import {supabase} from '../lib/supabase';
-import {checkoutAttemptKey,savedCheckoutAttempt,saveCheckoutReference} from '../lib/checkoutAttempt';
+import {checkoutAttemptKey,savedCheckoutAttempt,saveCheckoutReference,resetExpiredCheckoutAttempt} from '../lib/checkoutAttempt';
 import {checkoutUiEnabled,pilotCheckoutUiEnabled} from '../lib/liveCheckoutFlags';
 import {pilotOrder} from '../../_shared/ks-pilot-ui.js';
 export default function LiveCheckoutReview({pilot=false}:{pilot?:boolean}){
@@ -10,7 +10,7 @@ export default function LiveCheckoutReview({pilot=false}:{pilot?:boolean}){
  const [confirmed,setConfirmed]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const inFlight=useRef(false);
  const pay=async()=>{if(inFlight.current||!enabled||!order||!confirmed)return;inFlight.current=true;setBusy(true);setError('');
- try{await requestVerifiedCheckout({enabled,order,confirmed,auth:supabase.auth,storage:window.localStorage,attemptKey:checkoutAttemptKey,getAttempt:savedCheckoutAttempt,saveReference:saveCheckoutReference,assign:(url:string)=>window.location.assign(url)});}
+ try{await requestVerifiedCheckout({enabled,order,confirmed,auth:supabase.auth,storage:window.localStorage,attemptKey:checkoutAttemptKey,getAttempt:savedCheckoutAttempt,saveReference:saveCheckoutReference,resetExpiredAttempt:resetExpiredCheckoutAttempt,assign:(url:string)=>window.location.assign(url)});}
  catch(e){setError(e instanceof Error?e.message:'Checkout needs review. Do not pay again.');}
  finally{inFlight.current=false;setBusy(false);}};
  return <main className="min-h-screen bg-dark-300 px-4 py-16 text-white"><section className="mx-auto max-w-xl rounded-2xl border border-white/10 bg-dark-100 p-6 md:p-9">

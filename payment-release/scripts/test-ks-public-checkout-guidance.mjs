@@ -15,6 +15,6 @@ assert(ui.includes('!enabled||!order||!confirmed'));
 assert(ui.includes('This page cannot take payment.'));
 assert(ui.includes('Contact support about this plan'));
 assert(!ui.includes('Checkout preview'));
-assert((await read('../../src/lib/liveCheckoutFlags.ts')).includes('checkoutUiEnabled=false'));
+assert((await read('../../src/lib/liveCheckoutFlags.ts')).includes('checkoutUiEnabled=publicCatalogUiEnabled'));
 assert((await read('../../src/App.tsx')).includes('checkoutReviewEnabled||checkoutUiEnabled?<P.LiveCheckoutReview />:<PaymentUnavailable />'));
 console.log('PASS '+(n+7)+' checkout lock and guidance checks; all 20 plan prices, no checkout network requests.');

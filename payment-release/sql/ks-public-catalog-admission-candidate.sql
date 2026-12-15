@@ -36,13 +36,83 @@ create table ks_auto_execution_gateway.public_checkout_holds (
   cost_units bigint not null check (cost_units between 1 and 47000000),
   held_at timestamptz not null default clock_timestamp(),
   primary key(user_id,request_id),
-  unique(user_id),
   foreign key(user_id,request_id) references public.ks_live_checkout_requests(user_id,request_id) on delete restrict,
   foreign key(package_id,package_fingerprint,cost_units)
     references ks_auto_execution_gateway.verified_package_catalog(package_id,fingerprint,cost_units) on delete restrict
 );
 alter table ks_auto_execution_gateway.public_checkout_holds enable row level security;
 revoke all on table ks_auto_execution_gateway.public_checkout_holds from public,anon,authenticated,service_role,ks_auto_order_worker;
+
+-- A release is append-only evidence, not deletion or a time-based timeout.
+-- Only the server's Stripe read adapter can attest terminal unpaid evidence.
+create table ks_auto_execution_gateway.public_checkout_releases (
+ user_id uuid not null,request_id uuid not null,checkout_session_id text not null unique,
+ verified_at timestamptz not null, released_at timestamptz not null default clock_timestamp(),
+ reason text not null check(reason='stripe_expired_unpaid_without_payment_intent'),
+ primary key(user_id,request_id),
+ foreign key(user_id,request_id) references ks_auto_execution_gateway.public_checkout_holds(user_id,request_id) on delete restrict
+);
+alter table ks_auto_execution_gateway.public_checkout_releases enable row level security;
+revoke all on table ks_auto_execution_gateway.public_checkout_releases from public,anon,authenticated,service_role,ks_auto_order_worker;
+
+-- The server only calls this after verified customer identity. The response
+-- remains server-side. Limit to three expired bound holds on each checkout.
+-- Include the caller's own previously released request for a safe UI retry.
+create function public.ks_public_checkout_recovery_candidates(p_user_id uuid,p_request_id uuid)
+returns jsonb language sql security definer set search_path='' as $$
+ select jsonb_build_object('released',(
+   select jsonb_build_object('request_id',x.request_id,'checkout_session_id',x.checkout_session_id)
+   from ks_auto_execution_gateway.public_checkout_releases x where (x.user_id,x.request_id)=(p_user_id,p_request_id)
+ ),'candidates',coalesce((
+   select jsonb_agg(to_jsonb(c)) from (
+    select r.user_id,r.request_id,r.checkout_session_id,r.tier,r.connections,r.duration_days,r.amount_cents,
+      r.customer_email,r.created_epoch,r.expires_epoch
+    from ks_auto_execution_gateway.public_checkout_holds h
+    join public.ks_live_checkout_requests r using(user_id,request_id)
+    where r.livemode and r.kind='new_service' and r.binding_version=1
+      and r.checkout_session_id is not null and r.bound_at is not null
+      and r.expires_epoch<=extract(epoch from clock_timestamp())
+      and not exists(select 1 from ks_auto_execution_gateway.public_checkout_releases x where (x.user_id,x.request_id)=(h.user_id,h.request_id))
+      and not exists(select 1 from public.ks_payment_receipts x where x.checkout_session_id=r.checkout_session_id)
+      and not exists(select 1 from public.ks_setup_order_queue x where x.checkout_session_id=r.checkout_session_id)
+      and not exists(select 1 from ks_auto_execution_gateway.claims x where x.checkout_session_id=r.checkout_session_id)
+      and not exists(select 1 from public.ks_live_provisioning_attempts x where x.checkout_session_id=r.checkout_session_id)
+    order by (r.user_id=p_user_id) desc,r.expires_epoch,r.checkout_session_id limit 3
+   ) c
+ ),'[]'::jsonb));
+$$;
+revoke all on function public.ks_public_checkout_recovery_candidates(uuid,uuid) from public,anon,authenticated,service_role,ks_auto_order_worker;
+
+create function public.ks_release_expired_public_checkout(p_user_id uuid,p_request_id uuid,p_session_id text,p_verified_at timestamptz)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare r public.ks_live_checkout_requests%rowtype;h ks_auto_execution_gateway.public_checkout_holds%rowtype; t timestamptz;
+begin
+ if current_setting('transaction_isolation')<>'read committed' then raise exception 'checkout_recovery_denied';end if;
+ -- Same profile -> policy lock order as admission. Recheck all durable state.
+ perform 1 from public.profiles where id=p_user_id for update;
+ if not found then raise exception 'checkout_recovery_denied';end if;
+ select * into h from ks_auto_execution_gateway.public_checkout_holds where (user_id,request_id)=(p_user_id,p_request_id);
+ if not found then raise exception 'checkout_recovery_denied';end if;
+ perform 1 from ks_auto_execution_gateway.dispatch_policy where reseller_id=h.reseller_id for update;
+ if not found then raise exception 'checkout_recovery_denied';end if;
+ select * into r from public.ks_live_checkout_requests where (user_id,request_id)=(p_user_id,p_request_id) for update;
+ t:=clock_timestamp();
+ if not found or r.checkout_session_id is distinct from p_session_id or p_session_id is null
+   or r.livemode is distinct from true or r.binding_version is distinct from 1 or r.kind is distinct from 'new_service'
+   or r.bound_at is null or r.expires_epoch>extract(epoch from t)
+   or p_verified_at is null or p_verified_at>t or p_verified_at<t-interval '30 seconds'
+   or r.expires_epoch>extract(epoch from p_verified_at)
+   or exists(select 1 from public.ks_payment_receipts x where x.checkout_session_id=p_session_id)
+   or exists(select 1 from public.ks_setup_order_queue x where x.checkout_session_id=p_session_id)
+   or exists(select 1 from ks_auto_execution_gateway.claims x where x.checkout_session_id=p_session_id)
+   or exists(select 1 from public.ks_live_provisioning_attempts x where x.checkout_session_id=p_session_id)
+ then raise exception 'checkout_recovery_denied';end if;
+ insert into ks_auto_execution_gateway.public_checkout_releases(user_id,request_id,checkout_session_id,verified_at,reason)
+ values(p_user_id,p_request_id,p_session_id,p_verified_at,'stripe_expired_unpaid_without_payment_intent')
+ on conflict(user_id,request_id) do nothing;
+ return jsonb_build_object('request_id',p_request_id,'checkout_session_id',p_session_id);
+end $$;
+revoke all on function public.ks_release_expired_public_checkout(uuid,uuid,text,timestamptz) from public,anon,authenticated,service_role,ks_auto_order_worker;
 
 -- Return only an exact owner-approved selection, and only under a current
 -- public policy sponsored by the configured confirmed administrator.
@@ -92,6 +162,7 @@ language sql set search_path='' as $$
    join public.ks_live_checkout_requests r using(user_id,request_id)
    where h.reseller_id=p_reseller
      and (h.user_id,h.request_id) is distinct from (p_exclude_owner,p_exclude_request)
+     and not exists(select 1 from ks_auto_execution_gateway.public_checkout_releases x where (x.user_id,x.request_id)=(h.user_id,h.request_id))
      and not exists(
        select 1 from ks_auto_execution_gateway.claims c
        join ks_auto_execution_gateway.dispatch_ledger l using(claim_id)
@@ -111,7 +182,7 @@ revoke all on function ks_auto_execution_gateway.public_catalog_budget(text,uuid
 
 -- Reuse the exact pre-existing customer restrictions, except the designated
 -- one-customer pilot gate. All prior service, CRM links, trials and receipts
--- remain disqualifying. One immutable request per owner, exact retry only.
+-- remain disqualifying. Exact retry only unless prior hold was definitively released.
 create function ks_auto_execution_gateway.assert_public_new_owner(p_owner uuid,p_request uuid,p_email text)
 returns void language plpgsql set search_path='' as $$
 declare p public.profiles%rowtype;
@@ -125,7 +196,9 @@ begin
  or public.ks_assert_preview_new_customer(p_owner) is distinct from true
  or exists(select 1 from public.ks_crm_portal_links where user_id=p_owner)
  or exists(select 1 from public.ks_payment_receipts where user_id=p_owner and livemode)
- or exists(select 1 from public.ks_live_checkout_requests where user_id=p_owner and request_id<>p_request)
+ or exists(select 1 from ks_auto_execution_gateway.public_checkout_releases where user_id=p_owner and request_id=p_request)
+ or exists(select 1 from public.ks_live_checkout_requests r where r.user_id=p_owner and r.request_id<>p_request
+   and not exists(select 1 from ks_auto_execution_gateway.public_checkout_releases x where (x.user_id,x.request_id)=(r.user_id,r.request_id)))
  then raise exception 'new_service_checkout_requires_review';end if;
 end $$;
 revoke all on function ks_auto_execution_gateway.assert_public_new_owner(uuid,uuid,text) from public,anon,authenticated,service_role,ks_auto_order_worker;

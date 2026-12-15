@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {pilotUiActive,livePilotUiEnabled,pilotOrder} from '../../_shared/ks-pilot-ui.js';
+import {pilotUiActive,livePilotUiEnabled,pilotOrder,publicCatalogUiActive,publicCatalogUiEnabled} from '../../_shared/ks-pilot-ui.js';
 import {checkedNewOrder} from '../../src/lib/liveCheckoutClient.js';
 import {readFile} from 'node:fs/promises';
 assert.equal(livePilotUiEnabled,false);
@@ -15,3 +15,11 @@ console.log('PASS separate pilot route uses fixed order and explicit customer co
 const app=await readFile(new URL('../../src/App.tsx',import.meta.url),'utf8');
 assert(app.includes('checkoutReviewEnabled||checkoutUiEnabled?<P.LiveCheckoutReview />:<PaymentUnavailable />'));assert(app.includes('checkoutReviewEnabled||pilotCheckoutUiEnabled?<P.LiveCheckoutReview pilot />:<PaymentUnavailable />'));
 console.log('PASS general purchase route remains separately locked');
+
+assert.equal(publicCatalogUiEnabled,false);
+const pub={PROD:true,MODE:'production',VITE_KS_PUBLIC_CATALOG_UI:'1'};
+assert.equal(publicCatalogUiActive(pub),true);
+assert.equal(pilotUiActive(pub),false);
+for(const patch of [{PROD:false},{MODE:'development'},{VITE_KS_PUBLIC_CATALOG_UI:'0'},{VITE_KS_LIVE_PILOT_UI:'1'},{VITE_KS_CHECKOUT_SCREEN_REVIEW:'1'}])assert.equal(publicCatalogUiActive({...pub,...patch}),false);
+assert.equal(pilotUiActive({...production,VITE_KS_PUBLIC_CATALOG_UI:'1'}),false);
+console.log('PASS public new-service UI is separately gated, denies preview and mutual pilot activation');

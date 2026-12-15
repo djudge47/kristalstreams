@@ -2,22 +2,24 @@
 // server's read-only provider adapter, never copied from browser checkout data.
 import {buildPaidPlanMapping,validateMappedPackage} from '../../_server/ks-roomba-plan-mapping.js';
 import {creditUnits} from '../../_server/ks-paid-approval.js';
+import {recoverPublicCheckout} from './ks-public-checkout-recovery.js';
 import {automaticProductionEnabled} from './ks-live-worker-contract.js';
 export function publicCheckoutRequested(env={}){
- return env.KS_PUBLIC_CATALOG_POLICY_ENABLED==='true'||env.KS_PUBLIC_CHECKOUT_ENABLED==='true';
+ return env.KS_PUBLIC_CATALOG_POLICY_ENABLED==='true'||env.KS_PUBLIC_CHECKOUT_ENABLED==='true'||env.VITE_KS_PUBLIC_CATALOG_UI==='1';
 }
 export function publicCheckoutEnabled(env={}){
  return publicCheckoutRequested(env)&&automaticProductionEnabled(env)
    &&env.KS_PUBLIC_CATALOG_POLICY_ENABLED==='true'
    &&env.KS_PUBLIC_CHECKOUT_ENABLED==='true'
    &&env.KS_PUBLIC_CATALOG_DAILY_UNITS==='47000000'
+   &&env.VITE_KS_PUBLIC_CATALOG_UI==='1'&&env.VITE_KS_LIVE_PILOT_UI!=='1'
    &&env.KS_LIVE_CUSTOMER_ADMISSION_ENABLED==='true';
 }
 const defaultReadProvider=async env=>{
  const {createLiveProviderReadAdapter}=await import('./ks-live-provider-read.js');
  return createLiveProviderReadAdapter({env:{...env,KS_LIVE_PROVIDER_WRITE_ENABLED:'false'}});
 };
-export function createPublicCheckoutAdmission({env={},admin,providerFactory=defaultReadProvider,now=Date.now}={}){
+export function createPublicCheckoutAdmission({env={},admin,stripe,providerFactory=defaultReadProvider,now=Date.now}={}){
  return {async rpc(name,args){
    if(!publicCheckoutEnabled(env))throw Error('public_checkout_locked');
    if(name==='ks_bind_live_checkout_request'){
@@ -29,6 +31,7 @@ export function createPublicCheckoutAdmission({env={},admin,providerFactory=defa
    if(Object.keys(args).sort().join(',')!==allowed.sort().join(','))throw Error('public_checkout_denied');
    // createBoundCheckout already verified the nonanonymous customer's
    // confirmed identity and exact retail price before invoking this RPC.
+   await recoverPublicCheckout({admin,stripe,userId:args.p_user_id,requestId:args.p_request_id,now});
    const provider=await providerFactory(env);
    const snap=await provider.snapshot();
    const current=now();

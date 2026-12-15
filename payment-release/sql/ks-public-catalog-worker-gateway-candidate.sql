@@ -25,6 +25,7 @@ language sql set search_path='' as $$
  join public.ks_live_checkout_requests r using(user_id,request_id)
  cross join lateral ks_auto_execution_gateway.public_catalog_package(h.reseller_id,h.policy_revision,r.tier,r.connections) v
  where r.checkout_session_id=p_session and r.livemode and r.binding_version=1 and r.kind='new_service'
+ and not exists(select 1 from ks_auto_execution_gateway.public_checkout_releases x where (x.user_id,x.request_id)=(h.user_id,h.request_id))
  and (h.package_id,h.package_fingerprint,h.cost_units)=(v.package_id,v.fingerprint,v.cost_units)
  and r.amount_cents=v.price_cents and r.currency='usd'
  and r.duration_days=case v.months when 1 then 30 when 3 then 90 when 6 then 180 when 12 then 365 end;

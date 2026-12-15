@@ -49,3 +49,14 @@ export function completeCheckoutAttempt(storage: Store, reference: string) {
     } catch { /* Leave malformed records for explicit review. */ }
   }
 }
+
+
+// Only an authenticated, exact server-confirmed expired/unpaid checkout may
+// clear its matching request. Never generate or submit a new one automatically.
+export function resetExpiredCheckoutAttempt(storage: Store, key: string, requestId: string, reference: string) {
+  const raw = storage.getItem(key);
+  if (!key.startsWith(livePrefix) || raw === null || !uuid(requestId) || !/^cs_live_[A-Za-z0-9]+$/.test(reference)) throw Error('Checkout needs review.');
+  const saved = JSON.parse(raw) as Attempt;
+  if (saved.requestId !== requestId || (saved.reference !== undefined && saved.reference !== reference)) throw Error('Checkout needs review.');
+  storage.removeItem(key);
+}
