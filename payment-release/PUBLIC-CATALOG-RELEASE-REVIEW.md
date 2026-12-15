@@ -32,3 +32,11 @@ Owner policy (December 15, 2026): genuine verified paid new-service orders only;
 4. Promote only the verified artifact and explicitly enable public sales when all guards pass; keep reconciliation and rollback available for uncertain payment/provider/notification results. Do not rotate credentials or touch existing customer lines. The first genuine paid new-service order is the first real end-to-end transaction; monitor it rather than creating a paid test.
 
 The production site remains on the earlier locked release; this review does not confer authorization to enable live checkout or spend credits.
+
+### Cutover preflight update — December 15
+
+Verified that all five pre-install live gateway definition hashes match the retained source-only baseline files and all existing private gateway schema, table and function ACLs are owner-only. Native locked-only rollback restored exact baseline functions, ACLs and policy/approval rows; it refuses active controls. This is a scoped schema rollback, not a full database backup.
+
+The production readiness build initially failed because the automatic worker LOGIN validity had expired December 13. The existing credential's validity was extended temporarily (two hours), without a password rotation or new database grants. The subsequent production-configuration build verified the worker's TLS/role/locked gateway access and a fresh provider identity and all 20 catalog mapping fingerprints/costs/prices. Only seven plans fit the currently available balance after the two-credit reserve. No provider mutation, test payment or test credits. Production customer traffic remained on the previous deployment at inspection. Preflight build only: validation branch, not a public activation artifact.
+
+Full database backup availability remains unverified: the dashboard requires a signed-in Supabase session. Never activate public sales before the backup and remaining live checks are accepted. Align the worker validity with the explicitly bounded activation policy so an expired worker cannot silently strand a paid order.

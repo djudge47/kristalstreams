@@ -19,3 +19,10 @@ To generate the reviewed locked-only installation SQL for inspection:
 node assemble-locked-install.mjs > locked-install-review.sql
 ```
 The assembler emits the three candidate files with their SHA-256 hashes in one transaction with bounded lock/statement timeouts. It does not connect to a DB or execute SQL. Live deployment and policy activation require separate authorization, current live preflight and an approved rollback.
+
+For the never-activated, empty-hold installation only, verify the exact baseline gateway definitions against the live function hashes and run:
+```sh
+node native-rollback.mjs
+node assemble-locked-rollback.mjs > locked-rollback-review.sql
+```
+The rollback assembler does not execute SQL. The rollback refuses any active admission/dispatch control, public-policy revision, captured hold or unresolved live order. Native testing verifies restoration of functions, ACLs, policy and approval rows from the fixture. Do not run it after admitting real orders; use admission/dispatch emergency locks and reconcile accepted orders instead.

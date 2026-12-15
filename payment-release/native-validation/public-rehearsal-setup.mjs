@@ -1,6 +1,6 @@
 import {readFile} from 'node:fs/promises';
 import {assembleLockedInstall} from './assemble-locked-install.mjs';
-export async function prepare({db,uid,admin,revision,packages,mapping}){
+export async function prepare({db,uid,admin,revision,packages,mapping,beforeInstall}){
 const read=s=>readFile(new URL('../sql/'+s,import.meta.url),'utf8');
 const q=async(s,args=[])=>(await db.query(s,args)).rows;
 const oldTables=['ks_preview_reseller_dispatches','ks_setup_review_reseller_slots','ks_crm_renewal_reseller_slots','ks_crm_live_renewal_reseller_slots','ks_crm_order_renewal_reseller_slots','ks_paid_renewal_send_reseller_slots'];
@@ -59,6 +59,7 @@ for(const t of oldTables)await db.exec('create trigger old_exclusion before inse
  grant update(fulfillment_status) on public.ks_setup_order_queue to service_role;
  grant select(id,email,email_confirmed_at,is_anonymous,banned_until) on auth.users to service_role;
  `);
+ if(beforeInstall)await beforeInstall(db);
  await db.exec(await assembleLockedInstall());
  return {q};
 }
