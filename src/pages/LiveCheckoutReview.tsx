@@ -16,14 +16,14 @@ export default function LiveCheckoutReview({pilot=false}:{pilot?:boolean}){
  return <main className="min-h-screen bg-dark-300 px-4 py-16 text-white"><section className="mx-auto max-w-xl rounded-2xl border border-white/10 bg-dark-100 p-6 md:p-9">
  <Link to="/pricing" className="text-gray-300 underline">Back to plans</Link>
  <h1 className="mt-6 text-3xl font-bold">{pilot?'Restricted purchase pilot':'Review your order'}</h1>
- {pilot&&<p className="mt-3 text-gray-300">Only the designated test account may purchase this fixed Bronze order. All other purchases are locked.</p>}
- {!enabled&&<p className="mt-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-amber-200">Checkout preview — payments are disabled. No charges or streaming accounts will be created.</p>}
+ {pilot&&<p className="mt-3 text-gray-300">Only the designated account may purchase this fixed Bronze order. All other purchases are unavailable through this route.</p>}
+ {!enabled&&<p className="mt-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-amber-200">Online purchasing is temporarily unavailable. This page cannot take payment. Contact support for help arranging service.</p>}
  {order?<><div className="mt-6 space-y-3 rounded-xl border border-white/10 p-5"><p className="text-xl font-semibold capitalize">{order.plan} plan</p><p>Billing: {order.interval}</p><p>Connections: {order.connections}</p><p className="border-t border-white/10 pt-4 text-2xl font-bold">Total: USD ${order.price.toFixed(2)}</p></div>
- <label className="mt-6 flex gap-3"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)} disabled={busy}/><span>This is a new streaming service. I do not have an existing subscription or trial to renew or upgrade.</span></label>
+ {enabled&&<label className="mt-6 flex gap-3"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)} disabled={busy}/><span>This is a new streaming service. I do not have an existing subscription or trial to renew or upgrade.</span></label>}
  <p className="mt-4 text-sm text-gray-300">Existing customers: <Link to="/support" className="underline">contact support for renewal or upgrade.</Link> Sign in with a confirmed website account before checkout.</p>
  {error&&<p role="alert" className="mt-4 text-red-300">{error}</p>}
- <button type="button" disabled={!enabled||!confirmed||busy} onClick={pay} className="mt-6 w-full rounded-xl bg-primary p-4 font-semibold disabled:cursor-not-allowed disabled:opacity-50">{busy?'Opening checkout…':enabled?'Continue to secure Stripe payment':'Secure checkout — locked'}</button>
- <p className="mt-4 text-sm text-gray-400">Payment is handled by Stripe. Service setup occurs only after verification. Do not pay again for an existing order.</p></>:<p className="mt-6">Choose a valid plan and connection count on the pricing page.</p>}
+ {enabled?<button type="button" disabled={!enabled||!confirmed||busy} onClick={pay} className="mt-6 w-full rounded-xl bg-primary p-4 font-semibold disabled:cursor-not-allowed disabled:opacity-50">{busy?'Opening checkout…':enabled?'Continue to secure Stripe payment':'Secure checkout unavailable'}</button>:<Link to="/support" state={{scrollToContact:true}} className="mt-6 block w-full rounded-xl bg-primary p-4 text-center font-semibold">Contact support about this plan</Link>}
+ <p className="mt-4 text-sm text-gray-400">{enabled?"Payment is handled by Stripe. Service setup occurs only after verification. ":"No payment can be submitted here. "}Do not pay again for an existing order.</p></>:<p className="mt-6">Choose a valid plan and connection count on the pricing page.</p>}
  <Link to="/login" className="mt-6 block underline">Sign in to your website account</Link>
  </section></main>;
 }
