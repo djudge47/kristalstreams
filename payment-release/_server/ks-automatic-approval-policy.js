@@ -16,11 +16,11 @@ const publicScope='public_catalog_v1';
 // Preserve the original pilot path. Public scope needs matching explicit
 // configuration and private, sponsor-bound database approval; no amount default.
 export function publicCatalogPolicyEnabled(env={},policy){
-  if(policy?.scope!==publicScope)return true;
+  if(policy?.scope!==publicScope)return env.KS_PUBLIC_CATALOG_POLICY_ENABLED!=='true';
   return env.KS_PUBLIC_CATALOG_POLICY_ENABLED==='true'&&
     typeof env.KS_PUBLIC_CATALOG_DAILY_UNITS==='string'&&
     /^[1-9][0-9]{0,12}$/.test(env.KS_PUBLIC_CATALOG_DAILY_UNITS)&&
-    policy.maxDailyUnits===env.KS_PUBLIC_CATALOG_DAILY_UNITS;
+    env.KS_PUBLIC_CATALOG_DAILY_UNITS==='47000000'&&policy.maxDailyUnits===env.KS_PUBLIC_CATALOG_DAILY_UNITS;
 }
 export function evaluateAutomaticApproval(input={}) {
   const deny=reason=>({eligibleForReservation:false,mayDispatch:false,reason});
@@ -34,7 +34,7 @@ export function evaluateAutomaticApproval(input={}) {
   const publicCatalog=scope===publicScope;
   if(scope!==undefined&&scope!=='designated_bronze_v1'&&!publicCatalog)return deny('unknown_policy_scope');
   // The owner-approved public policy cannot loosen the reserve or order-count ceiling.
-  if(publicCatalog&&(BigInt(p.maxOrderUnits)>47n*unit||BigInt(p.minimumReserveUnits)<2n*unit||p.maxDailyOrders>3))return deny('invalid_public_policy');
+  if(publicCatalog&&(BigInt(p.maxOrderUnits)>47n*unit||BigInt(p.maxDailyUnits)!==47n*unit||BigInt(p.minimumReserveUnits)<2n*unit||p.maxDailyOrders>3))return deny('invalid_public_policy');
   const uuid=x=>typeof x==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(x);
   if(s?.livemode!==true||s?.settlementVerified!==true||s?.refunded!==false||s?.disputed!==false||s?.receiptRecorded!==true||s?.orderState!=='awaiting_activation'||s?.purchaseKind!=='new_service'||s?.currency!=='usd'||!uuid(s.ownerId)||!/^cs_live_[A-Za-z0-9]+$/.test(s.sessionId||'')||!/^pi_[A-Za-z0-9]+$/.test(s.paymentIntentId||''))return deny('payment_ineligible');
   if(typeof s.tier!=='string'||!Object.hasOwn(retailPlans,s.tier)||!Number.isInteger(s.connections)||s.connections<1||s.connections>5)return deny('payment_ineligible');
