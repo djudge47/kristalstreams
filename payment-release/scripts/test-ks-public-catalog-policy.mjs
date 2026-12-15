@@ -53,5 +53,5 @@ mutate('daily cap crossed by one microcredit denied',x=>x.budget.reservedAndSpen
 mutate('daily order count reached denied',x=>x.budget.reservedAndSpentOrders=3,'daily_budget_exceeded');
 mutate('daily cap missing denied',x=>delete x.policy.maxDailyUnits,'invalid_policy');
 check('public scope cannot start without separate configured flag and daily cap',()=>{const p=fixture().policy;assert.equal(publicCatalogPolicyEnabled({},p),false);assert.equal(publicCatalogPolicyEnabled({KS_PUBLIC_CATALOG_POLICY_ENABLED:'true'},p),false);assert.equal(publicCatalogPolicyEnabled({KS_PUBLIC_CATALOG_POLICY_ENABLED:'true',KS_PUBLIC_CATALOG_DAILY_UNITS:'3000000'},p),false);assert.equal(publicCatalogPolicyEnabled({KS_PUBLIC_CATALOG_POLICY_ENABLED:'true',KS_PUBLIC_CATALOG_DAILY_UNITS:p.maxDailyUnits},p),true);});
-check('existing pilot config remains independent',()=>assert.equal(publicCatalogPolicyEnabled({},{}),true));
+check('existing pilot config remains independent',()=>{assert.equal(publicCatalogPolicyEnabled({},{}),true);assert.equal(publicCatalogPolicyEnabled({KS_PUBLIC_CATALOG_POLICY_ENABLED:'true'},{}),false);});
 console.log('PASS '+count+' public catalog policy checks; synthetic data, no provider, database, Stripe or email calls.');
