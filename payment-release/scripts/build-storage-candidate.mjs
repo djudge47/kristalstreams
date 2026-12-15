@@ -6,7 +6,7 @@ if(JSON.parse(await readFile('package.json','utf8')).dependencies?.pg!=='8.16.3'
 const phase=pilotReleasePhase(process.env);
 console.log('Verified release phase: '+phase);
 // Verify actual production credentials in the normal release build, not a separate deployment.
-if(process.env.VERCEL_ENV==='production'&&['locked','receipt'].includes(phase)){
+if(process.env.VERCEL_ENV==='production'&&['locked','receipt','automatic'].includes(phase)){
  const {default:pg}=await import('pg');
  const password=process.env.KS_AUTO_WORKER_DB_PASSWORD,ca=Buffer.from(process.env.KS_LIVE_WORKER_DB_CA_B64||'','base64').toString('utf8');
  if(!/^[a-f0-9]{96}$/.test(password)||!ca.includes('-----BEGIN CERTIFICATE-----'))throw Error('Automatic worker credential configuration invalid');
@@ -15,27 +15,32 @@ if(process.env.VERCEL_ENV==='production'&&['locked','receipt'].includes(phase)){
   await client.connect();
   if(client.connection?.stream?.encrypted!==true||client.connection?.stream?.authorized!==true)throw Error();
   await client.query('begin read only');
-  const {rows:[v]}=await client.query("select current_user as role,session_user as session_role,current_database() as db,current_setting('transaction_read_only') as read_only,has_schema_privilege(current_user,'ks_auto_execution_gateway','USAGE,CREATE') as gateway,has_table_privilege(current_user,'public.ks_payment_receipts','SELECT,INSERT,UPDATE,DELETE') as receipts");
-  if(v?.role!=='ks_auto_order_worker'||v.session_role!==v.role||v.db!=='postgres'||v.read_only!=='on'||v.gateway!==false||v.receipts!==false)throw Error();
+  const {rows:[v]}=await client.query("select current_user as role,session_user as session_role,current_database() as db,current_setting('transaction_read_only') as read_only,has_schema_privilege(current_user,'ks_auto_execution_gateway','USAGE') as gateway,has_schema_privilege(current_user,'ks_auto_execution_gateway','CREATE') as create_schema,has_table_privilege(current_user,'public.ks_payment_receipts','SELECT,INSERT,UPDATE,DELETE') as receipts,(select count(*)::int from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='ks_auto_execution_gateway' and has_function_privilege(current_user,p.oid,'EXECUTE')) as gateway_functions,(select count(*)::int from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='ks_auto_execution_gateway' and c.relkind in ('r','p','v','m') and has_table_privilege(current_user,c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE')) as private_tables");
+  if(v?.role!=='ks_auto_order_worker'||v.session_role!==v.role||v.db!=='postgres'||v.read_only!=='on'||v.gateway!==(phase==='automatic')||v.create_schema!==false||v.gateway_functions!==(phase==='automatic'?5:0)||v.private_tables!==0||v.receipts!==false)throw Error();
   await client.query('rollback');
-  console.log('PASS: Production build worker credential, verified TLS, identity and locked access; no writes');
+  console.log('PASS: Production build worker credential, verified TLS, identity and exact restricted gateway privileges; no writes');
  }catch{throw Error('Production build worker connection verification failed');}
  finally{await client.end().catch(()=>{});}
 }
-// Read-only package verification for the approved Bronze policy. Never invoke a write adapter.
-if(process.env.VERCEL_ENV==='production'&&phase==='receipt'){
- try{
-  const {createLiveProviderReadAdapter}=await import('../_server/ks-live-provider-read.js');
-  const {buildPaidPlanMapping,validateMappedPackage}=await import('../../_server/ks-roomba-plan-mapping.js');
-  const {creditUnits}=await import('../../_server/ks-paid-approval.js');
-  const snap=await createLiveProviderReadAdapter({env:process.env}).snapshot();
-  const mapping=buildPaidPlanMapping({schemaVersion:1,readOnly:true,checkedAt:new Date(snap.checkedAt).toISOString(),packages:snap.packages});
-  const entry=mapping.entries.find(x=>x.tier==='bronze'&&x.connections===1);
-  const pkg=validateMappedPackage(entry,snap.packages.find(x=>x.id===entry?.provider.id));
-  if(creditUnits(pkg.credits)!==1000000n||creditUnits(snap.account.credits)<3000000n||pkg.duration.count!==1||pkg.maxConnections!==1)throw Error();
-  console.log('PASS: Bronze policy read-only verification '+JSON.stringify({resellerId:snap.account.id,packageId:pkg.id,packageFingerprint:entry.provider.fingerprint,costUnits:'1000000',dailyUnits:'3000000',reserveUnits:'2000000',maxDailyOrders:3,balanceSufficient:true}));
- }catch{throw Error('Approved Bronze policy catalog or balance requires review');}
-}
+// Public catalog cutover: production credentials, no provider writes or test payments.
+if(process.env.VERCEL_ENV==='production'&&['receipt','automatic'].includes(phase))try{
+ const {createHash}=await import('node:crypto');
+ const {createLiveProviderReadAdapter}=await import('../_server/ks-live-provider-read.js');
+ const {buildPaidPlanMapping,validateMappedPackage}=await import('../../_server/ks-roomba-plan-mapping.js');
+ const {creditUnits}=await import('../../_server/ks-paid-approval.js');
+ const snap=await createLiveProviderReadAdapter({env:{...process.env,KS_LIVE_PROVIDER_WRITE_ENABLED:'false'}}).snapshot();
+ const mapping=buildPaidPlanMapping({schemaVersion:1,readOnly:true,checkedAt:new Date(snap.checkedAt).toISOString(),packages:snap.packages});
+ const values=mapping.entries.map(entry=>{
+   const pkg=validateMappedPackage(entry,snap.packages.find(p=>p.id===entry.provider.id));
+   return [entry.tier,entry.connections,pkg.id,entry.provider.fingerprint,String(creditUnits(pkg.credits)),entry.customerPriceCents];
+ }).sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:a[1]-b[1]);
+ const balance=creditUnits(snap.account.credits);
+ const proof=createHash('sha256').update(JSON.stringify([String(snap.account.id),values])).digest('hex');
+ if(values.length!==20||proof!=='ff99e7fe921e779daac5b83d1dc4eff27cfce2b51da716711dc48077dff35e04')throw Error('Catalog or reseller mismatch');
+ const availablePlans=values.filter(p=>balance>=BigInt(p[4])+2000000n).length;
+ if(!availablePlans)throw Error('No affordable plan preserves reserve');
+ console.log('PASS: Fresh production provider identity and 20/20 exact reviewed catalog mappings; ' + availablePlans + '/20 currently affordable after two-credit reserve; no provider writes.');
+}catch{throw Error('Public catalog read-only cutover preflight failed; no provider write dispatched');}
 // Fixture processes receive only execution essentials, never real credentials or activation switches.
 const testEnv=Object.fromEntries(Object.entries(process.env).filter(([key])=>['PATH','Path','SystemRoot','SYSTEMROOT','HOME','USERPROFILE','TMP','TEMP','TMPDIR','LANG','LC_ALL','NODE_ENV','TZ'].includes(key)));
 testEnv.VERCEL_ENV='preview';testEnv.KS_LIVE_PAYMENTS_ENABLED='false';testEnv.KS_LIVE_RUNTIME_ENABLED='false';
