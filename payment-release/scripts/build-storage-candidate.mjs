@@ -22,20 +22,26 @@ if(process.env.VERCEL_ENV==='production'&&['locked','receipt'].includes(phase)){
  }catch{throw Error('Production build worker connection verification failed');}
  finally{await client.end().catch(()=>{});}
 }
-// Read-only package verification for the approved Bronze policy. Never invoke a write adapter.
-if(process.env.VERCEL_ENV==='production'&&phase==='receipt'){
- try{
-  const {createLiveProviderReadAdapter}=await import('../_server/ks-live-provider-read.js');
-  const {buildPaidPlanMapping,validateMappedPackage}=await import('../../_server/ks-roomba-plan-mapping.js');
-  const {creditUnits}=await import('../../_server/ks-paid-approval.js');
-  const snap=await createLiveProviderReadAdapter({env:process.env}).snapshot();
-  const mapping=buildPaidPlanMapping({schemaVersion:1,readOnly:true,checkedAt:new Date(snap.checkedAt).toISOString(),packages:snap.packages});
-  const entry=mapping.entries.find(x=>x.tier==='bronze'&&x.connections===1);
-  const pkg=validateMappedPackage(entry,snap.packages.find(x=>x.id===entry?.provider.id));
-  if(creditUnits(pkg.credits)!==1000000n||creditUnits(snap.account.credits)<3000000n||pkg.duration.count!==1||pkg.maxConnections!==1)throw Error();
-  console.log('PASS: Bronze policy read-only verification '+JSON.stringify({resellerId:snap.account.id,packageId:pkg.id,packageFingerprint:entry.provider.fingerprint,costUnits:'1000000',dailyUnits:'3000000',reserveUnits:'2000000',maxDailyOrders:3,balanceSufficient:true}));
- }catch{throw Error('Approved Bronze policy catalog or balance requires review');}
-}
+// Cutover preflight branch only: production credentials, no provider writes or test payments.
+if(process.env.VERCEL_ENV!=='production'||phase!=='receipt')throw Error('Read-only cutover preflight requires receipt-phase production environment');
+try{
+ const {createHash}=await import('node:crypto');
+ const {createLiveProviderReadAdapter}=await import('../_server/ks-live-provider-read.js');
+ const {buildPaidPlanMapping,validateMappedPackage}=await import('../../_server/ks-roomba-plan-mapping.js');
+ const {creditUnits}=await import('../../_server/ks-paid-approval.js');
+ const snap=await createLiveProviderReadAdapter({env:process.env}).snapshot();
+ const mapping=buildPaidPlanMapping({schemaVersion:1,readOnly:true,checkedAt:new Date(snap.checkedAt).toISOString(),packages:snap.packages});
+ const values=mapping.entries.map(entry=>{
+   const pkg=validateMappedPackage(entry,snap.packages.find(p=>p.id===entry.provider.id));
+   return [entry.tier,entry.connections,pkg.id,entry.provider.fingerprint,String(creditUnits(pkg.credits)),entry.customerPriceCents];
+ }).sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:a[1]-b[1]);
+ const balance=creditUnits(snap.account.credits);
+ const proof=createHash('sha256').update(JSON.stringify([String(snap.account.id),values])).digest('hex');
+ if(values.length!==20||proof!=='ff99e7fe921e779daac5b83d1dc4eff27cfce2b51da716711dc48077dff35e04')throw Error('Catalog or reseller mismatch');
+ const availablePlans=values.filter(p=>balance>=BigInt(p[4])+2000000n).length;
+ if(!availablePlans)throw Error('No affordable plan preserves reserve');
+ console.log('PASS: Fresh production provider identity and 20/20 exact reviewed catalog mappings; ' + availablePlans + '/20 currently affordable after two-credit reserve; no provider writes.');
+}catch{throw Error('Public catalog read-only cutover preflight failed; no provider write dispatched');}
 // Fixture processes receive only execution essentials, never real credentials or activation switches.
 const testEnv=Object.fromEntries(Object.entries(process.env).filter(([key])=>['PATH','Path','SystemRoot','SYSTEMROOT','HOME','USERPROFILE','TMP','TEMP','TMPDIR','LANG','LC_ALL','NODE_ENV','TZ'].includes(key)));
 testEnv.VERCEL_ENV='preview';testEnv.KS_LIVE_PAYMENTS_ENABLED='false';testEnv.KS_LIVE_RUNTIME_ENABLED='false';
