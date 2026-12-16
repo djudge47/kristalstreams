@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Play, Info, Star } from 'lucide-react';
 
@@ -131,33 +131,97 @@ const content: Content[] = [
 const Hero: React.FC = () => {
   const navigate = useNavigate();
   const [currentContent, setCurrentContent] = useState<Content>(content[0]);
-  const [isTransitioning, setIsTransitioning] = useState(false);
-  const [previousContent, setPreviousContent] = useState<Content | null>(null);
+  const [incomingContent, setIncomingContent] = useState<Content | null>(null);
+  const [isFading, setIsFading] = useState(false);
+  const incomingLayerRef = useRef<HTMLDivElement>(null);
 
-  const handleNext = useCallback(() => {
-    if (isTransitioning) return;
-    setPreviousContent(currentContent);
-    setIsTransitioning(true);
-    setCurrentContent(prevContent => {
-      const currentIndex = content.findIndex(item => item.id === prevContent.id);
-      const nextIndex = (currentIndex + 1) % content.length;
-      return content[nextIndex];
-    });
-    setTimeout(() => setIsTransitioning(false), 500);
-  }, [currentContent, isTransitioning]);
+  // Never change the src of the visible image. Mount the next slide invisibly
+  // and decode it before allowing the new layer to fade in.
+  const requestSlide = useCallback((item: Content) => {
+    if (incomingContent || item.id === currentContent.id) return;
+    setIsFading(false);
+    setIncomingContent(item);
+  }, [currentContent.id, incomingContent]);
 
   useEffect(() => {
-    const interval = setInterval(handleNext, 8000);
-    return () => clearInterval(interval);
-  }, [handleNext]);
+    if (incomingContent) return;
+    const nextIndex = (content.findIndex(item => item.id === currentContent.id) + 1) % content.length;
+    const next = content[nextIndex];
+    const preload = new Image();
+    const desktop = window.matchMedia('(orientation: landscape), (min-width: 1024px)').matches;
+    preload.src = desktop ? next.image : next.poster;
+    const timer = window.setTimeout(() => requestSlide(next), 8000);
+    return () => window.clearTimeout(timer);
+  }, [currentContent.id, incomingContent, requestSlide]);
 
-  const handleDotClick = (index: number) => {
-    if (isTransitioning || currentContent.id === content[index].id) return;
-    setPreviousContent(currentContent);
-    setIsTransitioning(true);
-    setCurrentContent(content[index]);
-    setTimeout(() => setIsTransitioning(false), 500);
-  };
+  useEffect(() => {
+    if (!incomingContent) return;
+    const layer = incomingLayerRef.current;
+    if (!layer) return;
+    let cancelled = false;
+    let firstFrame = 0;
+    let secondFrame = 0;
+    const abort = window.setTimeout(() => {
+      if (!cancelled) {
+        cancelled = true;
+        setIncomingContent(null);
+        setIsFading(false);
+      }
+    }, 15000);
+
+    const prepare = async () => {
+      try {
+        const images = Array.from(layer.querySelectorAll('img'));
+        // Decode both variants so a resize or rotation cannot reveal an unloaded layer.
+        const results = await Promise.allSettled(images.map(image => image.decode()));
+        if (cancelled) return;
+        const visible = images.find(image => window.getComputedStyle(image).display !== 'none');
+        const visibleIndex = visible ? images.indexOf(visible) : -1;
+        if (visibleIndex < 0 || results[visibleIndex].status === 'rejected' || !visible?.naturalWidth) {
+          throw new Error('Incoming hero image unavailable');
+        }
+        window.clearTimeout(abort);
+        // Give the browser a fully transparent painted frame before changing opacity.
+        firstFrame = window.requestAnimationFrame(() => {
+          secondFrame = window.requestAnimationFrame(() => {
+            if (!cancelled) setIsFading(true);
+          });
+        });
+      } catch {
+        if (!cancelled) {
+          window.clearTimeout(abort);
+          setIncomingContent(null);
+          setIsFading(false);
+        }
+      }
+    };
+    void prepare();
+    return () => {
+      cancelled = true;
+      window.clearTimeout(abort);
+      window.cancelAnimationFrame(firstFrame);
+      window.cancelAnimationFrame(secondFrame);
+    };
+  }, [incomingContent]);
+
+  const finishTransition = useCallback(() => {
+    if (!incomingContent || !isFading) return;
+    // The keyed incoming layer is retained as the new current layer.
+    setCurrentContent(incomingContent);
+    setIncomingContent(null);
+    setIsFading(false);
+  }, [incomingContent, isFading]);
+
+  useEffect(() => {
+    if (!incomingContent || !isFading) return;
+    // Transitionend handles the normal path; the timer covers reduced motion
+    // and browsers that suspend transition events in background tabs.
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const timer = window.setTimeout(finishTransition, reducedMotion ? 0 : 1000);
+    return () => window.clearTimeout(timer);
+  }, [incomingContent, isFading, finishTransition]);
+
+  const handleDotClick = (index: number) => requestSlide(content[index]);
 
   const handleStartWatching = () => {
     navigate('/free-trial');
@@ -189,7 +253,6 @@ const Hero: React.FC = () => {
       '--hero-image-saturation': profile.saturation,
     } as React.CSSProperties;
   };
-  const heroImageStyle = imageStyleFor(currentContent);
 
   return (
     <section className="relative mt-16 flex h-[82vh] w-full items-end overflow-hidden sm:h-[85vh] sm:items-center">
@@ -199,6 +262,12 @@ const Hero: React.FC = () => {
         .hero-mobile-poster {
           filter: saturate(var(--hero-image-saturation, 1)) brightness(var(--hero-image-brightness, 1));
           image-rendering: auto;
+        }
+
+        .hero-slide-layer { opacity: 1; }
+        .hero-slide-layer[data-hero-state="incoming"] { transition: opacity 650ms ease-in-out; }
+        @media (prefers-reduced-motion: reduce) {
+          .hero-slide-layer[data-hero-state="incoming"] { transition: none; }
         }
 
         .hero-cinematic-overlay {
@@ -241,47 +310,45 @@ const Hero: React.FC = () => {
       `}</style>
       <div className="absolute inset-0">
         <div className="relative h-full w-full">
-          {previousContent && (
-            <React.Fragment>
-              <img
-                src={previousContent.poster}
-                alt=""
-                aria-hidden="true"
-                className="hero-mobile-poster absolute inset-0 h-full w-full object-cover sm:hidden"
-                style={imageStyleFor(previousContent)}
-              />
-              <img
-                src={previousContent.image}
-                alt=""
-                aria-hidden="true"
-                className="hero-desktop-image absolute inset-0 hidden h-full w-full object-cover sm:block"
-                style={imageStyleFor(previousContent)}
-              />
-            </React.Fragment>
-          )}
-          <img
-            src={currentContent.poster}
-            alt={currentContent.title}
-            loading="eager"
-            className={`hero-mobile-poster absolute inset-0 h-full w-full object-cover transition-opacity duration-500 sm:hidden ${
-              isTransitioning ? 'opacity-0' : 'opacity-100'
-            }`}
-            style={heroImageStyle}
-          />
-          <img
-            src={currentContent.image}
-            alt={currentContent.title}
-            loading="eager"
-            className={`hero-desktop-image absolute inset-0 hidden h-full w-full object-cover transition-opacity duration-500 sm:block ${
-              isTransitioning ? 'opacity-0' : 'opacity-100'
-            }`}
-            style={heroImageStyle}
-          />
+          {[currentContent, ...(incomingContent ? [incomingContent] : [])].map((item) => {
+            const incoming = item.id === incomingContent?.id;
+            return (
+              <div
+                key={item.id}
+                ref={incoming ? incomingLayerRef : undefined}
+                data-hero-state={incoming ? 'incoming' : 'current'}
+                data-hero-title={item.title}
+                aria-hidden={incoming ? true : undefined}
+                className="hero-slide-layer absolute inset-0 pointer-events-none"
+                style={{ opacity: incoming && !isFading ? 0 : 1, zIndex: incoming ? 1 : 0 }}
+                onTransitionEnd={(event) => {
+                  if (incoming && event.target === event.currentTarget && event.propertyName === 'opacity') finishTransition();
+                }}
+              >
+                <img
+                  src={item.poster}
+                  alt={item.title}
+                  loading="eager"
+                  decoding="async"
+                  className="hero-mobile-poster absolute inset-0 h-full w-full object-cover sm:hidden"
+                  style={imageStyleFor(item)}
+                />
+                <img
+                  src={item.image}
+                  alt={item.title}
+                  loading="eager"
+                  decoding="async"
+                  className="hero-desktop-image absolute inset-0 hidden h-full w-full object-cover sm:block"
+                  style={imageStyleFor(item)}
+                />
+              </div>
+            );
+          })}
           <div
             aria-hidden="true"
-            className="hero-cinematic-overlay pointer-events-none absolute inset-0"
+            className="hero-cinematic-overlay pointer-events-none absolute inset-0 z-[2]"
           />
-          <div aria-hidden="true" className="hero-bottom-fade pointer-events-none absolute inset-0"></div>
+          <div aria-hidden="true" className="hero-bottom-fade pointer-events-none absolute inset-0 z-[2]"></div>
         </div>
       </div>
 
