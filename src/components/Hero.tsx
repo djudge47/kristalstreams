@@ -167,10 +167,23 @@ const Hero: React.FC = () => {
     }
   };
 
+  // Per-title exposure and right-edge overlay keep the entire carousel visually consistent.
+  const cinematicProfiles: Record<number, { brightness: number; saturation: number; edge: number }> = {
+    1: { brightness: 0.92, saturation: 0.95, edge: 0.34 }, // Sinners
+    2: { brightness: 0.78, saturation: 0.92, edge: 0.46 }, // Avengers
+    3: { brightness: 0.74, saturation: 0.85, edge: 0.52 }, // Mandalorian: warm highlights
+    4: { brightness: 0.78, saturation: 0.92, edge: 0.48 }, // Severance
+    5: { brightness: 0.82, saturation: 0.94, edge: 0.38 }, // Andor
+    6: { brightness: 0.72, saturation: 0.94, edge: 0.46 }, // Superman
+    7: { brightness: 0.78, saturation: 0.91, edge: 0.46 }, // White Lotus
+  };
+  const cinematicProfile = cinematicProfiles[currentContent.id] ?? cinematicProfiles[1];
+
   const heroImageStyle = {
     '--hero-image-position-mobile': currentContent.mobileImagePosition ?? 'center top',
     '--hero-image-position-desktop': currentContent.imagePosition ?? 'center center',
-    '--hero-image-brightness': currentContent.id === 1 ? 0.92 : currentContent.id === 6 ? 0.72 : 0.80,
+    '--hero-image-brightness': cinematicProfile.brightness,
+    '--hero-image-saturation': cinematicProfile.saturation,
   } as React.CSSProperties;
 
   return (
@@ -179,7 +192,13 @@ const Hero: React.FC = () => {
         /* Keep the original artwork and gradients; tone down source highlights without blur. */
         .hero-desktop-image,
         .hero-mobile-poster {
-          filter: saturate(0.95) contrast(1.06) brightness(var(--hero-image-brightness, 0.80));
+          filter: saturate(var(--hero-image-saturation, 0.95)) contrast(1.06) brightness(var(--hero-image-brightness, 0.80));
+        }
+
+        @media (min-width: 640px) {
+          .hero-cinematic-overlay {
+            background-image: linear-gradient(to right, #0a0a0a, rgba(10, 10, 10, 0.90), rgba(10, 10, 10, var(--hero-edge-opacity, 0.44)));
+          }
         }
 
         .hero-desktop-image {
@@ -217,7 +236,11 @@ const Hero: React.FC = () => {
             }`}
             style={heroImageStyle}
           />
-          <div className="absolute inset-0 bg-gradient-to-b from-black/20 via-transparent to-black/90 sm:bg-gradient-to-r sm:from-dark-300 sm:via-dark-300/90 sm:to-dark-300/20"></div>
+          <div
+            aria-hidden="true"
+            className="hero-cinematic-overlay pointer-events-none absolute inset-0 bg-gradient-to-b from-black/20 via-transparent to-black/90 sm:bg-gradient-to-r sm:from-dark-300 sm:via-dark-300/90 sm:to-dark-300/20"
+            style={{ '--hero-edge-opacity': cinematicProfile.edge } as React.CSSProperties}
+          />
           <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-dark-300 via-dark-300/45 to-transparent sm:h-full sm:bg-gradient-to-t sm:from-dark-300 sm:via-transparent sm:to-dark-300/40"></div>
         </div>
       </div>
