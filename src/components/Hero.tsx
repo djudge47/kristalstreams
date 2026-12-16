@@ -182,7 +182,7 @@ const Hero: React.FC = () => {
   } as React.CSSProperties);
 
   return (
-    <section className="featured-hero relative mt-16 flex h-[82vh] w-full items-end overflow-hidden sm:h-[85vh] sm:items-center">
+    <section className="featured-hero relative flex h-[82vh] w-full items-end overflow-hidden sm:h-[85vh] sm:items-center">
       <style>{`
         /* The artwork remains unblurred and the scrim stays near the text. */
         .hero-desktop-image,
