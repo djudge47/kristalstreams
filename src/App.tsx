@@ -156,10 +156,10 @@ function App() {
           <Route path="/" element={<Layout />}>
             <Route index element={<P.Home />} />
             <Route path="pricing" element={<P.Pricing />} />
-            <Route path="pricing/basic" element={<P.BasicPlan />} />
-            <Route path="pricing/standard" element={<P.StandardPlan />} />
-            <Route path="pricing/premium" element={<P.PremiumPlan />} />
-            <Route path="pricing/ultimate" element={<P.UltimatePlan />} />
+            <Route path="pricing/basic" element={<P.BronzePlan />} />
+            <Route path="pricing/standard" element={<P.SilverPlan />} />
+            <Route path="pricing/premium" element={<P.GoldPlan />} />
+            <Route path="pricing/ultimate" element={<P.PlatinumPlan />} />
             <Route path="pricing/adult" element={<P.AdultPlan />} />
             <Route path="pricing/bronze" element={<P.BronzePlan />} />
             <Route path="pricing/silver" element={<P.SilverPlan />} />
