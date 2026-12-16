@@ -170,11 +170,18 @@ const Hero: React.FC = () => {
   const heroImageStyle = {
     '--hero-image-position-mobile': currentContent.mobileImagePosition ?? 'center top',
     '--hero-image-position-desktop': currentContent.imagePosition ?? 'center center',
+    '--hero-image-brightness': currentContent.id === 1 ? 0.92 : currentContent.id === 6 ? 0.72 : 0.80,
   } as React.CSSProperties;
 
   return (
     <section className="relative mt-16 flex h-[82vh] w-full items-end overflow-hidden sm:h-[85vh] sm:items-center">
       <style>{`
+        /* Keep the original artwork and gradients; tone down source highlights without blur. */
+        .hero-desktop-image,
+        .hero-mobile-poster {
+          filter: saturate(0.95) contrast(1.06) brightness(var(--hero-image-brightness, 0.80));
+        }
+
         .hero-desktop-image {
           object-position: var(--hero-image-position-desktop, center center);
         }
