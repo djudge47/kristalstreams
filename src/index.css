@@ -6,9 +6,9 @@
 
 :root {
   --primary-color: #e50914;
-  --dark-100: #1a1a1a;
-  --dark-200: #141414;
-  --dark-300: #0a0a0a;
+  --dark-100: #101010;
+  --dark-200: #060606;
+  --dark-300: #000000;
 }
 
 @layer base {
@@ -180,3 +180,41 @@ div.relative.h-56.overflow-hidden:has(> img[src*="leagues-cup-2026"]) > div {
     border-radius: 0 !important;
   }
 }
+
+/* Premium tier palette: dark metal surfaces, coordinated borders, text and actions. */
+.ks-pricing-section { background: #000; }
+.ks-plan-card[data-tier="bronze"] { --ks-metal: #e3ac79; --ks-metal-mid: #ab6b39; --ks-metal-bright: #f5cea1; --ks-metal-rgb: 185, 112, 57; }
+.ks-plan-card[data-tier="silver"] { --ks-metal: #dce3ed; --ks-metal-mid: #8f9baa; --ks-metal-bright: #f7faff; --ks-metal-rgb: 174, 190, 210; }
+.ks-plan-card[data-tier="gold"] { --ks-metal: #f4d16c; --ks-metal-mid: #c89a29; --ks-metal-bright: #fff0ad; --ks-metal-rgb: 217, 164, 43; }
+.ks-plan-card[data-tier="platinum"] { --ks-metal: #d6baf8; --ks-metal-mid: #9c6ccf; --ks-metal-bright: #f0e4ff; --ks-metal-rgb: 154, 99, 213; }
+.ks-plan-card {
+  position: relative; isolation: isolate; overflow: hidden;
+  border: 1px solid rgba(var(--ks-metal-rgb), .52); background: #050505;
+  box-shadow: 0 10px 35px rgba(0, 0, 0, .7), inset 0 1px 0 rgba(var(--ks-metal-rgb), .16);
+}
+.ks-plan-card::before {
+  content: ''; position: absolute; z-index: 2; inset: 0 0 auto; height: 3px;
+  background: linear-gradient(90deg, var(--ks-metal-mid), var(--ks-metal-bright), var(--ks-metal-mid));
+  pointer-events: none;
+}
+.ks-plan-head { background: radial-gradient(ellipse at 8% 0%, rgba(var(--ks-metal-rgb), .20), transparent 70%), #080808; border-bottom: 1px solid rgba(var(--ks-metal-rgb), .26); }
+.ks-plan-emblem { color: var(--ks-metal-bright); background: linear-gradient(145deg, rgba(var(--ks-metal-rgb),.22), rgba(var(--ks-metal-rgb),.045)); border:1px solid rgba(var(--ks-metal-rgb),.48); box-shadow: inset 0 1px 0 rgba(var(--ks-metal-rgb),.23); }
+.ks-plan-name, .ks-plan-accent, .ks-plan-amount { color: var(--ks-metal); }
+.ks-plan-badge { color: var(--ks-metal-bright); background: rgba(var(--ks-metal-rgb),.12); border: 1px solid rgba(var(--ks-metal-rgb),.35); white-space: nowrap; }
+.ks-plan-option {
+  color: #fff; background: #090909; border: 1px solid rgba(var(--ks-metal-rgb), .27);
+  transition: background .18s ease, border-color .18s ease, box-shadow .18s ease;
+}
+.ks-plan-option:hover, .ks-plan-option:focus-visible, .ks-plan-option[aria-pressed="true"] {
+  background: rgba(var(--ks-metal-rgb),.13); border-color: var(--ks-metal);
+  box-shadow: inset 0 0 0 1px rgba(var(--ks-metal-rgb),.1);
+}
+.ks-plan-option[aria-pressed="true"] { box-shadow: inset 3px 0 0 var(--ks-metal); }
+.ks-plan-cta {
+  background: linear-gradient(112deg, var(--ks-metal-mid) 0%, var(--ks-metal-bright) 48%, var(--ks-metal) 100%);
+  color: #110d09; border:1px solid var(--ks-metal); box-shadow: 0 3px 15px rgba(var(--ks-metal-rgb),.12);
+  transition: filter .18s ease, box-shadow .18s ease;
+}
+.ks-plan-cta:hover { filter: brightness(1.09); box-shadow: 0 4px 20px rgba(var(--ks-metal-rgb),.26); }
+.ks-plan-cta:focus-visible, .ks-plan-option:focus-visible { outline: 2px solid var(--ks-metal-bright); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .ks-plan-cta, .ks-plan-option { transition: none; } }
