@@ -6,27 +6,41 @@ import type { NewsArticle } from '../data/newsArticles';
 
 const StoryImage = ({ article, detail = false }: { article: NewsArticle; detail?: boolean }) => {
   const [failed, setFailed] = useState(false);
-  const height = detail ? 'h-56 sm:h-80' : 'h-48';
+  const height = detail ? 'h-64 sm:h-[28rem]' : 'aspect-[16/9]';
+  const fit = detail || article.photo.fit === 'contain' ? 'object-contain' : 'object-cover';
   return (
-    <div className={`relative w-full ${height} overflow-hidden bg-dark-200`}>
-      {failed ? <div className="absolute inset-0 flex items-center justify-center text-gray-600" aria-hidden="true"><ImageIcon className="w-12 h-12" /></div> : <img src={article.image} alt="" onError={() => setFailed(true)} loading={detail ? 'eager' : 'lazy'} className="h-full w-full object-cover" />}
+    <div className={`relative w-full ${height} overflow-hidden bg-[#16181c]`}>
+      {failed ? <div className="absolute inset-0 flex items-center justify-center text-gray-600" aria-hidden="true"><ImageIcon className="w-12 h-12" /></div> : <img src={article.image} alt={article.photo.alt} onError={() => setFailed(true)} loading={detail || article.featured ? 'eager' : 'lazy'} decoding="async" className={`h-full w-full ${fit} object-center`} />}
     </div>
   );
 };
 
+const PhotoCredit = ({ article, detail = false }: { article: NewsArticle; detail?: boolean }) => (
+  <div className="text-xs text-gray-400 leading-relaxed">
+    {detail && <p className="text-sm text-gray-300 mb-1">{article.photo.caption}</p>}
+    Photo: <a href={article.photo.source} target="_blank" rel="noopener noreferrer" className="underline hover:text-white">{article.photo.credit}</a>
+    {' · '}<a href={article.photo.licenseUrl} target="_blank" rel="noopener noreferrer" className="underline hover:text-white">{article.photo.license}</a>
+    {detail && <span> · Resized and converted to WebP. Card images may be cropped for display.</span>}
+  </div>
+);
+
 const StoryCard = ({ article, featured }: { article: NewsArticle; featured?: boolean }) => (
-  <Link to={`/news?article=${encodeURIComponent(article.id)}`} className={`group block bg-dark-100 rounded-xl overflow-hidden border ${featured ? 'border-primary/30' : 'border-gray-800'} hover:border-primary transition-all duration-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary card-hover`}>
-    <StoryImage article={article} />
-    <div className="p-6">
-      <div className="flex flex-wrap gap-2 items-center mb-3">
-        <span className="px-2 py-1 bg-primary/20 text-primary rounded-full text-xs font-medium">{article.category}</span>
-        <span className="text-xs text-gray-400">{article.sourceDate}</span>
+  <article className={`group flex flex-col bg-dark-100 rounded-xl overflow-hidden border ${featured ? 'border-primary/30' : 'border-gray-800'} hover:border-primary transition-colors duration-300 card-hover`}>
+    <Link to={`/news?article=${encodeURIComponent(article.id)}`} className="block flex-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+      <StoryImage article={article} />
+      <div className="px-5 pt-2 text-xs leading-5 text-gray-400">{article.photo.caption}</div>
+      <div className="px-5 pt-4 pb-4">
+        <div className="flex flex-wrap gap-2 items-center mb-3">
+          <span className="px-2 py-1 bg-primary/20 text-primary rounded-full text-xs font-medium">{article.category}</span>
+          <span className="text-xs text-gray-400">{article.sourceDate}</span>
+        </div>
+        <h3 className="text-lg font-semibold text-white mb-2 group-hover:text-primary transition-colors">{article.title}</h3>
+        <p className="text-gray-400 text-sm leading-6">{article.excerpt}</p>
+        <span className="mt-4 inline-flex items-center gap-2 text-sm font-medium text-primary">Read story <ArrowRight size={15} aria-hidden="true" /></span>
       </div>
-      <h3 className="text-lg font-semibold text-white mb-2 group-hover:text-primary transition-colors">{article.title}</h3>
-      <p className="text-gray-400 text-sm leading-6">{article.excerpt}</p>
-      <span className="mt-4 inline-flex items-center gap-2 text-sm font-medium text-primary">Read story <ArrowRight size={15} aria-hidden="true" /></span>
-    </div>
-  </Link>
+    </Link>
+    <div className="px-5 py-3 border-t border-gray-800"><PhotoCredit article={article} /></div>
+  </article>
 );
 
 const News: React.FC = () => {
@@ -46,6 +60,7 @@ const News: React.FC = () => {
             <Link to="/news" className="inline-flex gap-2 items-center text-primary hover:text-red-500 mb-6 font-medium"><ArrowLeft size={18} aria-hidden="true" /> Back to News</Link>
             <article className="bg-dark-100 rounded-xl overflow-hidden border border-gray-800">
               <StoryImage article={selectedArticle} detail key={selectedArticle.id} />
+              <div className="px-5 sm:px-8 pt-3"><PhotoCredit article={selectedArticle} detail /></div>
               <div className="p-5 sm:p-8">
                 <div className="flex flex-wrap items-center gap-3 mb-4">
                   <span className="px-3 py-1 bg-primary/20 text-primary rounded-full text-sm font-medium">{selectedArticle.category}</span>
