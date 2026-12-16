@@ -98,11 +98,13 @@ const TrendingSlider: React.FC = () => {
                     tabIndex={index >= position.offset && index < position.offset + itemsPerPage ? 0 : -1}
                     to={`/content/${item.type}/${item.id}`}
                   >
-                    <div className="aspect-[2/3] rounded-lg overflow-hidden relative bg-black">
+                    <div className="relative overflow-hidden rounded-lg">
                       <img
                         src={item.image}
                         alt={item.title}
-                        className="w-full h-full object-contain"
+                        width={item.posterWidth}
+                        height={item.posterHeight}
+                        className="block w-full h-auto"
                         loading="eager"
                         decoding="async"
                         style={{ filter: `brightness(${item.brightness ?? 1}) saturate(${item.saturation ?? 1})` }}

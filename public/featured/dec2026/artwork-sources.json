@@ -132,15 +132,18 @@
   {
     "title": "Maxton Hall – The World Between Us",
     "variant": "image",
-    "asset": "/featured/dec2026/maxton-share.png",
+    "asset": "/featured/dec2026/maxton-portrait-enhanced.png",
     "sourcePage": "https://www.primevideo.com/detail/0QLSFJPFR39IUZVB490POFMPZJ?tr=us",
     "sourceImage": "https://m.media-amazon.com/images/S/pv-target-images/774771540483d7665464bca33bb5b1a3598cedbc8c3a2a106fd27ce0ccb77a5f.png",
     "dimensions": [
-      2560,
-      1920
+      1024,
+      1536
     ],
-    "sha256": "774771540483d7665464bca33bb5b1a3598cedbc8c3a2a106fd27ce0ccb77a5f",
-    "rights": "Publicly accessible official/studio publicity artwork; republication permission not confirmed. Preview only, with owner approval."
+    "sha256": "b3b5aaa35cc021ccb0aed84d11589a530b0a5e7b3a9e8eb5511e63dd15eba25a",
+    "rights": "Source publicity artwork republication/derivative rights not confirmed; website preview only with owner approval.",
+    "sourcePortraitPage": "https://www.omelete.co/tv-series/maxton-hall-season-3-and-final-season-gets-a-poster-check-it-out",
+    "sourcePortraitImage": "https://cdn.ome.lt/ZEybygob1tzOlDWPEi-RksO7-KY=/fit-in/837x500/smart/filters:format(webp)/uploads/conteudo/fotos/unnamed_36_CHIvMHI.jpg",
+    "artworkTreatment": "AI-assisted portrait adaptation of Prime Video publicity artwork, recomposed to full-bleed 2:3. Not an unaltered official poster."
   },
   {
     "title": "Maxton Hall – The World Between Us",

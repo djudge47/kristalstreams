@@ -31,7 +31,7 @@ const Hero: React.FC = () => {
     const nextIndex = wrapIndex(content.findIndex(item => item.id === currentContent.id) + 1, content.length);
     const next = content[nextIndex];
     const preload = new Image();
-    const desktop = window.matchMedia('(orientation: landscape), (min-width: 1024px)').matches;
+    const desktop = window.matchMedia('(orientation: landscape), (min-width: 640px)').matches;
     preload.src = desktop ? next.image : next.poster;
     const timer = window.setTimeout(() => requestSlide(next), 8000);
     return () => window.clearTimeout(timer);
@@ -124,7 +124,7 @@ const Hero: React.FC = () => {
   } as React.CSSProperties);
 
   return (
-    <section className="relative mt-16 flex h-[82vh] w-full items-end overflow-hidden sm:h-[85vh] sm:items-center">
+    <section className="featured-hero relative mt-16 flex h-[82vh] w-full items-end overflow-hidden sm:h-[85vh] sm:items-center">
       <style>{`
         /* The artwork remains unblurred and the scrim stays near the text. */
         .hero-desktop-image,
@@ -171,9 +171,27 @@ const Hero: React.FC = () => {
           object-fit: contain;
         }
         .hero-mobile-poster { display: block; }
+        @media (orientation: portrait) and (max-width: 639px) {
+          .featured-hero {
+            height: auto;
+            padding-top: 150%;
+            background-color: #0a0a0a;
+          }
+          .hero-mobile-poster {
+            width: 100%;
+            height: auto;
+            object-fit: contain;
+          }
+          /* Fade only near the poster base; the entire artwork remains visible. */
+          .hero-cinematic-overlay {
+            background-image: linear-gradient(to bottom, transparent 0%, transparent 84%, #0a0a0a 100%);
+            height: 150vw;
+          }
+          .hero-bottom-fade { display: none; }
+        }
         .hero-desktop-image { display: none; }
 
-        @media (orientation: landscape), (min-width: 1024px) {
+        @media (orientation: landscape), (min-width: 640px) {
           .hero-mobile-poster { display: none; }
           .hero-desktop-image { display: block; }
         }
@@ -198,6 +216,8 @@ const Hero: React.FC = () => {
                 <img
                   src={item.poster}
                   alt={item.title}
+                  width={item.posterWidth}
+                  height={item.posterHeight}
                   loading="eager"
                   decoding="async"
                   className="hero-mobile-poster absolute inset-x-0 top-0 h-[64%] w-full object-contain sm:hidden"

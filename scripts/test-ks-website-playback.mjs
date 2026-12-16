@@ -45,7 +45,22 @@ try {
   const Detail = (await compile('src/pages/ContentDetail.tsx')).default;
   const Slider = (await compile('src/components/TrendingSlider.tsx')).default;
   const Demo = (await compile('src/pages/PlayerDemo.tsx')).default;
-  const browse = renderToStaticMarkup(render(Slider, true));
+  const browseTree = render(Slider, true);
+  const browse = renderToStaticMarkup(browseTree);
+  const artworkManifest = JSON.parse(await readFile('public/featured/dec2026/artwork-sources.json', 'utf8')).filter(entry => entry.variant === 'image');
+  const posterNodes = nodes(browseTree).filter(node => node.type === 'img');
+  assert.equal(posterNodes.length, 9);
+  for (const item of catalog.catalogPreviewItems) {
+    const poster = posterNodes.find(node => node.props.src === item.image);
+    const artwork = artworkManifest.find(entry => entry.asset === item.image);
+    assert.ok(poster && artwork, item.title);
+    assert.deepEqual([poster.props.width, poster.props.height], artwork.dimensions, item.title);
+    assert.ok(poster.props.width / poster.props.height > 0.66 && poster.props.width / poster.props.height < 0.68);
+    assert.match(poster.props.className, /\bw-full\b/);
+    assert.match(poster.props.className, /\bh-auto\b/);
+    assert.doesNotMatch(poster.props.className, /object-cover|object-fill|h-full/);
+  }
+  console.log('PASS: all nine poster frames use natural portrait dimensions and full-width, automatic-height rendering without crop or stretch');
   assert.equal(catalog.catalogPreviewItems.length, 9);
   assert.match(browse, /Catalog Preview/); assert.match(browse, /current availability/);
   const checkedLinks = [...hrefs(browse)];

@@ -2,7 +2,7 @@
 export interface CatalogPreviewItem {
   id: number; title: string; image: string; category: string; releaseYear: number;
   type: 'movie' | 'tv' | 'sports' | 'live'; description: string;
-  heroImage?: string; featuredLabel?: string; sourceUrl?: string; brightness?: number; saturation?: number;
+  heroImage?: string; posterWidth?: number; posterHeight?: number; featuredLabel?: string; sourceUrl?: string; brightness?: number; saturation?: number;
   cast: readonly string[];
 }
 
@@ -94,6 +94,8 @@ export const catalogPreviewItems: readonly CatalogPreviewItem[] = [
     "id": 601,
     "title": "Michael",
     "image": "/featured/dec2026/michael-poster.jpg",
+    "posterWidth": 1050,
+    "posterHeight": 1551,
     "heroImage": "/featured/dec2026/michael-wide.jpg",
     "category": "Music / Biography",
     "releaseYear": 2026,
@@ -114,6 +116,8 @@ export const catalogPreviewItems: readonly CatalogPreviewItem[] = [
     "id": 602,
     "title": "Beyond the Gates",
     "image": "/featured/dec2026/beyond-listing.jpg",
+    "posterWidth": 1400,
+    "posterHeight": 2100,
     "heroImage": "/featured/dec2026/beyond-wide.jpg",
     "category": "Daytime Drama",
     "releaseYear": 2026,
@@ -134,6 +138,8 @@ export const catalogPreviewItems: readonly CatalogPreviewItem[] = [
     "id": 603,
     "title": "Only Murders in London",
     "image": "/featured/dec2026/only-poster-optimized.jpg",
+    "posterWidth": 832,
+    "posterHeight": 1228,
     "heroImage": "/featured/dec2026/only-wide-optimized.jpg",
     "category": "Mystery / Comedy",
     "releaseYear": 2026,
@@ -153,6 +159,8 @@ export const catalogPreviewItems: readonly CatalogPreviewItem[] = [
     "id": 604,
     "title": "By Any Means",
     "image": "/featured/dec2026/by-any-means-poster.webp",
+    "posterWidth": 1400,
+    "posterHeight": 2100,
     "heroImage": "/featured/dec2026/by-any-means-wide.webp",
     "category": "Crime / Thriller",
     "releaseYear": 2026,
@@ -172,6 +180,8 @@ export const catalogPreviewItems: readonly CatalogPreviewItem[] = [
     "id": 605,
     "title": "Marshals",
     "image": "/featured/dec2026/marshals-listing.jpg",
+    "posterWidth": 1400,
+    "posterHeight": 2100,
     "heroImage": "/featured/dec2026/marshals-wide.jpg",
     "category": "Western / Crime",
     "releaseYear": 2026,
@@ -192,7 +202,9 @@ export const catalogPreviewItems: readonly CatalogPreviewItem[] = [
   {
     "id": 606,
     "title": "Maxton Hall – The World Between Us",
-    "image": "/featured/dec2026/maxton-share.png",
+    "image": "/featured/dec2026/maxton-portrait-enhanced.png",
+    "posterWidth": 1024,
+    "posterHeight": 1536,
     "heroImage": "/featured/dec2026/maxton-wide.jpg",
     "category": "Romance / Drama",
     "releaseYear": 2026,
@@ -212,6 +224,8 @@ export const catalogPreviewItems: readonly CatalogPreviewItem[] = [
     "id": 607,
     "title": "The Man with the Bag",
     "image": "/featured/dec2026/bag-press-2.jpg",
+    "posterWidth": 1600,
+    "posterHeight": 2400,
     "heroImage": "/featured/dec2026/bag-wide.jpg",
     "category": "Holiday / Comedy",
     "releaseYear": 2026,
@@ -231,6 +245,8 @@ export const catalogPreviewItems: readonly CatalogPreviewItem[] = [
     "id": 608,
     "title": "The Price Is Right",
     "image": "/featured/dec2026/price-listing.jpg",
+    "posterWidth": 1400,
+    "posterHeight": 2100,
     "heroImage": "/featured/dec2026/price-wide.jpg",
     "category": "Game Show",
     "releaseYear": 2026,
@@ -250,6 +266,8 @@ export const catalogPreviewItems: readonly CatalogPreviewItem[] = [
     "id": 609,
     "title": "Tulsa King",
     "image": "/featured/dec2026/tulsa-official-poster.jpg",
+    "posterWidth": 600,
+    "posterHeight": 900,
     "heroImage": "/featured/dec2026/tulsa-wide.webp",
     "category": "Crime / Drama",
     "releaseYear": 2026,
