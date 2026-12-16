@@ -1,183 +1,74 @@
-import { getRetailPrice } from '../../_shared/ks-retail-pricing.js';
-import { Check } from "lucide-react";
-import { useNavigate } from "react-router-dom";
-
-type DevicePrice = {
-  count: number;
-  price: number;
-};
-
-type Plan = {
-  name: string;
-  duration: string;
-  badge?: string;
-  description: string;
-  devices: DevicePrice[];
-};
-
-const pricingOptions: Plan[] = [
-  {
-    name: "Bronze",
-    duration: "1 Month",
-    description: "Great for getting started",
-    devices: [1, 2, 3, 4, 5].map(count => ({ count, price: getRetailPrice(1, count)!.totalCents / 100 })),
-  },
-  {
-    name: "Silver",
-    duration: "3 Months • 27.8% OFF",
-    description: "More time, better value",
-    devices: [1, 2, 3, 4, 5].map(count => ({ count, price: getRetailPrice(3, count)!.totalCents / 100 })),
-  },
-  {
-    name: "Gold",
-    duration: "6 Months • 50% OFF",
-    badge: "Most Popular",
-    description: "The best balance of value and savings",
-    devices: [1, 2, 3, 4, 5].map(count => ({ count, price: getRetailPrice(6, count)!.totalCents / 100 })),
-  },
-  {
-    name: "Platinum",
-    duration: "12 Months • 61.1% OFF",
-    badge: "Best Value",
-    description: "Maximum savings for long-term access",
-    devices: [1, 2, 3, 4, 5].map(count => ({ count, price: getRetailPrice(12, count)!.totalCents / 100 })),
-  },
-];
+import { ArrowRight, Check } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { planPresentation, pricingThemes } from '../lib/pricingPresentation';
 
 const features = [
-  "21,000+ Channels",
-  "Movies & Series",
-  "4K / HD Streaming",
-  "Fast Activation",
-  "24/7 Support",
+  '21,000+ Channels',
+  'Movies & Series',
+  '4K / HD Streaming',
+  'Activation & device setup',
+  '24/7 Support',
 ];
 
 export default function PricingPlans() {
-  const navigate = useNavigate();
-
   return (
-    <section className="w-full bg-gradient-to-b from-black via-zinc-950 to-black px-6 py-20 text-white">
+    <section className="ks-pricing-section w-full px-4 py-16 text-white sm:px-6 sm:py-20" aria-labelledby="pricing-heading">
       <div className="mx-auto max-w-7xl">
-        <div className="mx-auto mb-14 max-w-3xl text-center">
-          <p className="mb-3 text-sm font-semibold uppercase tracking-[0.3em] text-zinc-400">
-            Pricing Plans
-          </p>
-          <h2 className="text-4xl font-bold tracking-tight sm:text-5xl">
-            Choose the plan that fits your setup
-          </h2>
-          <p className="mt-4 text-base text-zinc-400 sm:text-lg">
-            Premium streaming plans with flexible device options and stronger
-            savings as you move up.
-          </p>
+        <div className="mx-auto mb-10 max-w-3xl text-center sm:mb-14">
+          <h2 id="pricing-heading" className="text-3xl font-bold tracking-tight sm:text-5xl">Choose your streaming plan</h2>
+          <p className="mt-3 text-base text-gray-300 sm:text-lg">One premium lineup. Choose your term and number of devices.</p>
         </div>
-
-        <div className="grid gap-8 md:grid-cols-2 xl:grid-cols-4">
-          {pricingOptions.map((plan) => {
-            const isHighlighted =
-              plan.badge === "Most Popular" || plan.badge === "Best Value";
-
+        <div className="grid items-stretch gap-5 md:grid-cols-2 xl:grid-cols-4">
+          {pricingThemes.map(({tier}) => {
+            const plan = planPresentation(tier);
+            const Icon = plan.icon;
+            const detailLink = (count: number) => ({
+              to: `/pricing/${tier}?connections=${count}`,
+              state: { tier, months: plan.months, connections: count, duration: plan.duration },
+            });
             return (
-              <div
-                key={plan.name}
-                className={`relative overflow-hidden rounded-3xl border p-6 shadow-xl transition duration-300 hover:-translate-y-1 ${
-                  isHighlighted
-                    ? "border-red-500/80 bg-white/5"
-                    : "border-white/10 bg-white/5"
-                }`}
-              >
-                {plan.badge && (
-                  <div className="absolute right-4 top-4 rounded-full border border-white/20 bg-white/15 px-3 py-1 text-xs font-semibold text-white backdrop-blur">
-                    {plan.badge}
+              <article key={tier} data-tier={tier} className="ks-plan-card flex min-w-0 flex-col rounded-2xl">
+                <div className="ks-plan-head px-5 pt-6 pb-5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="ks-plan-emblem inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl"><Icon size={23} aria-hidden="true" /></span>
+                    {plan.badge && <span className="ks-plan-badge rounded-full px-2.5 py-1 text-[11px] font-semibold">{plan.badge}</span>}
                   </div>
-                )}
-
-                <div className="mb-6">
-                  <h3 className={`text-2xl font-bold ${
-                    isHighlighted ? "text-red-500" : "text-white"
-                  }`}>{plan.name}</h3>
-                  <p className="mt-2 text-sm text-zinc-400">{plan.duration}</p>
-                  <p className="mt-3 text-sm text-zinc-300">
-                    {plan.description}
-                  </p>
+                  <h3 className="ks-plan-name mt-4 text-3xl font-bold tracking-tight">{plan.name}</h3>
+                  <p className="mt-1 text-sm font-semibold text-white">{plan.duration}{plan.maxSavings > 0 && <span className="ks-plan-accent ml-2 text-xs">· Save up to {plan.maxSavings}%</span>}</p>
+                  <p className="mt-3 min-h-10 text-sm leading-5 text-gray-300">{plan.description}</p>
                 </div>
-
-                <div className="mb-6 rounded-2xl border border-white/10 bg-black/20 p-4">
-                  <p className="mb-3 text-xs uppercase tracking-[0.2em] text-zinc-400">
-                    Device Pricing
-                  </p>
-
-                  <div className="space-y-3">
-                    {plan.devices.map((device) => (
-                      <button
-                        type="button"
-                        key={device.count}
-                        onClick={() =>
-                          navigate(`/pricing/${plan.name.toLowerCase()}`, {
-                            state: {
-                              tier: plan.name.toLowerCase(),
-                              months: plan.name === 'Bronze' ? 1 : plan.name === 'Silver' ? 3 : plan.name === 'Gold' ? 6 : 12,
-                              connections: device.count,
-                              duration: plan.duration
-                            }
-                          })
-                        }
-                        className="flex w-full items-center justify-between rounded-xl border border-white/5 bg-white/[0.03] px-3 py-3 cursor-pointer hover:bg-white/10 transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-300"
-                      >
-                        <span className="text-sm text-zinc-300">
-                          {device.count} Connection
-                          {device.count > 1 ? "s" : ""}
-                        </span>
-                        <span className="text-lg font-semibold text-white">
-                          ${device.price}
-                        </span>
-                      </button>
+                <div className="px-5 pt-4">
+                  <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-gray-300">Device pricing</p>
+                  <div className="space-y-2">
+                    {plan.devices.map(device => (
+                      <Link key={device.count} {...detailLink(device.count)}
+                        className="ks-plan-option flex min-h-12 w-full items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-sm font-medium">
+                        <span className="whitespace-nowrap text-gray-100">{device.count} Connection{device.count > 1 ? 's' : ''}</span>
+                        <span className="ks-plan-amount whitespace-nowrap text-lg font-semibold tabular-nums">${device.price}</span>
+                      </Link>
                     ))}
                   </div>
+                  <p className="mt-2 text-xs text-gray-400">Total for the full term · USD</p>
                 </div>
-
-                <div className="mb-6">
-                  <p className="mb-3 text-xs uppercase tracking-[0.2em] text-zinc-400">
-                    Included
-                  </p>
-
-                  <ul className="space-y-3">
-                    {features.map((feature) => (
-                      <li
-                        key={feature}
-                        className="flex items-center gap-3 text-sm text-zinc-300"
-                      >
-                        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white/10">
-                          <Check size={14} />
-                        </span>
-                        {feature}
+                <div className="flex flex-1 flex-col px-5 pb-5 pt-5">
+                  <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-gray-300">Included</p>
+                  <ul className="mb-5 space-y-2.5">
+                    {features.map(feature => (
+                      <li key={feature} className="flex items-center gap-2.5 text-sm leading-5 text-gray-100">
+                        <Check className="ks-plan-accent shrink-0" size={16} aria-hidden="true" />
+                        <span>{feature}</span>
                       </li>
                     ))}
                   </ul>
+                  <Link {...detailLink(1)} className="ks-plan-cta mt-auto inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-center text-sm font-bold">
+                    View Plan <ArrowRight size={17} aria-hidden="true" />
+                  </Link>
                 </div>
-
-                <button
-                  onClick={() =>
-                    navigate(`/pricing/${plan.name.toLowerCase()}`, {
-                      state: {
-                        tier: plan.name.toLowerCase(),
-                        months: plan.name === 'Bronze' ? 1 : plan.name === 'Silver' ? 3 : plan.name === 'Gold' ? 6 : 12,
-                        connections: 1,
-                        duration: plan.duration
-                      }
-                    })
-                  }
-                  className={`w-full rounded-2xl px-4 py-3 text-sm font-semibold transition ${
-                    isHighlighted
-                      ? "bg-white text-black hover:bg-zinc-200"
-                      : "bg-zinc-800 text-white hover:bg-zinc-700"
-                  }`}
-                >
-                  View Plan
-                </button>
-              </div>
+              </article>
             );
           })}
         </div>
+        <p className="mt-6 text-center text-xs text-gray-400">Savings compared with paying monthly for the same number of streaming connections.</p>
       </div>
     </section>
   );
