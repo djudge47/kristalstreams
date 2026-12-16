@@ -11,6 +11,25 @@ const content = catalogPreviewItems.map(item => ({
 }));
 type Content = typeof content[number];
 
+// Sampled from the left edge of each unmodified wide hero artwork. The
+// matte fills only unused frame area; it is not a second, cropped image.
+const heroEdgeColors: Record<number, readonly [string, string, string]> = {
+  601: ['#9c5317', '#7c3b0a', '#6a3008'],
+  602: ['#7e7428', '#7f7435', '#7f7052'],
+  603: ['#705e3c', '#86773f', '#639275'],
+  604: ['#050505', '#050505', '#050505'],
+  605: ['#17221d', '#242b21', '#091716'],
+  606: ['#cfd6c6', '#ffd7a4', '#d69a63'],
+  607: ['#525d2e', '#4e7553', '#6a4f3d'],
+  608: ['#efa117', '#ee9a0d', '#f1a416'],
+  609: ['#202324', '#66482c', '#342616'],
+};
+const heroMatteFor = (item: Content) => {
+  const [top, middle, bottom] = heroEdgeColors[item.id] ?? ['#0a0a0a', '#0a0a0a', '#0a0a0a'];
+  return { backgroundImage: `linear-gradient(to bottom, ${top}, ${middle} 50%, ${bottom})` };
+};
+
+
 const Hero: React.FC = () => {
   const navigate = useNavigate();
   const [currentContent, setCurrentContent] = useState<Content>(content[0]);
@@ -162,8 +181,33 @@ const Hero: React.FC = () => {
           background-image: linear-gradient(to bottom, transparent 0%, transparent 76%, rgba(10,10,10,0.18) 88%, #0a0a0a 100%);
         }
 
+        /*
+         * Preserve the approved full-height hero. Fit the complete, native
+         * 16:9 artwork into that space, with a color-matched extension on the
+         * left when the viewport is wider than the source. Never crop or stretch.
+         * Keep the Michael title inside the same proportional artwork frame.
+         */
+        .hero-desktop-matte {
+          display: none;
+          container-type: size;
+        }
+        .hero-wide-frame {
+          position: absolute;
+          top: 50%;
+          right: 0;
+          transform: translateY(-50%);
+          width: min(100%, 145.777778vh);
+          aspect-ratio: 16 / 9;
+        }
+        @media (min-width: 640px) {
+          .hero-wide-frame { width: min(100%, 151.111111vh); }
+        }
+        @supports (width: 1cqh) {
+          .hero-wide-frame { width: min(100cqw, calc(100cqh * 16 / 9)); }
+        }
         .hero-desktop-image {
-          object-position: var(--hero-image-position-desktop, center center);
+          object-fit: contain;
+          object-position: center center;
         }
 
         .hero-mobile-poster {
@@ -217,7 +261,7 @@ const Hero: React.FC = () => {
 
         @media (orientation: landscape), (min-width: 640px) {
           .hero-mobile-poster { display: none; }
-          .hero-desktop-image { display: block; }
+          .hero-desktop-matte, .hero-desktop-image { display: block; }
         }
       `}</style>
       <div className="absolute inset-0">
@@ -247,26 +291,30 @@ const Hero: React.FC = () => {
                   className="hero-mobile-poster absolute inset-x-0 top-0 h-[64%] w-full object-contain sm:hidden"
                   style={imageStyleFor(item)}
                 />
-                <img
-                  src={item.image}
-                  alt={item.title}
-                  loading="eager"
-                  decoding="async"
-                  className="hero-desktop-image absolute inset-0 hidden h-full w-full object-cover sm:block"
-                  style={imageStyleFor(item)}
-                />
-                {item.heroTitleImage && (
-                  <img
-                    src={item.heroTitleImage}
-                    alt=""
-                    aria-hidden="true"
-                    width={400}
-                    height={400}
-                    loading="eager"
-                    decoding="async"
-                    className="hero-title-art"
-                  />
-                )}
+                <div className="hero-desktop-matte absolute inset-0" style={heroMatteFor(item)}>
+                  <div className="hero-wide-frame">
+                    <img
+                      src={item.image}
+                      alt={item.title}
+                      loading="eager"
+                      decoding="async"
+                      className="hero-desktop-image absolute inset-0 h-full w-full object-contain"
+                      style={imageStyleFor(item)}
+                    />
+                    {item.heroTitleImage && (
+                      <img
+                        src={item.heroTitleImage}
+                        alt=""
+                        aria-hidden="true"
+                        width={400}
+                        height={400}
+                        loading="eager"
+                        decoding="async"
+                        className="hero-title-art"
+                      />
+                    )}
+                  </div>
+                </div>
               </div>
             );
           })}
