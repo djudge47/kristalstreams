@@ -170,6 +170,30 @@ const Hero: React.FC = () => {
           object-position: center top;
           object-fit: contain;
         }
+        /* Keep the film title separate from the headline and within its own slide. */
+        .hero-title-art {
+          display: none;
+          position: absolute;
+          right: 4%;
+          top: 73%;
+          width: min(34%, 460px);
+          height: auto;
+          transform: translateY(-50%);
+          mix-blend-mode: screen;
+          filter: contrast(1.15);
+          clip-path: inset(30% 0 28% 0);
+          pointer-events: none;
+        }
+        @media (orientation: landscape), (min-width: 640px) {
+          .hero-title-art { display: block; }
+        }
+        @media (max-width: 1023px) {
+          .hero-title-art {
+            right: 2%;
+            top: 16%;
+            width: min(27%, 300px);
+          }
+        }
         .hero-mobile-poster { display: block; }
         @media (orientation: portrait) and (max-width: 639px) {
           .featured-hero {
@@ -231,6 +255,18 @@ const Hero: React.FC = () => {
                   className="hero-desktop-image absolute inset-0 hidden h-full w-full object-cover sm:block"
                   style={imageStyleFor(item)}
                 />
+                {item.heroTitleImage && (
+                  <img
+                    src={item.heroTitleImage}
+                    alt=""
+                    aria-hidden="true"
+                    width={400}
+                    height={400}
+                    loading="eager"
+                    decoding="async"
+                    className="hero-title-art"
+                  />
+                )}
               </div>
             );
           })}

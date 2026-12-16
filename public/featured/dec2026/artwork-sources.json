@@ -15,15 +15,30 @@
   {
     "title": "Michael",
     "variant": "heroImage",
-    "asset": "/featured/dec2026/michael-wide.jpg",
+    "asset": "/featured/dec2026/michael-hero-clean.png",
     "sourcePage": "https://www.michael-the-movie.com/synopsis/",
     "sourceImage": "https://dx35vtwkllhj9.cloudfront.net/cineplex-pictures/michael/images/regions/ca/header.jpg",
     "dimensions": [
-      1170,
-      683
+      1672,
+      941
     ],
-    "sha256": "2c32f396cf013e99efb4df58f0b8f6dde49cbad948293f5c6ac5b2c2f88c4753",
-    "rights": "Publicly accessible official/studio publicity artwork; republication permission not confirmed. Preview only, with owner approval."
+    "sha256": "be6d8794149333ca9ce9242e37179d4c6ef95d6cc00de8b508b9c32ab5f0878e",
+    "rights": "Source publicity artwork republication and adaptation rights not confirmed. Preview only with owner approval.",
+    "artworkTreatment": "Existing AI-assisted clean hero adaptation. Original gold title is supplied as a separately positioned source image."
+  },
+  {
+    "title": "Michael",
+    "variant": "heroTitleImage",
+    "asset": "/featured/dec2026/michael-title-signature.jpg",
+    "dimensions": [
+      400,
+      400
+    ],
+    "sha256": "911980b847edb2427cb77525f291f91f9e98633037d15c5dd190ed5825ba5eca",
+    "sourcePage": "https://x.com/michaelmovie",
+    "sourceImage": "https://pbs.twimg.com/profile_images/2018006533422895105/_0EBaOEG.jpg",
+    "artworkTreatment": "Original official social-profile title artwork, displayed unmodified as a separate CSS screen-blended layer.",
+    "rights": "Publicity artwork republication permission not confirmed. Preview only with owner approval."
   },
   {
     "title": "Beyond the Gates",

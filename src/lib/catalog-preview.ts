@@ -2,7 +2,7 @@
 export interface CatalogPreviewItem {
   id: number; title: string; image: string; category: string; releaseYear: number;
   type: 'movie' | 'tv' | 'sports' | 'live'; description: string;
-  heroImage?: string; posterWidth?: number; posterHeight?: number; featuredLabel?: string; sourceUrl?: string; brightness?: number; saturation?: number;
+  heroImage?: string; heroTitleImage?: string; posterWidth?: number; posterHeight?: number; featuredLabel?: string; sourceUrl?: string; brightness?: number; saturation?: number;
   cast: readonly string[];
 }
 
@@ -96,7 +96,8 @@ export const catalogPreviewItems: readonly CatalogPreviewItem[] = [
     "image": "/featured/dec2026/michael-poster.jpg",
     "posterWidth": 1050,
     "posterHeight": 1551,
-    "heroImage": "/featured/dec2026/michael-wide.jpg",
+    "heroImage": "/featured/dec2026/michael-hero-clean.png",
+    "heroTitleImage": "/featured/dec2026/michael-title-signature.jpg",
     "category": "Music / Biography",
     "releaseYear": 2026,
     "type": "movie",
