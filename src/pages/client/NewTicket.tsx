@@ -5,6 +5,7 @@ import { MessageSquare, AlertCircle } from 'lucide-react';
 import { readSetupHelpOrders, setupHelpDetails } from '../../../_shared/ks-setup-help.js';
 import { useVerifiedWebsiteAccount } from '../../lib/useVerifiedWebsiteAccount';
 import { createSupportTicket, SupportFailure, SUPPORT_CATEGORIES } from '../../lib/support-tickets';
+import { isNewsletterRequest, NEWSLETTER_SUBJECT, NEWSLETTER_DESCRIPTION, NEWSLETTER_REQUEST_PATH } from '../../lib/mail-intake';
 import type { SetupHelpOrder } from '../../../_shared/ks-setup-help.js';
 
 const categories = SUPPORT_CATEGORIES;
@@ -21,10 +22,11 @@ type OrderContext = { kind: 'none' | 'loading' | 'unavailable' | 'signed_out' }
 export const NewTicketForm = ({ accountId }: { accountId: string }) => {
   const navigate = useNavigate();
   const location = useLocation();
-  const setupHelp = location.state?.setupHelp === true;
-  const [subject, setSubject] = useState(setupHelp ? 'Streaming setup help' : '');
-  const [description, setDescription] = useState(setupHelp ? 'I need help with the streaming setup for my order.' : '');
-  const [category, setCategory] = useState<string>(setupHelp ? 'Streaming' : categories[0]);
+  const newsletter = isNewsletterRequest(location.search);
+  const setupHelp = !newsletter && location.state?.setupHelp === true;
+  const [subject, setSubject] = useState(newsletter ? NEWSLETTER_SUBJECT : setupHelp ? 'Streaming setup help' : '');
+  const [description, setDescription] = useState(newsletter ? NEWSLETTER_DESCRIPTION : setupHelp ? 'I need help with the streaming setup for my order.' : '');
+  const [category, setCategory] = useState<string>(newsletter ? 'Other' : setupHelp ? 'Streaming' : categories[0]);
   const [priority, setPriority] = useState('normal');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -117,10 +119,11 @@ export const NewTicketForm = ({ accountId }: { accountId: string }) => {
     <div>
       <div className="flex items-center mb-8">
         <MessageSquare className="text-primary w-8 h-8 mr-4 shrink-0" />
-        <h1 className="min-w-0 text-2xl sm:text-3xl font-bold text-white">{setupHelp ? 'Get setup help' : 'New Support Ticket'}</h1>
+        <h1 className="min-w-0 text-2xl sm:text-3xl font-bold text-white">{newsletter ? 'Request Newsletter Updates' : setupHelp ? 'Get setup help' : 'New Support Ticket'}</h1>
       </div>
 
       <div className="max-w-2xl">
+        {newsletter && <p className="mb-6 rounded-xl border border-gray-700 p-4 text-sm leading-6 text-gray-300">Review the request below and select Send Request to ask support about newsletter updates. Your request will be saved in your account; this does not confirm enrollment or email delivery.</p>}
         {setupHelp && <section className="mb-6 min-w-0 rounded-xl border border-amber-400/20 bg-amber-500/5 p-4 sm:p-5" aria-labelledby="setup-help-order-title">
           <h2 id="setup-help-order-title" className="font-semibold text-white">Order details for your ticket</h2>
           <p className="mt-2 text-sm leading-6 text-gray-300">Review your message below. Nothing is sent until you choose Create Ticket.</p>
@@ -225,7 +228,7 @@ export const NewTicketForm = ({ accountId }: { accountId: string }) => {
               disabled={loading || blocked.current || orderContext.kind === 'loading' || orderContext.kind === 'signed_out' || needsOrderSelection}
               className="min-h-12 bg-primary hover:bg-red-700 text-white px-6 py-3 rounded-lg transition-colors duration-200 disabled:bg-gray-700 disabled:cursor-not-allowed"
             >
-              {loading ? 'Creating...' : 'Create Ticket'}
+              {loading ? 'Creating...' : newsletter ? 'Send Request' : 'Create Ticket'}
             </button>
           </div>
         </form>
@@ -237,10 +240,11 @@ export const NewTicketForm = ({ accountId }: { accountId: string }) => {
 export default function NewTicket() {
   const account = useVerifiedWebsiteAccount();
   const location = useLocation();
-  const setupHelp = location.state?.setupHelp === true;
-  if (account.status === 'ready' && account.accountId) return <NewTicketForm key={`${account.accountId}:${setupHelp ? 'setup' : 'general'}`} accountId={account.accountId} />;
+  const newsletter = isNewsletterRequest(location.search);
+  const setupHelp = !newsletter && location.state?.setupHelp === true;
+  if (account.status === 'ready' && account.accountId) return <NewTicketForm key={`${account.accountId}:${newsletter ? 'newsletter' : setupHelp ? 'setup' : 'general'}`} accountId={account.accountId} />;
   return <section className="min-w-0 space-y-4"><h1 className="text-2xl font-bold text-white">New Support Ticket</h1>
-    {account.status === 'loading' ? <p role="status" className="text-gray-400">Checking your website account…</p> : account.status === 'unavailable' ? <><p role="alert" className="text-amber-200">Your account could not be checked.</p><button type="button" onClick={() => void account.retry()} className="min-h-12 rounded-xl border border-gray-600 px-4 font-semibold text-white">Try account check again</button></> : account.status === 'unconfirmed' ? <p className="text-gray-300">Confirm your website email before creating a support ticket.</p> : <Link to="/login" state={{ from: '/client/support/new' }} className="inline-flex min-h-12 items-center text-primary underline">Sign in to your website account</Link>}
+    {account.status === 'loading' ? <p role="status" className="text-gray-400">Checking your website account…</p> : account.status === 'unavailable' ? <><p role="alert" className="text-amber-200">Your account could not be checked.</p><button type="button" onClick={() => void account.retry()} className="min-h-12 rounded-xl border border-gray-600 px-4 font-semibold text-white">Try account check again</button></> : account.status === 'unconfirmed' ? <p className="text-gray-300">Confirm your website email before creating a support ticket.</p> : <Link to="/login" state={{ from: newsletter ? NEWSLETTER_REQUEST_PATH : '/client/support/new' }} className="inline-flex min-h-12 items-center text-primary underline">Sign in to your website account</Link>}
     <p><Link to="/support" className="inline-flex min-h-12 items-center text-primary underline">Other ways to get support</Link></p>
   </section>;
 }
