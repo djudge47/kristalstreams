@@ -191,12 +191,12 @@ const Hero: React.FC = () => {
         }
       `}</style>
       <div className="absolute inset-0">
-        <div className="relative h-full w-full">
+        <div className="relative h-full w-full bg-dark-300">
           <img
             src={currentContent.poster}
             alt={currentContent.title}
             loading="eager"
-            className={`hero-mobile-poster absolute inset-0 h-full w-full object-cover transition-opacity duration-500 sm:hidden ${
+            className={`hero-mobile-poster absolute inset-0 h-full w-full object-contain transition-opacity duration-500 ${
               isTransitioning ? 'opacity-0' : 'opacity-100'
             }`}
             style={heroImageStyle}
@@ -205,11 +205,12 @@ const Hero: React.FC = () => {
             src={currentContent.image}
             alt={currentContent.title}
             loading="eager"
-            className={`hero-desktop-image absolute inset-0 hidden h-full w-full object-cover transition-opacity duration-500 sm:block ${
+            className={`hero-desktop-image absolute inset-0 h-full w-full object-contain transition-opacity duration-500 ${
               isTransitioning ? 'opacity-0' : 'opacity-100'
             }`}
             style={heroImageStyle}
           />
+          <div aria-hidden="true" className="hero-artwork-scrim pointer-events-none absolute inset-0 bg-black/30" />
           <div className="absolute inset-0 bg-gradient-to-b from-black/20 via-transparent to-black/90 sm:bg-gradient-to-r sm:from-dark-300/70 sm:via-dark-300/40 sm:to-transparent lg:from-dark-300/95 lg:via-dark-300/80"></div>
           <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-dark-300 via-dark-300/45 to-transparent sm:h-full sm:bg-gradient-to-t sm:from-dark-300 sm:via-transparent sm:to-dark-300/30"></div>
         </div>
