@@ -26,7 +26,17 @@
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
   </head>
   <body>
-    <div style="background:#713f12;color:white;text-align:center;padding:8px;font:14px sans-serif">Protected recovery Preview — payments, account changes and downloads unavailable</div><div id="root"></div>
+    <div id="ks-release-notice" style="background:#713f12;color:white;text-align:center;padding:8px;font:14px sans-serif">Staged release — use the public Kristal Streams website for service purchases.</div>
+    <div id="root"></div>
+    <script type="module">
+      import { publicCatalogUiEnabled } from '/_shared/ks-pilot-ui.js';
+      const isPublicHost = ['kristalstream.com','www.kristalstream.com'].includes(window.location.hostname);
+      const notice = document.getElementById('ks-release-notice');
+      if (notice && isPublicHost) {
+        if (publicCatalogUiEnabled) notice.remove();
+        else notice.textContent = 'Online purchasing is temporarily unavailable. Existing streaming service is unchanged.';
+      }
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
