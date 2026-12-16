@@ -25,7 +25,8 @@ const supportSections: SupportSection[] = [
       { title: 'Getting Started Guide', url: '/support/getting-started' },
       { title: 'Account & Billing', url: '/support/billing' },
       { title: 'Streaming Issues', url: '/support/streaming' },
-      { title: 'FAQ', url: '/support/faq' }
+      { title: 'FAQ', url: '/support/faq' },
+      { title: 'Search the Knowledge Base', url: '/knowledge-base' }
     ]
   },
   {
@@ -47,7 +48,10 @@ const supportSections: SupportSection[] = [
     icon: <Monitor className="w-6 h-6 text-primary" />,
     links: [
       { title: 'Smart TV Setup', url: '/support/tv-setup' },
-      { title: 'Mobile Setup', url: '/support/mobile-setup' },
+      { title: 'Fire TV Stick & Cube Setup', url: '/support/guide/fire-tv' },
+      { title: 'onn. Setup', url: '/support/guide/onn-google-tv' },
+      { title: 'Android Phone & Tablet Setup', url: '/support/mobile-setup' },
+      { title: 'iPhone & iPad Setup', url: '/support/guide/iphone-ipad' },
       { title: 'Computer Setup', url: '/support/computer-setup' },
       { title: 'Gaming Console Setup', url: '/support/console-setup' }
     ]
@@ -96,7 +100,7 @@ const Support: React.FC = () => {
   useEffect(() => {
     window.scrollTo(0, 0);
     
-    if (location.state?.scrollToContact) {
+    if (location.state?.scrollToContact || location.hash === '#contact-section') {
       const contactSection = document.getElementById('contact-section');
       if (contactSection) {
         setTimeout(() => {

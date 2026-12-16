@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import Header from './Header';
 import Footer from './Footer';
@@ -7,6 +7,11 @@ import BackToTop from './BackToTop';
 const Layout: React.FC = () => {
   const location = useLocation();
   const isPasswordReset = location.pathname === '/reset-password';
+
+  useEffect(() => {
+    // Leave explicit section navigation to the destination page.
+    if (!location.hash && !location.state?.scrollToContact) window.scrollTo(0, 0);
+  }, [location.pathname, location.hash, location.state?.scrollToContact]);
 
   return (
     <div className="min-h-screen bg-dark-300 flex flex-col">

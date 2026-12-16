@@ -94,7 +94,7 @@ const PayPerView: React.FC = () => {
           <p className="text-xl text-gray-300 mb-8 max-w-2xl mx-auto">Get instant access to all upcoming PPV events with any Kristal Streams subscription. No additional fees, no blackouts, just pure entertainment.</p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <Link to="/pricing" className="bg-primary hover:bg-red-700 text-white px-8 py-4 rounded-lg font-semibold text-lg transition-all duration-300 hover:shadow-lg hover:shadow-primary/20 inline-block">View Pricing Plans</Link>
-            <Link to="/free-trial" className="border-2 border-primary text-primary hover:bg-primary hover:text-white px-8 py-4 rounded-lg font-semibold text-lg transition-all duration-300 inline-block">Start Free Trial</Link>
+            <Link to="/free-trial" className="border-2 border-primary text-primary hover:bg-primary hover:text-white px-8 py-4 rounded-lg font-semibold text-lg transition-all duration-300 inline-block">Trial Availability</Link>
           </div>
         </div>
         <div className="mt-20 max-w-4xl mx-auto">

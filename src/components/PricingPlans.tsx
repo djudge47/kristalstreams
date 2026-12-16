@@ -108,7 +108,8 @@ export default function PricingPlans() {
 
                   <div className="space-y-3">
                     {plan.devices.map((device) => (
-                      <div
+                      <button
+                        type="button"
                         key={device.count}
                         onClick={() =>
                           navigate(`/pricing/${plan.name.toLowerCase()}`, {
@@ -120,7 +121,7 @@ export default function PricingPlans() {
                             }
                           })
                         }
-                        className="flex items-center justify-between rounded-xl border border-white/5 bg-white/[0.03] px-3 py-3 cursor-pointer hover:bg-white/10 transition"
+                        className="flex w-full items-center justify-between rounded-xl border border-white/5 bg-white/[0.03] px-3 py-3 cursor-pointer hover:bg-white/10 transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-300"
                       >
                         <span className="text-sm text-zinc-300">
                           {device.count} Connection
@@ -129,7 +130,7 @@ export default function PricingPlans() {
                         <span className="text-lg font-semibold text-white">
                           ${device.price}
                         </span>
-                      </div>
+                      </button>
                     ))}
                   </div>
                 </div>

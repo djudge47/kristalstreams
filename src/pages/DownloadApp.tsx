@@ -76,7 +76,15 @@ export default function DownloadApp() {
             <Tv className="mb-4 h-8 w-8 text-primary" aria-hidden="true" />
             <h2 id="tv-setup-title" className="mb-3 text-xl font-semibold text-white">Fire TV, onn. &amp; Android TV setup</h2>
             <p className="mb-4 text-gray-300">Find separate guides for Fire TV Stick and Cube, onn., and Google TV or Android TV. The guide explains which Smart TVs need a different setup.</p>
-            <Link to="/support/tv-setup" className="inline-flex min-h-11 items-center py-2 text-white underline underline-offset-4 hover:text-red-300">TV Setup Help</Link>
+            <nav aria-label="TV installation guides" className="grid gap-x-4 sm:grid-cols-2">
+              <Link to="/support/guide/fire-tv" className="inline-flex min-h-11 items-center py-2 text-white underline underline-offset-4 hover:text-red-300">Fire TV Stick &amp; Cube</Link>
+              <Link to="/support/guide/onn-google-tv" className="inline-flex min-h-11 items-center py-2 text-white underline underline-offset-4 hover:text-red-300">onn. devices</Link>
+              <Link to="/support/guide/android-google-tv" className="inline-flex min-h-11 items-center py-2 text-white underline underline-offset-4 hover:text-red-300">Android TV &amp; Google TV</Link>
+              <Link to="/support/guide/samsung-tv" className="inline-flex min-h-11 items-center py-2 text-white underline underline-offset-4 hover:text-red-300">Samsung Smart TV</Link>
+              <Link to="/support/guide/lg-tv" className="inline-flex min-h-11 items-center py-2 text-white underline underline-offset-4 hover:text-red-300">LG Smart TV</Link>
+              <Link to="/support/guide/roku" className="inline-flex min-h-11 items-center py-2 text-white underline underline-offset-4 hover:text-red-300">Roku</Link>
+              <Link to="/support/devices" className="inline-flex min-h-11 items-center py-2 text-red-300 underline underline-offset-4">All device guides</Link>
+            </nav>
           </section>
           <section aria-labelledby="phone-setup-title" className="rounded-xl border border-gray-800 bg-dark-100 p-6">
             <Smartphone className="mb-4 h-8 w-8 text-primary" aria-hidden="true" />

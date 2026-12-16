@@ -367,7 +367,7 @@ const Testimonials: React.FC = () => {
                 onClick={() => navigate('/free-trial')}
                 className="bg-primary hover:bg-red-700 text-white px-8 py-3 rounded-lg font-semibold transition-colors duration-200"
               >
-                Start Free Trial
+                Trial Availability
               </button>
               <button 
                 onClick={() => navigate('/pricing')}

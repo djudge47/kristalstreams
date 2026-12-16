@@ -1,4 +1,5 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import {
   Tv,
   Globe,
@@ -102,84 +103,88 @@ const Features: React.FC = () => {
               Available on All Your Devices
             </h3>
             <p className="text-gray-400">
-              Stream Kristal Streams on your favorite platforms and devices
+              Choose a device to find setup instructions and compatibility guidance.
             </p>
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-x-6 gap-y-12">
-            <div className="flex flex-col items-center text-center">
+            <Link to="/support/guide/android-phone-tablet" aria-label="Android phone and tablet setup" className="flex flex-col items-center text-center rounded-lg p-2 transition-colors hover:bg-dark-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-300">
               <SiAndroid className="w-16 h-16 text-green-500 mb-3" />
               <span className="text-white font-semibold">Android</span>
               <span className="text-xs text-gray-400 mt-1">Phones &amp; Tablets</span>
-            </div>
+            </Link>
 
-            <div className="flex flex-col items-center text-center">
+            <Link to="/support/guide/iphone-ipad" aria-label="iPhone and iPad setup" className="flex flex-col items-center text-center rounded-lg p-2 transition-colors hover:bg-dark-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-300">
               <SiApple className="w-16 h-16 text-gray-200 mb-3" />
               <span className="text-white font-semibold">Apple</span>
-              <span className="text-xs text-gray-400 mt-1">iPhone, iPad &amp; Mac</span>
-            </div>
+              <span className="text-xs text-gray-400 mt-1">iPhone &amp; iPad</span>
+            </Link>
 
-            <div className="flex flex-col items-center text-center">
+            <Link to="/support#contact-section" aria-label="Contact support to check Infomir MAG compatibility" className="flex flex-col items-center text-center rounded-lg p-2 transition-colors hover:bg-dark-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-300">
               <div className="w-16 h-16 rounded-full bg-pink-600 flex items-center justify-center mb-3">
                 <span className="text-white text-xl font-bold">im</span>
               </div>
               <span className="text-white font-semibold">Infomir</span>
               <span className="text-xs text-gray-400 mt-1">MAG Boxes</span>
-            </div>
+            </Link>
 
-            <div className="flex flex-col items-center text-center">
+            <Link to="/support/guide/computer-setup" aria-label="Windows setup" className="flex flex-col items-center text-center rounded-lg p-2 transition-colors hover:bg-dark-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-300">
               <FaWindows className="w-16 h-16 text-blue-500 mb-3" />
               <span className="text-white font-semibold">Windows</span>
               <span className="text-xs text-gray-400 mt-1">Desktop &amp; Laptop</span>
-            </div>
+            </Link>
 
-            <div className="flex flex-col items-center text-center">
+            <Link to="/support/guide/fire-tv" aria-label="Amazon Fire TV setup" className="flex flex-col items-center text-center rounded-lg p-2 transition-colors hover:bg-dark-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-300">
               <FaAmazon className="w-16 h-16 text-orange-500 mb-3" />
               <span className="text-white font-semibold">Amazon Fire TV</span>
               <span className="text-xs text-gray-400 mt-1">Stick, TV &amp; Cube</span>
-            </div>
+            </Link>
 
-            <div className="flex flex-col items-center text-center">
+            <Link to="/support/guide/lg-tv" aria-label="LG Smart TV setup" className="flex flex-col items-center text-center rounded-lg p-2 transition-colors hover:bg-dark-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-300">
               <SiLg className="w-16 h-16 text-red-500 mb-3" />
               <span className="text-white font-semibold">LG</span>
               <span className="text-xs text-gray-400 mt-1">Smart TVs</span>
-            </div>
+            </Link>
 
-            <div className="flex flex-col items-center text-center">
+            <Link to="/support/guide/roku" aria-label="Roku setup" className="flex flex-col items-center text-center rounded-lg p-2 transition-colors hover:bg-dark-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-300">
               <SiRoku className="w-16 h-16 text-purple-500 mb-3" />
               <span className="text-white font-semibold">Roku</span>
               <span className="text-xs text-gray-400 mt-1">Streaming Devices</span>
-            </div>
+            </Link>
 
-            <div className="flex flex-col items-center text-center">
+            <Link to="/support/guide/android-google-tv" aria-label="NVIDIA Shield setup" className="flex flex-col items-center text-center rounded-lg p-2 transition-colors hover:bg-dark-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-300">
               <SiNvidia className="w-16 h-16 text-lime-500 mb-3" />
               <span className="text-white font-semibold">NVIDIA Shield</span>
               <span className="text-xs text-gray-400 mt-1">Shield TV</span>
-            </div>
+            </Link>
 
-            <div className="flex flex-col items-center text-center">
+            <Link to="/support/guide/apple-tv" aria-label="Apple TV setup" className="flex flex-col items-center text-center rounded-lg p-2 transition-colors hover:bg-dark-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-300">
               <SiAppletv className="w-16 h-16 text-gray-200 mb-3" />
               <span className="text-white font-semibold">Apple TV</span>
               <span className="text-xs text-gray-400 mt-1">TV Streaming</span>
-            </div>
+            </Link>
 
-            <div className="flex flex-col items-center text-center">
+            <Link to="/support/guide/samsung-tv" aria-label="Samsung Smart TV setup" className="flex flex-col items-center text-center rounded-lg p-2 transition-colors hover:bg-dark-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-300">
               <SiSamsung className="w-16 h-16 text-blue-500 mb-3" />
               <span className="text-white font-semibold">Samsung</span>
               <span className="text-xs text-gray-400 mt-1">Smart TVs</span>
-            </div>
+            </Link>
 
-            <div className="flex flex-col items-center text-center">
+            <Link to="/support/guide/android-google-tv" aria-label="Android TV setup" className="flex flex-col items-center text-center rounded-lg p-2 transition-colors hover:bg-dark-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-300">
               <Tv className="w-16 h-16 text-green-400 mb-3" />
               <span className="text-white font-semibold">Android TV</span>
               <span className="text-xs text-gray-400 mt-1">TVs &amp; Boxes</span>
-            </div>
+            </Link>
 
-            <div className="flex flex-col items-center text-center">
+            <Link to="/support/guide/android-google-tv" aria-label="Chromecast and Google TV setup" className="flex flex-col items-center text-center rounded-lg p-2 transition-colors hover:bg-dark-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-300">
               <SiGooglecast className="w-16 h-16 text-cyan-400 mb-3" />
               <span className="text-white font-semibold">Chromecast</span>
               <span className="text-xs text-gray-400 mt-1">TV Streaming</span>
-            </div>
+            </Link>
+          </div>
+          <div className="mt-8 flex flex-wrap justify-center gap-4">
+            <Link to="/support/guide/onn-google-tv" className="rounded-lg border border-gray-600 px-4 py-2 font-semibold text-white hover:border-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-300">onn. setup guide</Link>
+            <Link to="/support/devices" className="rounded-lg border border-gray-600 px-4 py-2 font-semibold text-white hover:border-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-300">All device setup guides</Link>
           </div>
         </div>
       </div>

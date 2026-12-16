@@ -68,17 +68,18 @@ const Header: React.FC = memo(() => {
             Kristal Streams
           </Link>
 
-          <nav className="hidden lg:flex items-center space-x-8">
+          <nav aria-label="Main navigation" className="hidden lg:flex items-center gap-3 xl:gap-5 whitespace-nowrap">
             <Link to="/" className="text-gray-300 hover:text-white font-medium transition-colors duration-200 flex items-center"><Home size={18} className="mr-1" />Home</Link>
             <Link to="/pricing" className="text-gray-300 hover:text-white font-medium transition-colors duration-200">Pricing</Link>
+            <Link to="/ppv" className="text-red-300 hover:text-white font-medium transition-colors duration-200 flex items-center"><Trophy size={18} aria-hidden="true" className="mr-1" />Sports &amp; PPV</Link>
             <Link to="/support" className="text-gray-300 hover:text-white font-medium transition-colors duration-200">Support</Link>
             <Link to="/download-app" className="text-gray-300 hover:text-white font-medium transition-colors duration-200 flex items-center"><Smartphone size={18} className="mr-1" />Get App</Link>
-            {socialLinks}
+            <div className="hidden 2xl:block">{socialLinks}</div>
           </nav>
 
-          <div className="hidden lg:flex items-center space-x-4">
+          <div className="hidden lg:flex items-center gap-3 whitespace-nowrap">
             <Link to="/free-trial" className="bg-primary hover:bg-red-700 text-white px-4 py-2 rounded-md transition-colors duration-200">
-              Start Free Trial
+              Trial Availability
             </Link>
 
             {user ? (
@@ -136,7 +137,7 @@ const Header: React.FC = memo(() => {
               <Link to="/pricing" className="text-gray-300 hover:text-white font-medium transition-colors duration-200 min-h-12 px-4 py-3 rounded-xl hover:bg-dark-100" onClick={closeMenu}>Pricing</Link>
               <Link to="/support" className="text-gray-300 hover:text-white font-medium transition-colors duration-200 min-h-12 px-4 py-3 rounded-xl hover:bg-dark-100" onClick={closeMenu}>Support</Link>
               <Link to="/download-app" className="text-gray-300 hover:text-white font-medium transition-colors duration-200 min-h-12 px-4 py-3 rounded-xl hover:bg-dark-100 flex items-center" onClick={closeMenu}><Smartphone size={18} className="mr-2" />Get App</Link>
-              <Link to="/free-trial" className="bg-primary hover:bg-red-700 text-white px-4 py-3 rounded-xl min-h-12 font-semibold transition-colors duration-200 text-center" onClick={closeMenu}>Start Free Trial</Link>
+              <Link to="/free-trial" className="bg-primary hover:bg-red-700 text-white px-4 py-3 rounded-xl min-h-12 font-semibold transition-colors duration-200 text-center" onClick={closeMenu}>Trial Availability</Link>
 
               <div className="flex items-center space-x-4 pt-4 border-t border-gray-700">
                 <span className="text-gray-400 text-sm">Follow us:</span>

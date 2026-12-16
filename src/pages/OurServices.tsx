@@ -73,7 +73,7 @@ const OurServices: React.FC = () => (
           <h2 className="mb-6 text-3xl font-bold">Ready to Get Started?</h2>
           <p className="mb-8 text-lg text-gray-300">Compare plans or begin with the 36-hour free trial.</p>
           <div className="flex flex-wrap justify-center gap-4">
-            <a href="/free-trial" className="rounded-lg bg-primary px-8 py-4 font-medium text-white hover:bg-red-700">Start Free Trial</a>
+            <a href="/free-trial" className="rounded-lg bg-primary px-8 py-4 font-medium text-white hover:bg-red-700">Trial Availability</a>
             <a href="/pricing" className="rounded-lg bg-gray-800 px-8 py-4 font-medium text-white hover:bg-gray-700">View Pricing</a>
             <a href="/support" className="rounded-lg bg-gray-800 px-8 py-4 font-medium text-white hover:bg-gray-700">Contact Support</a>
           </div>

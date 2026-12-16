@@ -63,6 +63,15 @@ const Footer: React.FC = memo(() => {
             <h4 className="text-lg font-semibold mb-4 text-white">Client Portal</h4>
             <ul className="space-y-2">
               <li>
+                <Link to="/dashboard" className="text-gray-400 hover:text-primary transition-colors duration-200 text-sm">Customer Dashboard</Link>
+              </li>
+              <li>
+                <Link to="/client/subscription" className="text-gray-400 hover:text-primary transition-colors duration-200 text-sm">Subscriptions &amp; payments</Link>
+              </li>
+              <li>
+                <Link to="/client/support" className="text-gray-400 hover:text-primary transition-colors duration-200 text-sm">Support tickets</Link>
+              </li>
+              <li>
                 <Link to="/support" className="text-gray-400 hover:text-primary transition-colors duration-200 text-sm">
                   Contact Us
                 </Link>
@@ -99,6 +108,12 @@ const Footer: React.FC = memo(() => {
             <h4 className="text-lg font-semibold mb-4 text-white">Streaming Services</h4>
             <ul className="space-y-2">
               <li>
+                <Link to="/download-app" className="text-gray-400 hover:text-primary transition-colors duration-200 text-sm">Get App</Link>
+              </li>
+              <li>
+                <Link to="/free-trial" className="text-gray-400 hover:text-primary transition-colors duration-200 text-sm">Trial availability</Link>
+              </li>
+              <li>
                 <Link to="/pricing" className="text-gray-400 hover:text-primary transition-colors duration-200 text-sm">
                   Pricing
                 </Link>
@@ -119,6 +134,12 @@ const Footer: React.FC = memo(() => {
           <div>
             <h4 className="text-lg font-semibold mb-4 text-white">Help & Resources</h4>
             <ul className="space-y-3">
+              <li>
+                <Link to="/support/devices" className="text-gray-400 hover:text-primary transition-colors duration-200 text-sm">Device setup guides</Link>
+              </li>
+              <li>
+                <Link to="/knowledge-base" className="text-gray-400 hover:text-primary transition-colors duration-200 text-sm">Knowledge base</Link>
+              </li>
               <li>
                 <Link to="/news" className="text-gray-400 hover:text-primary transition-colors duration-200 text-sm">
                   News

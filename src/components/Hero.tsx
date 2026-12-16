@@ -398,7 +398,7 @@ const Hero: React.FC = () => {
                 className="group flex items-center justify-center rounded-lg bg-primary px-10 py-5 text-lg font-medium text-white transition-all duration-300 hover:scale-105 hover:bg-red-700"
               >
                 <Play size={22} className="mr-3 transition-transform duration-200 group-hover:scale-110" />
-                Start Free Trial
+                Trial Availability
               </button>
               <button
                 onClick={handleLearnMore}
@@ -446,7 +446,7 @@ const Hero: React.FC = () => {
                 className="flex flex-1 items-center justify-center rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-black/30 transition hover:bg-red-700"
               >
                 <Play size={16} className="mr-2" />
-                Start Trial
+                Trial Availability
               </button>
               <button onClick={() => navigate('/pricing')}
                 className="flex flex-1 items-center justify-center rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-black/30 transition hover:bg-red-700">

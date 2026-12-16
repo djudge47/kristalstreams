@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 
 const questions = [
   ['What is Kristal Streams?', 'Kristal Streams provides 21,000+ live channels plus movies, TV shows, sports, and international content.'],
-  ['Is there a free trial?', 'Yes. A 36-hour trial is available before purchasing a plan.'],
+  ['Is there a free trial?', 'Automatic online trial activation is currently unavailable. Open Trial Availability in the navigation to contact support and check whether a trial is available.'],
   ['Which plans are available?', 'Bronze is 1 month, Silver is 3 months, Gold is 6 months, and Platinum is 12 months.'],
   ['How many connections can I choose?', 'Every plan offers options for 1 through 5 simultaneous connections.'],
   ['Does every plan include the same content?', 'Yes. The broad channel and on-demand lineup is included across the paid plans; pricing changes by duration and connection count.'],
