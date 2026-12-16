@@ -1,5 +1,6 @@
 import {readAdminWebsitePayments,websiteReceiptId} from '../_shared/ks-admin-payment-history.js';
-const project='https://wftfxerblhlsxiijtfbo.supabase.co';
+const previewProject='https://wftfxerblhlsxiijtfbo.supabase.co';
+const restoredProject='https://jvmaliylbifeboxavrox.supabase.co';
 const options={auth:{persistSession:false,autoRefreshToken:false}};
 const uuid=v=>typeof v==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(v);
 export function createAdminPaymentHistoryHandler({createClient,env=process.env}={}){
@@ -11,6 +12,7 @@ export function createAdminPaymentHistoryHandler({createClient,env=process.env}=
     const q=req.query??{},keys=Object.keys(q).sort().join(',');
     if(!['view','beforeAt,beforeId,view'].includes(keys)||q.view!=='admin-website-payments'
       ||q.beforeAt!==undefined&&(typeof q.beforeAt!=='string'||q.beforeAt.length>40||!Number.isFinite(Date.parse(q.beforeAt))||!websiteReceiptId(q.beforeId)))return reply(400,{error:'Reload payment history.'});
+    const project=env.VERCEL_ENV==='production'?restoredProject:previewProject;
     if(env.VITE_SUPABASE_URL!==project||!env.VITE_SUPABASE_ANON_KEY||!env.SUPABASE_SERVICE_ROLE_KEY)return reply(503,{error:'Payment details could not be loaded. Refresh to try again.'});
     const token=typeof req.headers?.authorization==='string'&&/^Bearer ([^\s]+)$/i.exec(req.headers.authorization)?.[1];if(!token)return reply(401,{error:'Sign in to your administrator account.'});
     try{
