@@ -6,13 +6,20 @@ import {createCustomerStatusHandler} from './ks-roomba-customer-status.js';
 export function createRestoredCrmReadRoute({env=process.env,createClient,readFactory,now=Date.now,dispatcherFactory}={}){
  const internalEnv={...env,ROOMBA_PREVIEW_SECRET:randomBytes(32).toString('hex')};
  const settings={env:internalEnv,createClient,readFactory,now,dispatcherFactory,productionReadOnly:true};
- const status=createCustomerStatusHandler(settings);
- const comparison=createCustomerStatusHandler({...settings,comparePackage:true});
+ // Scope the existing read-only adapters to a private, write-disabled environment.
+ // Never mutate process.env or pass this override to any database-update route.
+ const readSettings={...settings,env:Object.freeze({...internalEnv,KS_LIVE_PROVIDER_WRITE_ENABLED:'false'})};
+ const status=createCustomerStatusHandler(readSettings);
+ const comparison=createCustomerStatusHandler({...readSettings,comparePackage:true});
  const serviceSync=createServiceSyncHandler(settings);
  return async(req,res)=>{
   res.setHeader('Cache-Control','private, no-store');
-  if(internalEnv.VERCEL_ENV!=='production'||internalEnv.KS_LIVE_PROVIDER_READ_ENABLED!=='true'||internalEnv.KS_LIVE_PROVIDER_WRITE_ENABLED!=='false')return res.status(503).json({error:'XUI status checks are unavailable.'});
-  if(req.query?.view==='service-sync')return serviceSync(req,res);
+  if(internalEnv.VERCEL_ENV!=='production'||internalEnv.KS_LIVE_PROVIDER_READ_ENABLED!=='true'||!['true','false'].includes(internalEnv.KS_LIVE_PROVIDER_WRITE_ENABLED))return res.status(503).json({error:'XUI status checks are unavailable.'});
+  if(req.query?.view==='service-sync'){
+   // Preserve the pre-existing database-update gate during automatic provisioning.
+   if(internalEnv.KS_LIVE_PROVIDER_WRITE_ENABLED!=='false')return res.status(503).json({error:'Bulk CRM updates are unavailable.'});
+   return serviceSync(req,res);
+  }
   if(req.method!=='GET'){res.setHeader('Allow','GET');return res.status(405).json({error:'Method not allowed.'});}
   const q=req.query||{};
   if(Object.keys(q).some(k=>!['view','customerId'].includes(k))||!['customer-status','customer-comparison'].includes(q.view))return res.status(400).json({error:'Choose a read-only customer status or comparison.'});
