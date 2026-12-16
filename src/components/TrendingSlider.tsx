@@ -3,35 +3,38 @@ import { Link } from 'react-router-dom';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 import { catalogPreviewItems as trendingContent } from '../lib/catalog-preview';
+import { loopStart, moveLoop, orderedLoop, settleLoop } from '../lib/slider-loop';
 
 const TrendingSlider: React.FC = () => {
-  const [position, setPosition] = useState({ index: 0, animate: false });
-  const [itemsPerPage, setItemsPerPage] = useState(4);
+  const [position, setPosition] = useState(loopStart);
+  const [itemsPerPage, setItemsPerPage] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches ? 1 : 4);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const swiped = useRef(false);
-  const maxIndex = Math.max(0, trendingContent.length - itemsPerPage);
-  const currentIndex = Math.min(position.index, maxIndex);
+  const ordered = orderedLoop(trendingContent, position);
+  const settle = useCallback(() => setPosition(previous => settleLoop(previous, trendingContent.length)), []);
 
   useEffect(() => {
     const mobile = window.matchMedia('(max-width: 767px)');
     const update = () => {
       const count = mobile.matches ? 1 : 4;
       setItemsPerPage(count);
-      setPosition(previous => ({ index: Math.min(previous.index, Math.max(0, trendingContent.length - count)), animate: false }));
+      settle();
     };
     update();
     mobile.addEventListener('change', update);
     return () => mobile.removeEventListener('change', update);
-  }, []);
+  }, [settle]);
 
   const move = useCallback((direction: -1 | 1) => {
-    setPosition(previous => {
-      const next = Math.min(previous.index, maxIndex) + direction;
-      if (next < 0) return { index: maxIndex, animate: false };
-      if (next > maxIndex) return { index: 0, animate: false };
-      return { index: next, animate: true };
-    });
-  }, [maxIndex]);
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    setPosition(previous => moveLoop(previous, direction, trendingContent.length, reducedMotion));
+  }, []);
+
+  useEffect(() => {
+    if (!position.animate) return;
+    const timer = window.setTimeout(settle, 600);
+    return () => window.clearTimeout(timer);
+  }, [position.animate, settle]);
 
   useEffect(() => {
     const interval = setInterval(() => move(1), 5000);
@@ -79,22 +82,30 @@ const TrendingSlider: React.FC = () => {
           >
             <div
               className={position.animate ? "flex motion-safe:transition-transform motion-safe:duration-500 motion-safe:ease-in-out" : "flex"}
-              style={{ transform: `translateX(-${currentIndex * (100 / itemsPerPage)}%)` }}
+              style={{ transform: `translateX(-${position.offset * (100 / itemsPerPage)}%)` }}
+              onTransitionEnd={(event) => {
+                if (event.target === event.currentTarget && event.propertyName === 'transform') settle();
+              }}
             >
-              {trendingContent.map(item => (
+              {ordered.map((item, index) => (
                 <div
                   key={item.id}
                   className="w-full md:w-1/4 flex-shrink-0 px-0 md:px-2"
+                  aria-hidden={index < position.offset || index >= position.offset + itemsPerPage ? true : undefined}
                 >
                   <Link
-                    className="relative block group"
+                    className="relative block group focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+                    tabIndex={index >= position.offset && index < position.offset + itemsPerPage ? 0 : -1}
                     to={`/content/${item.type}/${item.id}`}
                   >
-                    <div className="aspect-[2/3] rounded-lg overflow-hidden">
+                    <div className="aspect-[2/3] rounded-lg overflow-hidden relative bg-black">
                       <img
                         src={item.image}
                         alt={item.title}
-                        className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                        className="w-full h-full object-contain"
+                        loading="eager"
+                        decoding="async"
+                        style={{ filter: `brightness(${item.brightness ?? 1}) saturate(${item.saturation ?? 1})` }}
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300">
                         <div className="absolute bottom-0 left-0 right-0 p-4">
@@ -112,9 +123,9 @@ const TrendingSlider: React.FC = () => {
                     <div className="mt-2">
                       <h3 className="text-white font-medium text-sm truncate">{item.title}</h3>
                       <div className="flex items-center text-xs text-gray-400 mt-1">
-                        <span>{item.category}</span>
+                        <span>{item.type === 'live' ? 'Live TV' : item.type === 'tv' ? 'TV Series' : 'Movie'}</span>
                         <span className="mx-1">•</span>
-                        <span>{item.releaseYear}</span>
+                        <span>{item.featuredLabel ?? item.releaseYear}</span>
                       </div>
                     </div>
                   </Link>

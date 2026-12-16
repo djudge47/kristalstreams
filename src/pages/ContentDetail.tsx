@@ -20,7 +20,8 @@ export default function ContentDetail() {
           <header className="min-w-0 sm:col-start-2 sm:row-start-1">
             <p className="mb-3 text-sm font-semibold uppercase tracking-wide text-red-300">Catalog Preview</p>
             <h1 id="catalog-title" className="mb-3 text-3xl font-bold text-white sm:text-5xl">{content.title}</h1>
-            <p className="text-gray-200">{content.category} · {content.releaseYear} · {content.type === 'tv' ? 'Series' : content.type === 'sports' ? 'Sports' : 'Movie'}</p>
+            <p className="text-gray-200">{content.category} · {content.releaseYear} · {content.type === 'tv' ? 'Series' : content.type === 'sports' ? 'Sports' : content.type === 'live' ? 'Live TV' : 'Movie'}</p>
+            {content.featuredLabel && <p className="mt-2 text-sm text-gray-300">{content.featuredLabel}</p>}
           </header>
           <figure className="mx-auto w-full max-w-[16rem] self-start sm:col-start-1 sm:row-span-2 sm:row-start-1">
             <img src={content.image} alt={content.title} className="mx-auto block h-auto max-h-[min(55svh,24rem)] max-w-full rounded-lg object-contain" />
@@ -29,6 +30,7 @@ export default function ContentDetail() {
             <section aria-labelledby="title-preview-overview">
               <h2 id="title-preview-overview" className="mb-2 text-xl font-semibold text-white">What it’s about</h2>
               <p className="max-w-prose leading-7 text-gray-300">{content.description}</p>
+              {content.sourceUrl && <a href={content.sourceUrl} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-sm text-primary underline">Official title information</a>}
             </section>
             <section aria-labelledby="title-preview-cast" className="border-t border-gray-700 pt-5">
               <h2 id="title-preview-cast" className="mb-2 text-xl font-semibold text-white">Principal cast</h2>

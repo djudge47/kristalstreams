@@ -2,131 +2,14 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Play, Info, Star } from 'lucide-react';
 
-interface Content {
-  id: number;
-  title: string;
-  image: string;
-  poster: string;
-  videoPreview: string;
-  viewers: number;
-  language: string;
-  quality: string;
-  category: 'classic' | 'new' | 'tv';
-  releaseYear: number;
-  rating: number;
-  type: 'movie' | 'tv';
-  imagePosition?: string;
-  mobileImagePosition?: string;
-}
+import { catalogPreviewItems } from '../lib/catalog-preview';
+import { wrapIndex } from '../lib/slider-loop';
 
-const content: Content[] = [
-  {
-    id: 1,
-    title: 'Sinners',
-    image: 'https://image.tmdb.org/t/p/original/nAxGnGHOsfzufThz20zgmRwKur3.jpg',
-    mobileImagePosition: 'center top',
-    poster: 'https://image.tmdb.org/t/p/w780/705nQHqe4JGdEisrQmVYmXyjs1U.jpg',
-    videoPreview: 'https://assets.mixkit.co/videos/preview/mixkit-dark-city-street-at-night-4007-large.mp4',
-    viewers: 920000,
-    language: 'Multi',
-    quality: '4K',
-    category: 'new',
-    releaseYear: 2025,
-    rating: 8.5,
-    type: 'movie'
-  },
-  {
-    id: 2,
-    title: 'Avengers: Doomsday',
-    image: 'https://image.tmdb.org/t/p/original/rGyYhezSXlgk3sqOgGSNooJSXLJ.jpg',
-    mobileImagePosition: 'center top',
-    poster: 'https://image.tmdb.org/t/p/w780/s2Fkuq0tj7mjAHEdbfQkFkdbeRI.jpg',
-    videoPreview: 'https://assets.mixkit.co/videos/preview/mixkit-explosion-with-fire-2771-large.mp4',
-    viewers: 1850000,
-    language: 'Multi',
-    quality: '4K',
-    category: 'new',
-    releaseYear: 2026,
-    rating: 9.0,
-    type: 'movie'
-  },
-  {
-    id: 3,
-    title: 'The Mandalorian & Grogu',
-    image: 'https://image.tmdb.org/t/p/original/arjGfQaakBlmfWQGNdG2nFxrpMQ.jpg',
-    mobileImagePosition: 'center top',
-    poster: 'https://image.tmdb.org/t/p/w780/7QujwMB124KqSPbWlLRHBO5wygE.jpg',
-    videoPreview: 'https://assets.mixkit.co/videos/preview/mixkit-red-desert-landscape-2361-large.mp4',
-    viewers: 1100000,
-    language: 'Multi',
-    quality: '4K',
-    category: 'new',
-    releaseYear: 2026,
-    rating: 8.9,
-    type: 'movie'
-  },
-  {
-    id: 4,
-    title: 'Severance',
-    image: 'https://image.tmdb.org/t/p/original/ixgFmf1X59PUZam2qbAfskx2gQr.jpg',
-    mobileImagePosition: 'center top',
-    poster: 'https://image.tmdb.org/t/p/w780/Rb7sga832Cyqvafd7CqOzbwdK4.jpg',
-    videoPreview: 'https://assets.mixkit.co/videos/preview/mixkit-city-night-lights-in-the-background-9566-large.mp4',
-    viewers: 780000,
-    language: 'Multi',
-    quality: '4K',
-    category: 'tv',
-    releaseYear: 2025,
-    rating: 8.7,
-    type: 'tv'
-  },
-  {
-    id: 5,
-    title: 'Andor Season 2',
-    image: 'https://image.tmdb.org/t/p/original/6YncDyLRRVHp98fvGYOXXv2hflu.jpg',
-    mobileImagePosition: 'center top',
-    poster: 'https://image.tmdb.org/t/p/w780/ugkhd9olFiJwDgO3tK1ZrPxUdxQ.jpg',
-    videoPreview: 'https://assets.mixkit.co/videos/preview/mixkit-post-apocalyptic-city-streets-4004-large.mp4',
-    viewers: 860000,
-    language: 'Multi',
-    quality: '4K',
-    category: 'tv',
-    releaseYear: 2025,
-    rating: 8.8,
-    type: 'tv'
-  },
-  {
-    id: 6,
-    title: 'Superman',
-    image: 'https://image.tmdb.org/t/p/original/eU7IfdWq8KQy0oNd4kKXS0QUR08.jpg',
-    imagePosition: 'center top',
-    mobileImagePosition: 'center top',
-    poster: 'https://image.tmdb.org/t/p/w780/wPLysNDLffQLOVebZQCbXJEv6E6.jpg',
-    videoPreview: 'https://assets.mixkit.co/videos/preview/mixkit-clouds-and-blue-sky-2408-large.mp4',
-    viewers: 1400000,
-    language: 'Multi',
-    quality: '4K',
-    category: 'new',
-    releaseYear: 2025,
-    rating: 7.8,
-    type: 'movie'
-  },
-  {
-    id: 7,
-    title: 'The White Lotus S3',
-    image: 'https://image.tmdb.org/t/p/original/qVBIAcZkK5j6WRq7JehJcOMbdgb.jpg',
-    mobileImagePosition: 'center top',
-    poster: 'https://image.tmdb.org/t/p/w780/3mpkSKUAkN1UGqrrigmxWbe9q9D.jpg',
-    videoPreview: 'https://assets.mixkit.co/videos/preview/mixkit-medieval-castle-on-a-hill-4544-large.mp4',
-    viewers: 690000,
-    language: 'Multi',
-    quality: '4K',
-    category: 'tv',
-    releaseYear: 2025,
-    rating: 8.2,
-    type: 'tv'
-  }
-];
+const content = catalogPreviewItems.map(item => ({
+  ...item, image: item.heroImage ?? item.image, poster: item.image,
+  label: item.type === 'live' ? 'Live TV • CBS' : item.type === 'tv' ? 'Featured Series' : 'Featured Movie',
+}));
+type Content = typeof content[number];
 
 const Hero: React.FC = () => {
   const navigate = useNavigate();
@@ -145,7 +28,7 @@ const Hero: React.FC = () => {
 
   useEffect(() => {
     if (incomingContent) return;
-    const nextIndex = (content.findIndex(item => item.id === currentContent.id) + 1) % content.length;
+    const nextIndex = wrapIndex(content.findIndex(item => item.id === currentContent.id) + 1, content.length);
     const next = content[nextIndex];
     const preload = new Image();
     const desktop = window.matchMedia('(orientation: landscape), (min-width: 1024px)').matches;
@@ -235,24 +118,10 @@ const Hero: React.FC = () => {
   };
 
   // Keep source detail intact, with gentle exposure correction only.
-  const cinematicProfiles: Record<number, { brightness: number; saturation: number }> = {
-    1: { brightness: 1.12, saturation: 1.00 },
-    2: { brightness: 1.02, saturation: 1.01 },
-    3: { brightness: 0.98, saturation: 0.98 },
-    4: { brightness: 1.04, saturation: 1.01 },
-    5: { brightness: 1.12, saturation: 1.00 },
-    6: { brightness: 0.98, saturation: 1.00 },
-    7: { brightness: 1.08, saturation: 1.02 },
-  };
-  const imageStyleFor = (item: Content) => {
-    const profile = cinematicProfiles[item.id] ?? cinematicProfiles[1];
-    return {
-      '--hero-image-position-mobile': item.mobileImagePosition ?? 'center top',
-      '--hero-image-position-desktop': item.imagePosition ?? 'center center',
-      '--hero-image-brightness': profile.brightness,
-      '--hero-image-saturation': profile.saturation,
-    } as React.CSSProperties;
-  };
+  const imageStyleFor = (item: Content) => ({
+    '--hero-image-brightness': item.brightness ?? 1,
+    '--hero-image-saturation': item.saturation ?? 1,
+  } as React.CSSProperties);
 
   return (
     <section className="relative mt-16 flex h-[82vh] w-full items-end overflow-hidden sm:h-[85vh] sm:items-center">
@@ -298,7 +167,8 @@ const Hero: React.FC = () => {
         }
 
         .hero-mobile-poster {
-          object-position: var(--hero-image-position-mobile, center top);
+          object-position: center top;
+          object-fit: contain;
         }
         .hero-mobile-poster { display: block; }
         .hero-desktop-image { display: none; }
@@ -330,7 +200,7 @@ const Hero: React.FC = () => {
                   alt={item.title}
                   loading="eager"
                   decoding="async"
-                  className="hero-mobile-poster absolute inset-0 h-full w-full object-cover sm:hidden"
+                  className="hero-mobile-poster absolute inset-x-0 top-0 h-[64%] w-full object-contain sm:hidden"
                   style={imageStyleFor(item)}
                 />
                 <img
@@ -356,6 +226,9 @@ const Hero: React.FC = () => {
         <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-2 lg:gap-16">
           <div className="hidden max-w-2xl space-y-8 sm:block lg:space-y-12">
             <div className="space-y-6">
+              <button onClick={() => navigate(`/content/${currentContent.type}/${currentContent.id}`)} className="max-w-full rounded-md bg-black/45 px-3 py-2 text-left text-sm font-semibold text-white hover:bg-black/65">
+                <span className="text-primary">{currentContent.label}</span> · {currentContent.title}
+              </button>
               <h1 className="text-4xl font-bold leading-tight text-white drop-shadow-[0_3px_12px_rgba(0,0,0,0.85)] lg:text-5xl">
                 Premium Streaming Experience
                 <span className="mt-4 block text-2xl text-primary lg:text-3xl">
@@ -412,7 +285,7 @@ const Hero: React.FC = () => {
 
           <div className="mb-12 space-y-4 pb-6 sm:hidden">
             <div className="inline-flex items-center rounded-full border border-white/15 bg-black/35 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.22em] text-white/85 shadow-lg shadow-black/30">
-              {currentContent.category === 'tv' ? 'Featured Series' : 'Featured Movie'}
+              {currentContent.label}
             </div>
 
             <div className="max-w-[82%] space-y-2">
@@ -422,9 +295,7 @@ const Hero: React.FC = () => {
               <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-white/85 drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]">
                 <span>{currentContent.releaseYear}</span>
                 <span className="h-1 w-1 rounded-full bg-primary"></span>
-                <span>{currentContent.quality}</span>
-                <span className="h-1 w-1 rounded-full bg-primary"></span>
-                <span>{currentContent.type === 'tv' ? 'TV Series' : 'Movie'}</span>
+                <span>{currentContent.featuredLabel}</span>
               </div>
             </div>
 
@@ -468,6 +339,7 @@ const Hero: React.FC = () => {
                 item.id === currentContent.id ? 'w-7 bg-primary sm:w-8' : 'w-1.5 bg-white/50 hover:bg-white/80 sm:w-2'
               }`}
               aria-label={`Show ${item.title}`}
+              aria-current={item.id === currentContent.id ? true : undefined}
             />
           ))}
         </div>

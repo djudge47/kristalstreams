@@ -46,13 +46,14 @@ try {
   const Slider = (await compile('src/components/TrendingSlider.tsx')).default;
   const Demo = (await compile('src/pages/PlayerDemo.tsx')).default;
   const browse = renderToStaticMarkup(render(Slider, true));
-  assert.equal(catalog.catalogPreviewItems.length, 8);
+  assert.equal(catalog.catalogPreviewItems.length, 9);
   assert.match(browse, /Catalog Preview/); assert.match(browse, /current availability/);
   const checkedLinks = [...hrefs(browse)];
   const titleLinks = hrefs(browse).filter(url => url.startsWith('/content/'));
   assert.equal(titleLinks.length, catalog.catalogPreviewItems.length, 'Each title must render exactly one catalog link');
   const unique = new Set(titleLinks);
-  assert.equal(unique.size, 8);
+  assert.equal(unique.size, 9);
+  for (const type of ['movie', 'live', 'tv']) assert.equal(catalog.catalogPreviewItems.filter(item => item.type === type).length, 3);
   for (const item of catalog.catalogPreviewItems) {
     const url = `/content/${item.type}/${item.id}`; assert.ok(unique.has(url));
     globalThis.__catalogTestParams = { type: item.type, id: String(item.id) };
@@ -72,7 +73,7 @@ try {
     checkedLinks.push(...hrefs(html));
   }
   assert.doesNotMatch(JSON.stringify(catalog.catalogPreviewItems), /streamUrl|\.m3u8|test-streams/);
-  console.log('PASS: all eight shared catalog examples have keyboard-accessible detail links, clear viewing guidance and no title-associated sample stream');
+  console.log('PASS: all nine shared catalog examples have keyboard-accessible detail links, clear viewing guidance and no title-associated sample stream');
   for (const params of [{ type: 'movie', id: '501junk' }, { type: 'tv', id: '501' }, { type: 'movie', id: '0501' }, { type: 'movie', id: '999' }, { type: 'movie', id: '9007199254740993' }, {}]) {
     globalThis.__catalogTestParams = params;
     const html = renderToStaticMarkup(render(Detail));
@@ -118,7 +119,7 @@ try {
     ts.forEachChild(node, child => visit(child, parents));
   }
   visit(source);
-  for (const url of new Set(checkedLinks)) assert.ok(matchRoutes(paths.filter(path => !path.includes('*')).map(path => ({ path })), url), `Missing actual route for ${url}`);
+  for (const url of new Set(checkedLinks.filter(url => url.startsWith('/')))) assert.ok(matchRoutes(paths.filter(path => !path.includes('*')).map(path => ({ path })), url), `Missing actual route for ${url}`);
   assert.ok(paths.includes('/player-demo'));
   console.log('PASS: every rendered internal catalog/detail/sample recovery link matches an actual App route');
   console.log('5 website-playback regression groups passed. No Auth, provider, database, entitlement, media or payment operation occurred.');

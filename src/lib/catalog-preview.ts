@@ -1,11 +1,12 @@
 // Curated example title information, not a provider catalog or availability check.
 export interface CatalogPreviewItem {
   id: number; title: string; image: string; category: string; releaseYear: number;
-  type: 'movie' | 'tv' | 'sports'; description: string;
+  type: 'movie' | 'tv' | 'sports' | 'live'; description: string;
+  heroImage?: string; featuredLabel?: string; sourceUrl?: string; brightness?: number; saturation?: number;
   cast: readonly string[];
 }
 
-export const catalogPreviewItems: readonly CatalogPreviewItem[] = [
+const previousCatalogPreviewItems: readonly CatalogPreviewItem[] = [
   {
     "id": 501,
     "title": "Sinners",
@@ -88,9 +89,187 @@ export const catalogPreviewItems: readonly CatalogPreviewItem[] = [
   }
 ];
 
+export const catalogPreviewItems: readonly CatalogPreviewItem[] = [
+  {
+    "id": 601,
+    "title": "Michael",
+    "image": "/featured/dec2026/michael-poster.jpg",
+    "heroImage": "/featured/dec2026/michael-wide.jpg",
+    "category": "Music / Biography",
+    "releaseYear": 2026,
+    "type": "movie",
+    "featuredLabel": "2026 film",
+    "description": "The music drama follows Michael Jackson’s journey from his early years with the Jackson 5 to becoming a globally recognized pop performer.",
+    "cast": [
+      "Jaafar Jackson",
+      "Nia Long",
+      "Colman Domingo",
+      "Miles Teller"
+    ],
+    "sourceUrl": "https://www.michael-the-movie.com/synopsis/",
+    "brightness": 1.04,
+    "saturation": 1.02
+  },
+  {
+    "id": 602,
+    "title": "Beyond the Gates",
+    "image": "/featured/dec2026/beyond-listing.jpg",
+    "heroImage": "/featured/dec2026/beyond-wide.jpg",
+    "category": "Daytime Drama",
+    "releaseYear": 2026,
+    "type": "live",
+    "featuredLabel": "CBS • Season 2",
+    "description": "The wealthy Dupree family navigates secrets, rivalries and romance within an exclusive Maryland community outside Washington, D.C.",
+    "cast": [
+      "Tamara Tunie",
+      "Clifton Davis",
+      "Karla Mosley",
+      "Daphnee Duplaix"
+    ],
+    "sourceUrl": "https://www.cbs.com/shows/beyond-the-gates/",
+    "brightness": 1.07,
+    "saturation": 1.03
+  },
+  {
+    "id": 603,
+    "title": "Only Murders in London",
+    "image": "/featured/dec2026/only-poster-optimized.jpg",
+    "heroImage": "/featured/dec2026/only-wide-optimized.jpg",
+    "category": "Mystery / Comedy",
+    "releaseYear": 2026,
+    "type": "tv",
+    "featuredLabel": "Season 6",
+    "description": "Charles, Oliver and Mabel take their true-crime investigation across the Atlantic to London, where a new mystery draws them into unfamiliar territory.",
+    "cast": [
+      "Steve Martin",
+      "Martin Short",
+      "Selena Gomez"
+    ],
+    "sourceUrl": "https://press.hulu.com/shows/only-murders-in-the-building/",
+    "brightness": 1.04,
+    "saturation": 1.03
+  },
+  {
+    "id": 604,
+    "title": "By Any Means",
+    "image": "/featured/dec2026/by-any-means-poster.webp",
+    "heroImage": "/featured/dec2026/by-any-means-wide.webp",
+    "category": "Crime / Thriller",
+    "releaseYear": 2026,
+    "type": "movie",
+    "featuredLabel": "December streaming release",
+    "description": "In the 1960s, an FBI agent joins forces with an unexpected ally to investigate the murders of civil rights leaders.",
+    "cast": [
+      "Yahya Abdul-Mateen II",
+      "Mark Wahlberg",
+      "Nicole Beharie"
+    ],
+    "sourceUrl": "https://www.paramountplus.com/movies/video/ALVE01M5FZ4WCJET3TQ42BMEZYM2TY/",
+    "brightness": 1.07,
+    "saturation": 1.01
+  },
+  {
+    "id": 605,
+    "title": "Marshals",
+    "image": "/featured/dec2026/marshals-listing.jpg",
+    "heroImage": "/featured/dec2026/marshals-wide.jpg",
+    "category": "Western / Crime",
+    "releaseYear": 2026,
+    "type": "live",
+    "featuredLabel": "CBS • Season 2",
+    "description": "Kayce Dutton takes on a new chapter in Montana as part of a U.S. Marshals team, balancing demanding law-enforcement work and family ties.",
+    "cast": [
+      "Luke Grimes",
+      "Logan Marshall-Green",
+      "Arielle Kebbel",
+      "Ash Santos",
+      "Tatanka Means"
+    ],
+    "sourceUrl": "https://www.cbs.com/shows/marshals/",
+    "brightness": 1.15,
+    "saturation": 1.02
+  },
+  {
+    "id": 606,
+    "title": "Maxton Hall – The World Between Us",
+    "image": "/featured/dec2026/maxton-share.png",
+    "heroImage": "/featured/dec2026/maxton-wide.jpg",
+    "category": "Romance / Drama",
+    "releaseYear": 2026,
+    "type": "tv",
+    "featuredLabel": "Season 3",
+    "description": "Ruby and James face difficult choices about their relationship and their futures in the final season of the school-set romantic drama.",
+    "cast": [
+      "Harriet Herbig-Matten",
+      "Damian Hardung",
+      "Sonja Weißer"
+    ],
+    "sourceUrl": "https://www.primevideo.com/detail/0QLSFJPFR39IUZVB490POFMPZJ?tr=us",
+    "brightness": 1.03,
+    "saturation": 1.03
+  },
+  {
+    "id": 607,
+    "title": "The Man with the Bag",
+    "image": "/featured/dec2026/bag-press-2.jpg",
+    "heroImage": "/featured/dec2026/bag-wide.jpg",
+    "category": "Holiday / Comedy",
+    "releaseYear": 2026,
+    "type": "movie",
+    "featuredLabel": "December premiere",
+    "description": "When Santa’s magical bag disappears, a former thief joins an unlikely holiday heist to recover it and save Christmas.",
+    "cast": [
+      "Arnold Schwarzenegger",
+      "Alan Ritchson",
+      "Awkwafina"
+    ],
+    "sourceUrl": "https://www.primevideo.com/detail/0KNW7EGFPTSTAD0R3T05LT9JVU?tr=us",
+    "brightness": 1.04,
+    "saturation": 1.03
+  },
+  {
+    "id": 608,
+    "title": "The Price Is Right",
+    "image": "/featured/dec2026/price-listing.jpg",
+    "heroImage": "/featured/dec2026/price-wide.jpg",
+    "category": "Game Show",
+    "releaseYear": 2026,
+    "type": "live",
+    "featuredLabel": "CBS • Weekdays",
+    "description": "Drew Carey welcomes contestants to guess prices, play classic games and compete for prizes in the long-running daytime game show.",
+    "cast": [
+      "Drew Carey",
+      "George Gray",
+      "Rachel Reynolds"
+    ],
+    "sourceUrl": "https://www.cbs.com/shows/the_price_is_right/",
+    "brightness": 1.0,
+    "saturation": 1.0
+  },
+  {
+    "id": 609,
+    "title": "Tulsa King",
+    "image": "/featured/dec2026/tulsa-official-poster.jpg",
+    "heroImage": "/featured/dec2026/tulsa-wide.webp",
+    "category": "Crime / Drama",
+    "releaseYear": 2026,
+    "type": "tv",
+    "featuredLabel": "Season 4",
+    "description": "Dwight Manfredi works to maintain his criminal empire in Oklahoma as loyalties, business deals and rivalries put pressure on his crew.",
+    "cast": [
+      "Sylvester Stallone",
+      "Martin Starr",
+      "Jay Will"
+    ],
+    "sourceUrl": "https://www.paramountplus.com/shows/tulsa-king/",
+    "brightness": 1.1,
+    "saturation": 1.03
+  }
+];
+
 export function findCatalogPreview(type: string | undefined, id: string | undefined) {
   if (!id || !/^[1-9]\d*$/.test(id)) return undefined;
   const number = Number(id);
   if (!Number.isSafeInteger(number)) return undefined;
-  return catalogPreviewItems.find(item => item.id === number && item.type === type);
+  return [...catalogPreviewItems, ...previousCatalogPreviewItems].find(item => item.id === number && item.type === type);
 }

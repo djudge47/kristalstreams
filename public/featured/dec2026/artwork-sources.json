@@ -1,0 +1,236 @@
+[
+  {
+    "title": "Michael",
+    "variant": "image",
+    "asset": "/featured/dec2026/michael-poster.jpg",
+    "sourcePage": "https://www.michael-the-movie.com/synopsis/",
+    "sourceImage": "https://dx35vtwkllhj9.cloudfront.net/cineplex-pictures/michael/images/regions/ca/onesheet.jpg",
+    "dimensions": [
+      1050,
+      1551
+    ],
+    "sha256": "c05d0289b04ac866a022dab1e2704fac850ee04b044e5bd0a1faf3ae5994bc7d",
+    "rights": "Publicly accessible official/studio publicity artwork; republication permission not confirmed. Preview only, with owner approval."
+  },
+  {
+    "title": "Michael",
+    "variant": "heroImage",
+    "asset": "/featured/dec2026/michael-wide.jpg",
+    "sourcePage": "https://www.michael-the-movie.com/synopsis/",
+    "sourceImage": "https://dx35vtwkllhj9.cloudfront.net/cineplex-pictures/michael/images/regions/ca/header.jpg",
+    "dimensions": [
+      1170,
+      683
+    ],
+    "sha256": "2c32f396cf013e99efb4df58f0b8f6dde49cbad948293f5c6ac5b2c2f88c4753",
+    "rights": "Publicly accessible official/studio publicity artwork; republication permission not confirmed. Preview only, with owner approval."
+  },
+  {
+    "title": "Beyond the Gates",
+    "variant": "image",
+    "asset": "/featured/dec2026/beyond-listing.jpg",
+    "sourcePage": "https://www.cbs.com/shows/",
+    "sourceImage": "https://wwwimage-tve.cbsstatic.com/thumbnails/photos/w1600-q80/show_asset/61/63/22/61/63/22/show_asset_009d94b0-8563-4b1d-adea-8e235235d6f7.jpg",
+    "dimensions": [
+      1400,
+      2100
+    ],
+    "sha256": "3e6871bdcdf3cf22172585bdd09f702fe9c87c9be23440891c6e553714f2fb94",
+    "rights": "Publicly accessible official/studio publicity artwork; republication permission not confirmed. Preview only, with owner approval."
+  },
+  {
+    "title": "Beyond the Gates",
+    "variant": "heroImage",
+    "asset": "/featured/dec2026/beyond-wide.jpg",
+    "sourcePage": "https://www.cbs.com/shows/beyond-the-gates/",
+    "sourceImage": "https://wwwimage-tve.cbsstatic.com/thumbnails/photos/w3200-q80/marquee/1048494/61/59/96/asset_marquee_f62fb332-78bf-44dc-b1e1-ea0d88d0f9ea.jpg",
+    "dimensions": [
+      2880,
+      1620
+    ],
+    "sha256": "65d72c76816abb6807d6284113a6c209e2fcdabbb23e4536c4713ad12140c30c",
+    "rights": "Publicly accessible official/studio publicity artwork; republication permission not confirmed. Preview only, with owner approval."
+  },
+  {
+    "title": "Only Murders in London",
+    "variant": "image",
+    "asset": "/featured/dec2026/only-poster-optimized.jpg",
+    "sourcePage": "https://press.hulu.com/shows/only-murders-in-the-building/",
+    "sourceImage": "https://press.hulu.com/storage/uploads/73/A1/73A16DE4-3C87-25C4-BD98-59793B53A481/OMITB_S6_Digital_Vertical_2700x4000_PRE-832x1228.jpg",
+    "dimensions": [
+      832,
+      1228
+    ],
+    "sha256": "527ff2b4c1f564334109084059e39f937b16c4fe549cdf3be5171d80b073a95e",
+    "rights": "Publicly accessible official/studio publicity artwork; republication permission not confirmed. Preview only, with owner approval."
+  },
+  {
+    "title": "Only Murders in London",
+    "variant": "heroImage",
+    "asset": "/featured/dec2026/only-wide-optimized.jpg",
+    "sourcePage": "https://press.hulu.com/pressrelease/all-new-london-themed-only-murders-in-the-building-interactive-experience-opens-in-new-york-on-dec-9/",
+    "sourceImage": "https://press.hulu.com/storage/uploads/72/AB/72ABC838-94A4-FE0C-5DBC-4C5ECBCFDA60/OMITB_S6_Digital_16x9_3840x2160_PRE-1664x936.jpg",
+    "dimensions": [
+      1664,
+      936
+    ],
+    "sha256": "30c3f2818de17537316f6b64e0ee1d27c327f2a3c47c95209de6d6223ea337e0",
+    "rights": "Publicly accessible official/studio publicity artwork; republication permission not confirmed. Preview only, with owner approval."
+  },
+  {
+    "title": "By Any Means",
+    "variant": "image",
+    "asset": "/featured/dec2026/by-any-means-poster.webp",
+    "sourcePage": "https://www.paramountplus.com/shows/tulsa-king/",
+    "sourceImage": "https://wwwimage-us.pplusstatic.com/thumbnails/photos/w1600-q80/pplcrn/2026/11/12/2ce4c169-e62f-458e-ab80-0b98f2b44c7a.jpg?format=webp",
+    "dimensions": [
+      1400,
+      2100
+    ],
+    "sha256": "cab99a4da602fa2d5d4f3a0bb880957a8d862806d26a7a0cf36be9a0a447ab6e",
+    "rights": "Publicly accessible official/studio publicity artwork; republication permission not confirmed. Preview only, with owner approval."
+  },
+  {
+    "title": "By Any Means",
+    "variant": "heroImage",
+    "asset": "/featured/dec2026/by-any-means-wide.webp",
+    "sourcePage": "https://www.paramountplus.com/movies/video/ALVE01M5FZ4WCJET3TQ42BMEZYM2TY/",
+    "sourceImage": "https://wwwimage-us.pplusstatic.com/thumbnails/photos/w1920-q80/pplcrn/2026/11/12/b88fb876-433e-4f65-a463-73b4a533b4a1.jpg?format=webp",
+    "dimensions": [
+      1920,
+      1080
+    ],
+    "sha256": "72da1e87102f451b207f48669f31d34621c826d905067f0edb948d22608e8959",
+    "rights": "Publicly accessible official/studio publicity artwork; republication permission not confirmed. Preview only, with owner approval."
+  },
+  {
+    "title": "Marshals",
+    "variant": "image",
+    "asset": "/featured/dec2026/marshals-listing.jpg",
+    "sourcePage": "https://www.cbs.com/shows/",
+    "sourceImage": "https://wwwimage-tve.cbsstatic.com/thumbnails/photos/w1600-q80/show_asset/14/69/11/48/54/17/show_asset_81e64b82-e88a-439e-9ac0-3ddfec8f92ed.jpg",
+    "dimensions": [
+      1400,
+      2100
+    ],
+    "sha256": "2732963e33cb8a3c423437f8752d6faba5f80600723e02f20cb6fb29f8df4945",
+    "rights": "Publicly accessible official/studio publicity artwork; republication permission not confirmed. Preview only, with owner approval."
+  },
+  {
+    "title": "Marshals",
+    "variant": "heroImage",
+    "asset": "/featured/dec2026/marshals-wide.jpg",
+    "sourcePage": "https://www.cbs.com/shows/marshals/",
+    "sourceImage": "https://wwwimage-tve.cbsstatic.com/thumbnails/photos/w3200-q80/marquee/1048809/48/52/28/asset_marquee_da608ffe-349e-485c-867b-2e5215e74907.jpg",
+    "dimensions": [
+      2880,
+      1620
+    ],
+    "sha256": "8d0da02935f31f9c6b0f6ac46384c28e127f3f67743c860716cf3a4a9e4fe811",
+    "rights": "Publicly accessible official/studio publicity artwork; republication permission not confirmed. Preview only, with owner approval."
+  },
+  {
+    "title": "Maxton Hall – The World Between Us",
+    "variant": "image",
+    "asset": "/featured/dec2026/maxton-share.png",
+    "sourcePage": "https://www.primevideo.com/detail/0QLSFJPFR39IUZVB490POFMPZJ?tr=us",
+    "sourceImage": "https://m.media-amazon.com/images/S/pv-target-images/774771540483d7665464bca33bb5b1a3598cedbc8c3a2a106fd27ce0ccb77a5f.png",
+    "dimensions": [
+      2560,
+      1920
+    ],
+    "sha256": "774771540483d7665464bca33bb5b1a3598cedbc8c3a2a106fd27ce0ccb77a5f",
+    "rights": "Publicly accessible official/studio publicity artwork; republication permission not confirmed. Preview only, with owner approval."
+  },
+  {
+    "title": "Maxton Hall – The World Between Us",
+    "variant": "heroImage",
+    "asset": "/featured/dec2026/maxton-wide.jpg",
+    "sourcePage": "https://www.primevideo.com/detail/0QLSFJPFR39IUZVB490POFMPZJ?tr=us",
+    "sourceImage": "https://m.media-amazon.com/images/S/pv-target-images/1dea5e83a5dbd1401ffde4b985b54305cfb2e9078308a94675e6b4b7c0596a82._SX1920_FMjpg_.jpg",
+    "dimensions": [
+      1920,
+      1080
+    ],
+    "sha256": "f5c56964a090b2062d88efe8e91bbc036e6aae452e0acf22765704c0c2dd8964",
+    "rights": "Publicly accessible official/studio publicity artwork; republication permission not confirmed. Preview only, with owner approval."
+  },
+  {
+    "title": "The Man with the Bag",
+    "variant": "image",
+    "asset": "/featured/dec2026/bag-press-2.jpg",
+    "sourcePage": "https://www.broadwayworld.com/bwwtv/article/Photos-Official-Trailer-and-Poster-Released-for-Arnold-Schwarzenegger-and-Alan-Ritchson-Holiday-Heist-Film-THE-MAN-WITH-THE-BAG-on-Prime-Video-20261102",
+    "sourceImage": "https://cloudimages2.broadwayworld.com/upload13/2467795/gmail-1a19c9810bc5b4f7-ac71361f-d20d-439d-bee6-8e3cbda5daa7.jpg",
+    "dimensions": [
+      1600,
+      2400
+    ],
+    "sha256": "f43e6e9d63aa907bc1bf1f849c3ff8978014abd033854afe890012344e7ce61e",
+    "rights": "Publicly accessible official/studio publicity artwork; republication permission not confirmed. Preview only, with owner approval."
+  },
+  {
+    "title": "The Man with the Bag",
+    "variant": "heroImage",
+    "asset": "/featured/dec2026/bag-wide.jpg",
+    "sourcePage": "https://www.primevideo.com/detail/0KNW7EGFPTSTAD0R3T05LT9JVU?tr=us",
+    "sourceImage": "https://m.media-amazon.com/images/S/pv-target-images/ae240f02a4ed1dca006ba57d4b9de59602437d3e5f27eeb1656ce158a3c2ee19._SX1920_FMjpg_.jpg",
+    "dimensions": [
+      1920,
+      1080
+    ],
+    "sha256": "80b33c6feab53c44ede55391ce9962842b1477ce170c4fc26a8b4835bc20dee3",
+    "rights": "Publicly accessible official/studio publicity artwork; republication permission not confirmed. Preview only, with owner approval."
+  },
+  {
+    "title": "The Price Is Right",
+    "variant": "image",
+    "asset": "/featured/dec2026/price-listing.jpg",
+    "sourcePage": "https://www.cbs.com/shows/daytime/",
+    "sourceImage": "https://wwwimage-tve.cbsstatic.com/thumbnails/photos/w1600-q80/show_asset/27/06/44/93/24/19/show_asset_0ddf0a47-4937-4eca-8999-d1dec7b7ace0.jpg",
+    "dimensions": [
+      1400,
+      2100
+    ],
+    "sha256": "c84810f27038b4f1b1168a3656b9f6966c5fee5a5ab3a66e803abfb07390015a",
+    "rights": "Publicly accessible official/studio publicity artwork; republication permission not confirmed. Preview only, with owner approval."
+  },
+  {
+    "title": "The Price Is Right",
+    "variant": "heroImage",
+    "asset": "/featured/dec2026/price-wide.jpg",
+    "sourcePage": "https://www.cbs.com/shows/the_price_is_right/",
+    "sourceImage": "https://wwwimage-tve.cbsstatic.com/thumbnails/photos/w3200-q80/marquee/1048905/33/23/24/asset_marquee_ca7a9ab4-1655-4db9-9a4a-acf84e4ec2be.jpg",
+    "dimensions": [
+      2880,
+      1620
+    ],
+    "sha256": "e6c6657f5bfbf77e1600b1fc07b824771f6360d829f0e9b399297a7dc90d7390",
+    "rights": "Publicly accessible official/studio publicity artwork; republication permission not confirmed. Preview only, with owner approval."
+  },
+  {
+    "title": "Tulsa King",
+    "variant": "image",
+    "asset": "/featured/dec2026/tulsa-official-poster.jpg",
+    "sourcePage": "https://www.paramountpressexpress.com/paramount-plus/shows/tulsa-king/releases/?view=113320-a-storm-is-brewing-sylvester-stallones-tulsa-king-season-4-trailer-and-key-art-unveiled-ahead-of-october-16-paramount-premiere",
+    "sourceImage": "https://public-assets-pressexpress.s3.amazonaws.com/assets/pages/images/2026/09/28/image_75267227651790626103509-q5k8yr9a.jpg",
+    "dimensions": [
+      600,
+      900
+    ],
+    "sha256": "d93112f1656b94167f05f60a42f2372582c9ae72d12f8244f751881bf40ba5b1",
+    "rights": "Publicly accessible official/studio publicity artwork; republication permission not confirmed. Preview only, with owner approval."
+  },
+  {
+    "title": "Tulsa King",
+    "variant": "heroImage",
+    "asset": "/featured/dec2026/tulsa-wide.webp",
+    "sourcePage": "https://www.paramountplus.com/shows/tulsa-king/",
+    "sourceImage": "https://wwwimage-us.pplusstatic.com/thumbnails/photos/w3200-q80/pplcrn/2026/09/29/061ed33c-5fa0-49f4-913f-0e7d014252ba.jpg?format=webp",
+    "dimensions": [
+      2880,
+      1620
+    ],
+    "sha256": "0c67128f83ea74260d8f6873e9f886d2bee7929c6992ac5d7a6e3a0a3a0e00b1",
+    "rights": "Publicly accessible official/studio publicity artwork; republication permission not confirmed. Preview only, with owner approval."
+  }
+]
