@@ -111,7 +111,7 @@ const Footer: React.FC = memo(() => {
                 <Link to="/download-app" className="text-gray-400 hover:text-primary transition-colors duration-200 text-sm">Get App</Link>
               </li>
               <li>
-                <Link to="/free-trial" className="text-gray-400 hover:text-primary transition-colors duration-200 text-sm">Trial availability</Link>
+                <Link to="/free-trial" className="text-gray-400 hover:text-primary transition-colors duration-200 text-sm">Free Trial</Link>
               </li>
               <li>
                 <Link to="/pricing" className="text-gray-400 hover:text-primary transition-colors duration-200 text-sm">
