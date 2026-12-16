@@ -57,12 +57,13 @@ const heroMatteFor = (item: Content) => {
   const backgroundImage = `linear-gradient(to bottom, ${top}, ${middle} 50%, ${bottom})`;
   return {
     backgroundImage,
+    '--hero-edge-source': `url("${item.image}")`,
+    '--hero-image-brightness': item.brightness ?? 1,
+    '--hero-image-saturation': item.saturation ?? 1,
     ...(edge ? {
       '--hero-edge-left': edgeGradient('to bottom', edge.left),
       '--hero-edge-right': edgeGradient('to bottom', edge.right),
       '--hero-edge-bottom': edgeGradient('to right', edge.bottom),
-      '--hero-image-brightness': item.brightness ?? 1,
-      '--hero-image-saturation': item.saturation ?? 1,
     } : {}),
   } as React.CSSProperties;
 };
@@ -254,13 +255,35 @@ const Hero: React.FC = () => {
           right: auto;
           transform: translateX(-50%);
         }
+        /* Reflect the exact image edge at the join, then soften only the
+           decorative extension as it reaches the outside of the screen. The
+           original image remains an untouched, proportional layer above it. */
+        .hero-wide-frame .hero-desktop-image { z-index: 1; }
+        .hero-wide-frame .hero-title-art { z-index: 2; }
         .hero-edge-fill {
           position: absolute;
           display: none;
-          z-index: 1;
+          z-index: 0;
+          overflow: hidden;
+          isolation: isolate;
           pointer-events: none;
-          --hero-edge-feather: 28px;
           filter: saturate(var(--hero-image-saturation, 1)) brightness(var(--hero-image-brightness, 1));
+        }
+        .hero-edge-fill::before,
+        .hero-edge-fill::after {
+          content: '';
+          position: absolute;
+          pointer-events: none;
+        }
+        .hero-edge-fill::before {
+          background-image: var(--hero-edge-source);
+          background-size: 100% 100%;
+          background-repeat: no-repeat;
+        }
+        .hero-edge-fill::after {
+          inset: 0;
+          -webkit-backdrop-filter: blur(22px);
+          backdrop-filter: blur(22px);
         }
         @supports (width: 1cqh) {
           @container (min-aspect-ratio: 16 / 9) {
@@ -268,28 +291,55 @@ const Hero: React.FC = () => {
               display: block;
               top: 0;
               height: 100%;
-              width: calc((100cqw - 100%) / 2 + var(--hero-edge-feather));
+              width: calc((100cqw - 100%) / 2 + 1px);
+            }
+            .hero-desktop-matte:not(.hero-centered-matte) .hero-edge-left {
+              width: calc(100cqw - 100% + 1px);
             }
             .hero-edge-left {
-              right: calc(100% - var(--hero-edge-feather));
-              background-image: linear-gradient(to right, rgba(10,10,10,0.22), transparent 75%), var(--hero-edge-left);
-              mask-image: linear-gradient(to right, #000 calc(100% - var(--hero-edge-feather)), transparent);
+              right: calc(100% - 1px);
+              background-image: var(--hero-edge-left);
             }
             .hero-edge-right {
-              left: calc(100% - var(--hero-edge-feather));
-              background-image: linear-gradient(to left, rgba(10,10,10,0.22), transparent 75%), var(--hero-edge-right);
-              mask-image: linear-gradient(to left, #000 calc(100% - var(--hero-edge-feather)), transparent);
+              left: calc(100% - 1px);
+              background-image: var(--hero-edge-right);
+            }
+            .hero-edge-left::before, .hero-edge-right::before {
+              top: 0;
+              height: 100%;
+              width: min(100cqw, calc(100cqh * 16 / 9));
+              transform: scaleX(-1);
+            }
+            .hero-edge-left::before { right: 0; }
+            .hero-edge-right::before { left: 0; }
+            .hero-edge-left::after {
+              background: linear-gradient(to right, rgba(10,10,10,0.15), transparent);
+              mask-image: linear-gradient(to right, #000 0%, #000 38%, transparent 100%);
+            }
+            .hero-edge-right::after {
+              background: linear-gradient(to left, rgba(10,10,10,0.15), transparent);
+              mask-image: linear-gradient(to left, #000 0%, #000 38%, transparent 100%);
             }
           }
           @container (max-aspect-ratio: 16 / 9) {
             .hero-edge-bottom {
               display: block;
-              top: calc(100% - var(--hero-edge-feather));
+              top: calc(100% - 1px);
               left: 0;
               width: 100%;
-              height: calc(100cqh - 100% + var(--hero-edge-feather));
-              background-image: linear-gradient(to bottom, transparent, rgba(10,10,10,0.65)), var(--hero-edge-bottom);
-              mask-image: linear-gradient(to bottom, transparent, #000 var(--hero-edge-feather));
+              height: calc(100cqh - 100% + 1px);
+              background-image: var(--hero-edge-bottom);
+            }
+            .hero-edge-bottom::before {
+              top: 0;
+              left: 0;
+              width: 100%;
+              height: calc(100cqw * 9 / 16);
+              transform: scaleY(-1);
+            }
+            .hero-edge-bottom::after {
+              background: linear-gradient(to bottom, transparent, rgba(10,10,10,0.5));
+              mask-image: linear-gradient(to bottom, transparent 0%, #000 65%);
             }
           }
         }
@@ -389,13 +439,11 @@ const Hero: React.FC = () => {
                       className="hero-desktop-image absolute inset-0 h-full w-full object-contain"
                       style={imageStyleFor(item)}
                     />
+                    <div className="hero-edge-fill hero-edge-left" aria-hidden="true" />
                     {centeredHeroEdges[item.id] && (
-                      <>
-                        <div className="hero-edge-fill hero-edge-left" aria-hidden="true" />
-                        <div className="hero-edge-fill hero-edge-right" aria-hidden="true" />
-                        <div className="hero-edge-fill hero-edge-bottom" aria-hidden="true" />
-                      </>
+                      <div className="hero-edge-fill hero-edge-right" aria-hidden="true" />
                     )}
+                    <div className="hero-edge-fill hero-edge-bottom" aria-hidden="true" />
                     {item.heroTitleImage && (
                       <img
                         src={item.heroTitleImage}
