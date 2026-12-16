@@ -1,0 +1,215 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Hero edge blend visual check</title><style>
+        /* The artwork remains unblurred and the scrim stays near the text. */
+        .hero-desktop-image,
+        .hero-mobile-poster {
+          filter: saturate(var(--hero-image-saturation, 1)) brightness(var(--hero-image-brightness, 1));
+          image-rendering: auto;
+        }
+
+        .hero-slide-layer { opacity: 1; }
+        .hero-slide-layer[data-hero-state="incoming"] { transition: opacity 650ms ease-in-out; }
+        @media (prefers-reduced-motion: reduce) {
+          .hero-slide-layer[data-hero-state="incoming"] { transition: none; }
+        }
+
+        .hero-cinematic-overlay {
+          background-image: linear-gradient(to bottom, transparent 0%, transparent 40%, rgba(10,10,10,0.18) 55%, rgba(10,10,10,0.72) 80%, #0a0a0a 100%);
+        }
+
+        @media (min-width: 640px) {
+          /* A localized text scrim rather than a blanket over the entire artwork. */
+          .hero-cinematic-overlay {
+            background-image: linear-gradient(to right,
+              rgba(10,10,10,0.88) 0%,
+              rgba(10,10,10,0.78) 18%,
+              rgba(10,10,10,0.52) 30%,
+              rgba(10,10,10,0.23) 41%,
+              rgba(10,10,10,0.04) 52%,
+              transparent 60%,
+              transparent 100%);
+          }
+
+        }
+
+        .hero-bottom-fade {
+          background-image: linear-gradient(to bottom, transparent 0%, transparent 76%, rgba(10,10,10,0.18) 88%, #0a0a0a 100%);
+        }
+
+        /*
+         * Preserve the approved full-height hero. Fit the complete, native
+         * 16:9 artwork into that space, with a color-matched extension on the
+         * left when the viewport is wider than the source. Never crop or stretch.
+         * Keep the Michael title inside the same proportional artwork frame.
+         */
+        .hero-desktop-matte {
+          display: none;
+          container-type: size;
+        }
+        .hero-wide-frame {
+          position: absolute;
+          top: 0;
+          right: 0;
+          width: min(100%, 145.777778vh);
+          aspect-ratio: 16 / 9;
+        }
+        @media (min-width: 640px) {
+          .hero-wide-frame { width: min(100%, 151.111111vh); }
+        }
+        @supports (width: 1cqh) {
+          .hero-wide-frame { width: min(100cqw, calc(100cqh * 16 / 9)); }
+        }
+        .hero-desktop-image {
+          object-fit: contain;
+          object-position: center center;
+        }
+
+        /* Center only the originally centered designs. The image is still
+           full-size, sharp and contained; side extensions use its real edge colors. */
+        .hero-centered-matte .hero-wide-frame {
+          left: 50%;
+          right: auto;
+          transform: translateX(-50%);
+        }
+        /* Reflect the exact image edge at the join, then soften only the
+           decorative extension as it reaches the outside of the screen. The
+           original image remains an untouched, proportional layer above it. */
+        .hero-wide-frame .hero-desktop-image { z-index: 1; }
+        .hero-wide-frame .hero-title-art { z-index: 2; }
+        .hero-edge-fill {
+          position: absolute;
+          display: none;
+          z-index: 0;
+          overflow: hidden;
+          isolation: isolate;
+          pointer-events: none;
+          filter: saturate(var(--hero-image-saturation, 1)) brightness(var(--hero-image-brightness, 1));
+        }
+        .hero-edge-fill::before,
+        .hero-edge-fill::after {
+          content: '';
+          position: absolute;
+          pointer-events: none;
+        }
+        .hero-edge-fill::before {
+          background-image: var(--hero-edge-source);
+          background-size: 100% 100%;
+          background-repeat: no-repeat;
+        }
+        .hero-edge-fill::after {
+          inset: 0;
+          -webkit-backdrop-filter: blur(22px);
+          backdrop-filter: blur(22px);
+        }
+        @supports (width: 1cqh) {
+          @container (min-aspect-ratio: 16 / 9) {
+            .hero-edge-left, .hero-edge-right {
+              display: block;
+              top: 0;
+              height: 100%;
+              width: calc((100cqw - 100%) / 2 + 1px);
+            }
+            .hero-desktop-matte:not(.hero-centered-matte) .hero-edge-left {
+              width: calc(100cqw - 100% + 1px);
+            }
+            .hero-edge-left {
+              right: calc(100% - 1px);
+              background-image: var(--hero-edge-left);
+            }
+            .hero-edge-right {
+              left: calc(100% - 1px);
+              background-image: var(--hero-edge-right);
+            }
+            .hero-edge-left::before, .hero-edge-right::before {
+              top: 0;
+              height: 100%;
+              width: min(100cqw, calc(100cqh * 16 / 9));
+              transform: scaleX(-1);
+            }
+            .hero-edge-left::before { right: 0; }
+            .hero-edge-right::before { left: 0; }
+            .hero-edge-left::after {
+              background: linear-gradient(to right, rgba(10,10,10,0.15), transparent);
+              mask-image: linear-gradient(to right, #000 0%, #000 38%, transparent 100%);
+            }
+            .hero-edge-right::after {
+              background: linear-gradient(to left, rgba(10,10,10,0.15), transparent);
+              mask-image: linear-gradient(to left, #000 0%, #000 38%, transparent 100%);
+            }
+          }
+          @container (max-aspect-ratio: 16 / 9) {
+            .hero-edge-bottom {
+              display: block;
+              top: calc(100% - 1px);
+              left: 0;
+              width: 100%;
+              height: calc(100cqh - 100% + 1px);
+              background-image: var(--hero-edge-bottom);
+            }
+            .hero-edge-bottom::before {
+              top: 0;
+              left: 0;
+              width: 100%;
+              height: calc(100cqw * 9 / 16);
+              transform: scaleY(-1);
+            }
+            .hero-edge-bottom::after {
+              background: linear-gradient(to bottom, transparent, rgba(10,10,10,0.5));
+              mask-image: linear-gradient(to bottom, transparent 0%, #000 65%);
+            }
+          }
+        }
+
+        .hero-mobile-poster {
+          object-position: center top;
+          object-fit: contain;
+        }
+        /* Keep the film title separate from the headline and within its own slide. */
+        .hero-title-art {
+          display: none;
+          position: absolute;
+          right: 4%;
+          top: 73%;
+          width: min(34%, 460px);
+          height: auto;
+          transform: translateY(-50%);
+          mix-blend-mode: screen;
+          filter: contrast(1.15);
+          clip-path: inset(30% 0 28% 0);
+          pointer-events: none;
+        }
+        @media (orientation: landscape), (min-width: 640px) {
+          .hero-title-art { display: block; }
+        }
+        @media (max-width: 1023px) {
+          .hero-title-art {
+            right: 2%;
+            top: 16%;
+            width: min(27%, 300px);
+          }
+        }
+        .hero-mobile-poster { display: block; }
+        @media (orientation: portrait) and (max-width: 639px) {
+          .featured-hero {
+            height: auto;
+            padding-top: 150%;
+            background-color: #0a0a0a;
+          }
+          .hero-mobile-poster {
+            width: 100%;
+            height: auto;
+            object-fit: contain;
+          }
+          /* Fade only near the poster base; the entire artwork remains visible. */
+          .hero-cinematic-overlay {
+            background-image: linear-gradient(to bottom, transparent 0%, transparent 84%, #0a0a0a 100%);
+            height: 150vw;
+          }
+          .hero-bottom-fade { display: none; }
+        }
+        .hero-desktop-image { display: none; }
+
+        @media (orientation: landscape), (min-width: 640px) {
+          .hero-mobile-poster { display: none; }
+          .hero-desktop-matte, .hero-desktop-image { display: block; }
+        }
+      body{margin:0;background:#0a0a0a;color:#eee;font:15px system-ui,sans-serif;padding:16px}h1{font-size:21px;margin:0 0 12px}h2{font-size:14px;margin:8px 0}h2 span{font-weight:400;color:#b0b0b0;font-size:12px;margin-left:6px}.qa-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.qa-surface{position:relative;aspect-ratio:2.5/1;overflow:hidden;background:#181818}.hero-desktop-matte{position:absolute;inset:0;display:block}.hero-desktop-image{position:absolute;inset:0;width:100%;height:100%;display:block}.hero-title-art{display:block}@media(max-width:850px){.qa-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}</style><h1>Widescreen hero edge check (preview QA)</h1><main class="qa-grid"><article><h2>Michael <span>Original placement</span></h2><div class="qa-surface"><div class="hero-desktop-matte " data-hero-placement="right-aligned" style="--hero-edge-source:url(/featured/dec2026/michael-hero-clean.png);--hero-image-brightness:1.04;--hero-image-saturation:1.02;background:#181818"><div class="hero-wide-frame"><img class="hero-desktop-image" src="/featured/dec2026/michael-hero-clean.png" alt="Michael"><div class="hero-edge-fill hero-edge-left" aria-hidden="true"></div><div class="hero-edge-fill hero-edge-bottom" aria-hidden="true"></div><img class="hero-title-art" src="/featured/dec2026/michael-title-signature.jpg" alt=""></div></div></div></article><article><h2>Beyond the Gates <span>Centered</span></h2><div class="qa-surface"><div class="hero-desktop-matte hero-centered-matte" data-hero-placement="centered" style="--hero-edge-source:url(/featured/dec2026/beyond-wide.jpg);--hero-image-brightness:1.07;--hero-image-saturation:1.03;background:#181818"><div class="hero-wide-frame"><img class="hero-desktop-image" src="/featured/dec2026/beyond-wide.jpg" alt="Beyond the Gates"><div class="hero-edge-fill hero-edge-left" aria-hidden="true"></div><div class="hero-edge-fill hero-edge-right" aria-hidden="true"></div><div class="hero-edge-fill hero-edge-bottom" aria-hidden="true"></div></div></div></div></article><article><h2>Only Murders in London <span>Original placement</span></h2><div class="qa-surface"><div class="hero-desktop-matte " data-hero-placement="right-aligned" style="--hero-edge-source:url(/featured/dec2026/only-wide-optimized.jpg);--hero-image-brightness:1.04;--hero-image-saturation:1.03;background:#181818"><div class="hero-wide-frame"><img class="hero-desktop-image" src="/featured/dec2026/only-wide-optimized.jpg" alt="Only Murders in London"><div class="hero-edge-fill hero-edge-left" aria-hidden="true"></div><div class="hero-edge-fill hero-edge-bottom" aria-hidden="true"></div></div></div></div></article><article><h2>By Any Means <span>Original placement</span></h2><div class="qa-surface"><div class="hero-desktop-matte " data-hero-placement="right-aligned" style="--hero-edge-source:url(/featured/dec2026/by-any-means-wide.webp);--hero-image-brightness:1.07;--hero-image-saturation:1.01;background:#181818"><div class="hero-wide-frame"><img class="hero-desktop-image" src="/featured/dec2026/by-any-means-wide.webp" alt="By Any Means"><div class="hero-edge-fill hero-edge-left" aria-hidden="true"></div><div class="hero-edge-fill hero-edge-bottom" aria-hidden="true"></div></div></div></div></article><article><h2>Marshals <span>Centered</span></h2><div class="qa-surface"><div class="hero-desktop-matte hero-centered-matte" data-hero-placement="centered" style="--hero-edge-source:url(/featured/dec2026/marshals-wide.jpg);--hero-image-brightness:1.15;--hero-image-saturation:1.02;background:#181818"><div class="hero-wide-frame"><img class="hero-desktop-image" src="/featured/dec2026/marshals-wide.jpg" alt="Marshals"><div class="hero-edge-fill hero-edge-left" aria-hidden="true"></div><div class="hero-edge-fill hero-edge-right" aria-hidden="true"></div><div class="hero-edge-fill hero-edge-bottom" aria-hidden="true"></div></div></div></div></article><article><h2>Maxton Hall – The World Between Us <span>Original placement</span></h2><div class="qa-surface"><div class="hero-desktop-matte " data-hero-placement="right-aligned" style="--hero-edge-source:url(/featured/dec2026/maxton-wide.jpg);--hero-image-brightness:1.03;--hero-image-saturation:1.03;background:#181818"><div class="hero-wide-frame"><img class="hero-desktop-image" src="/featured/dec2026/maxton-wide.jpg" alt="Maxton Hall – The World Between Us"><div class="hero-edge-fill hero-edge-left" aria-hidden="true"></div><div class="hero-edge-fill hero-edge-bottom" aria-hidden="true"></div></div></div></div></article><article><h2>The Man with the Bag <span>Original placement</span></h2><div class="qa-surface"><div class="hero-desktop-matte " data-hero-placement="right-aligned" style="--hero-edge-source:url(/featured/dec2026/bag-wide.jpg);--hero-image-brightness:1.04;--hero-image-saturation:1.03;background:#181818"><div class="hero-wide-frame"><img class="hero-desktop-image" src="/featured/dec2026/bag-wide.jpg" alt="The Man with the Bag"><div class="hero-edge-fill hero-edge-left" aria-hidden="true"></div><div class="hero-edge-fill hero-edge-bottom" aria-hidden="true"></div></div></div></div></article><article><h2>The Price Is Right <span>Centered</span></h2><div class="qa-surface"><div class="hero-desktop-matte hero-centered-matte" data-hero-placement="centered" style="--hero-edge-source:url(/featured/dec2026/price-wide.jpg);--hero-image-brightness:1.0;--hero-image-saturation:1.0;background:#181818"><div class="hero-wide-frame"><img class="hero-desktop-image" src="/featured/dec2026/price-wide.jpg" alt="The Price Is Right"><div class="hero-edge-fill hero-edge-left" aria-hidden="true"></div><div class="hero-edge-fill hero-edge-right" aria-hidden="true"></div><div class="hero-edge-fill hero-edge-bottom" aria-hidden="true"></div></div></div></div></article><article><h2>Tulsa King <span>Centered</span></h2><div class="qa-surface"><div class="hero-desktop-matte hero-centered-matte" data-hero-placement="centered" style="--hero-edge-source:url(/featured/dec2026/tulsa-wide.webp);--hero-image-brightness:1.1;--hero-image-saturation:1.03;background:#181818"><div class="hero-wide-frame"><img class="hero-desktop-image" src="/featured/dec2026/tulsa-wide.webp" alt="Tulsa King"><div class="hero-edge-fill hero-edge-left" aria-hidden="true"></div><div class="hero-edge-fill hero-edge-right" aria-hidden="true"></div><div class="hero-edge-fill hero-edge-bottom" aria-hidden="true"></div></div></div></div></article></main></html>
