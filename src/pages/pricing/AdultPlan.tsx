@@ -1,5 +1,5 @@
 import React from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 
 interface LocationState {
   price: number;
@@ -12,8 +12,7 @@ const AdultPlan: React.FC = () => {
   const state = location.state as LocationState;
 
   if (!state) {
-    navigate('/pricing');
-    return null;
+    return <Navigate to="/pricing" replace />;
   }
 
   return (
