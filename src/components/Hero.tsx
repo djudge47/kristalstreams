@@ -24,9 +24,47 @@ const heroEdgeColors: Record<number, readonly [string, string, string]> = {
   608: ['#efa117', '#ee9a0d', '#f1a416'],
   609: ['#202324', '#66482c', '#342616'],
 };
+// Only the four originally centered compositions receive the centered frame.
+// Each side has its own 41-point gradient sampled from that exact artwork edge.
+const centeredHeroEdges: Partial<Record<number, { left: readonly string[]; right: readonly string[]; bottom: readonly string[] }>> = {
+  602: {
+    left: ["#908c2c", "#8b862a", "#61571a", "#66591a", "#8c882a", "#938f2a", "#7b7727", "#645b1c", "#88822a", "#726d22", "#6a5d1e", "#776b24", "#767429", "#787327", "#6f6b25", "#7c7427", "#7f7c29", "#79772a", "#81812b", "#665c1d", "#787a27", "#82852f", "#8e9033", "#857d2c", "#7d8029", "#898b2f", "#696620", "#5c531b", "#717426", "#636023", "#6b6b21", "#717327", "#636324", "#626122", "#696c27", "#707829", "#6a6d24", "#55501b", "#54501e", "#49491b", "#45431b"],
+    right: ["#19190e", "#12130c", "#11100c", "#14160d", "#16190e", "#17190e", "#191b0f", "#1b1e11", "#13140d", "#1b1d10", "#1d2013", "#13140e", "#13140f", "#262918", "#373533", "#393c31", "#363630", "#191e0f", "#10100b", "#1b2010", "#12140e", "#0e100e", "#0b0b0d", "#0f0f0e", "#0e0f0e", "#08060d", "#0b0a0c", "#05040b", "#393d32", "#2f312e", "#212220", "#13120e", "#181610", "#141210", "#221812", "#221512", "#8b7158", "#94693f", "#a28c75", "#b19c87", "#bca992"],
+    bottom: ["#675e28", "#a67147", "#8c5834", "#9a7252", "#a98b6a", "#a88e6e", "#aa9376", "#a79174", "#a69176", "#9e866e", "#af9a81", "#b19a80", "#b5a085", "#baa387", "#c3ad93", "#bda589", "#9c7a5d", "#a73e33", "#9f4238", "#99352e", "#9d3b32", "#af5947", "#a3372e", "#a4392f", "#922d28", "#9a2e28", "#6d1f20", "#562b27", "#9f634a", "#816255", "#8c7468", "#b39b81", "#c2ad91", "#bea98e", "#bda688", "#bba588", "#c1b097", "#c5b49c", "#bbab94", "#b09b81", "#b49e85"],
+  },
+  605: {
+    left: ["#15201c", "#151f1b", "#111d19", "#101c19", "#101c18", "#16211c", "#283029", "#2e352b", "#1d2822", "#1a251e", "#1e2b22", "#232e27", "#232d28", "#222d27", "#202b26", "#18231e", "#111d19", "#141f1b", "#1b2620", "#2f3429", "#48412d", "#544e34", "#393a28", "#21271d", "#24271c", "#2c2b20", "#322f23", "#2f3022", "#081816", "#081717", "#081817", "#091916", "#081916", "#091816", "#081714", "#081616", "#091815", "#081614", "#081614", "#091513", "#091513"],
+    right: ["#474432", "#3e4331", "#444632", "#60583c", "#6e6343", "#5a563c", "#5d573e", "#615b3e", "#675c3e", "#6d5f42", "#6f6044", "#7d6c4c", "#7b674c", "#7d6a4d", "#8c7557", "#aa8c67", "#a78963", "#af926b", "#a88a64", "#aa8e65", "#a08460", "#a78a64", "#917958", "#524d39", "#4d4937", "#5c5442", "#695e48", "#2b352d", "#0c1e1d", "#0d1d1c", "#0d1d1c", "#0d1d1c", "#0e1e1d", "#0c1c1b", "#0c1c1b", "#0d1d1c", "#0c1c1b", "#0c1c1b", "#0c1b1b", "#0c1c1b", "#0d1b1a"],
+    bottom: ["#091513", "#091614", "#0b1715", "#0c1917", "#091616", "#091817", "#091817", "#091818", "#091917", "#0a1a17", "#081a17", "#081817", "#081917", "#091918", "#091918", "#091918", "#091818", "#091818", "#0a1818", "#0c1b1a", "#0b1919", "#0a1818", "#0a1a19", "#0a1919", "#0a1a19", "#0b1b1a", "#0a1b1a", "#0a1c1b", "#0a1b1a", "#0a1c1a", "#0a1c1a", "#0b1c1b", "#0e1d1c", "#12221d", "#0e1d1c", "#0c1c1b", "#0d1b1b", "#0c1b1a", "#0c1c1b", "#0c1a1a", "#0c1b1b"],
+  },
+  608: {
+    left: ["#f5c26f", "#f9e7c5", "#f0b868", "#ec9b15", "#eb9608", "#ec9507", "#eb9206", "#eb9206", "#e99202", "#eb9308", "#f2b34f", "#f9e3cb", "#efaa45", "#f3c17c", "#eea836", "#f4c17a", "#ee9810", "#ee970b", "#ed970b", "#ee980c", "#ed970c", "#ee990d", "#ee980d", "#ed990f", "#ee990e", "#ed9a0f", "#ed9a0e", "#f0a223", "#f9dcb0", "#f4c587", "#fae5be", "#f6c582", "#fbe7c6", "#f1b35c", "#ef9b0e", "#ef9907", "#ef9b09", "#ef9a06", "#f19b0a", "#f09b0a", "#ef9c0e"],
+    right: ["#fde793", "#fff9d6", "#fde89d", "#fdedb8", "#f6bb2c", "#f3b119", "#f5b419", "#f1ac10", "#f5b115", "#f4ab10", "#f4b21a", "#f7bf40", "#f9c747", "#fef8d1", "#fde799", "#fef7d1", "#f7c13f", "#f5b825", "#f7b923", "#f5b621", "#f6bb27", "#f5b423", "#f8bc29", "#f7b827", "#f6ba29", "#f7be2c", "#f9cd53", "#fef9d7", "#fee99e", "#fef5ca", "#fde9a5", "#fde096", "#f8c030", "#f8b820", "#fabc20", "#f7b81a", "#f8bd1f", "#f7bb1d", "#f8bc1e", "#fcd044", "#fcd150"],
+    bottom: ["#ef9c11", "#f2a71d", "#f4b747", "#f9d48d", "#f8c456", "#f5ba49", "#f2b12f", "#f8ce6c", "#f9d378", "#fadb94", "#fada8d", "#fce29f", "#fce5ad", "#bb963d", "#202234", "#161921", "#161622", "#1f2035", "#1a1e2f", "#171a27", "#34353a", "#141921", "#171d28", "#151b25", "#12181e", "#0b0c0f", "#141317", "#1b1d26", "#1d2027", "#cdac2d", "#fdd439", "#fbcc38", "#fbd360", "#fdf1ce", "#fcdc7d", "#fcdb86", "#fde49f", "#facc54", "#fac536", "#facb59", "#f9c342"],
+  },
+  609: {
+    left: ["#23272a", "#1e2225", "#171b1f", "#121619", "#111518", "#14181b", "#2e3236", "#393d40", "#282c2f", "#1d2020", "#222527", "#232625", "#242524", "#292929", "#4a4a4a", "#9d9687", "#9f9486", "#524f47", "#4c3720", "#593b1f", "#644524", "#7e552c", "#7b552a", "#8c5928", "#6a4825", "#2b1f12", "#654320", "#432e16", "#332716", "#2d2214", "#231b12", "#644629", "#523c21", "#4e3822", "#352719", "#312517", "#221a0f", "#231a10", "#2d2316", "#2c2117", "#36291c"],
+    right: ["#495463", "#323c43", "#373f49", "#363f48", "#39444e", "#434d59", "#242f35", "#2e393f", "#818287", "#cac2b5", "#b5aea8", "#83878d", "#848788", "#c4c4b5", "#e9e1c8", "#e8d8bf", "#e4d3bd", "#9b8978", "#725c4b", "#483d25", "#5f4d25", "#483a1d", "#4b3c1e", "#564420", "#594522", "#342c1b", "#3c331a", "#6e4f2c", "#b17d47", "#9a6f41", "#7e5934", "#5c4127", "#573f25", "#45351e", "#4e3822", "#5d4326", "#4e3920", "#4a3923", "#4d3721", "#6e4b26", "#40301a"],
+    bottom: ["#322316", "#302213", "#2e2113", "#2b1f12", "#2f2013", "#271c11", "#4a341b", "#382918", "#422f18", "#3f2c1a", "#412d19", "#402d19", "#50341a", "#644427", "#4d3823", "#46321c", "#432f1c", "#49331e", "#5d3f26", "#8a5a30", "#694728", "#654629", "#5a3f27", "#302b27", "#38281a", "#533f2d", "#4e3822", "#895829", "#7e572f", "#44321d", "#483722", "#533f25", "#48361f", "#594024", "#543d21", "#48361d", "#4c371f", "#4f3a1e", "#48311a", "#44301a", "#43301b"],
+  },
+};
+const edgeGradient = (direction: string, colors: readonly string[]) =>
+  `linear-gradient(${direction}, ${colors.map((color, index) => `${color} ${(index * 100 / (colors.length - 1)).toFixed(2)}%`).join(', ')})`;
+
 const heroMatteFor = (item: Content) => {
   const [top, middle, bottom] = heroEdgeColors[item.id] ?? ['#0a0a0a', '#0a0a0a', '#0a0a0a'];
-  return { backgroundImage: `linear-gradient(to bottom, ${top}, ${middle} 50%, ${bottom})` };
+  const edge = centeredHeroEdges[item.id];
+  const backgroundImage = `linear-gradient(to bottom, ${top}, ${middle} 50%, ${bottom})`;
+  return {
+    backgroundImage,
+    ...(edge ? {
+      '--hero-edge-left': edgeGradient('to bottom', edge.left),
+      '--hero-edge-right': edgeGradient('to bottom', edge.right),
+      '--hero-edge-bottom': edgeGradient('to right', edge.bottom),
+      '--hero-image-brightness': item.brightness ?? 1,
+      '--hero-image-saturation': item.saturation ?? 1,
+    } : {}),
+  } as React.CSSProperties;
 };
 
 
@@ -209,6 +247,53 @@ const Hero: React.FC = () => {
           object-position: center center;
         }
 
+        /* Center only the originally centered designs. The image is still
+           full-size, sharp and contained; side extensions use its real edge colors. */
+        .hero-centered-matte .hero-wide-frame {
+          left: 50%;
+          right: auto;
+          transform: translateX(-50%);
+        }
+        .hero-edge-fill {
+          position: absolute;
+          display: none;
+          z-index: 1;
+          pointer-events: none;
+          --hero-edge-feather: 28px;
+          filter: saturate(var(--hero-image-saturation, 1)) brightness(var(--hero-image-brightness, 1));
+        }
+        @supports (width: 1cqh) {
+          @container (min-aspect-ratio: 16 / 9) {
+            .hero-edge-left, .hero-edge-right {
+              display: block;
+              top: 0;
+              height: 100%;
+              width: calc((100cqw - 100%) / 2 + var(--hero-edge-feather));
+            }
+            .hero-edge-left {
+              right: calc(100% - var(--hero-edge-feather));
+              background-image: linear-gradient(to right, rgba(10,10,10,0.22), transparent 75%), var(--hero-edge-left);
+              mask-image: linear-gradient(to right, #000 calc(100% - var(--hero-edge-feather)), transparent);
+            }
+            .hero-edge-right {
+              left: calc(100% - var(--hero-edge-feather));
+              background-image: linear-gradient(to left, rgba(10,10,10,0.22), transparent 75%), var(--hero-edge-right);
+              mask-image: linear-gradient(to left, #000 calc(100% - var(--hero-edge-feather)), transparent);
+            }
+          }
+          @container (max-aspect-ratio: 16 / 9) {
+            .hero-edge-bottom {
+              display: block;
+              top: calc(100% - var(--hero-edge-feather));
+              left: 0;
+              width: 100%;
+              height: calc(100cqh - 100% + var(--hero-edge-feather));
+              background-image: linear-gradient(to bottom, transparent, rgba(10,10,10,0.65)), var(--hero-edge-bottom);
+              mask-image: linear-gradient(to bottom, transparent, #000 var(--hero-edge-feather));
+            }
+          }
+        }
+
         .hero-mobile-poster {
           object-position: center top;
           object-fit: contain;
@@ -290,7 +375,11 @@ const Hero: React.FC = () => {
                   className="hero-mobile-poster absolute inset-x-0 top-0 h-[64%] w-full object-contain sm:hidden"
                   style={imageStyleFor(item)}
                 />
-                <div className="hero-desktop-matte absolute inset-0" style={heroMatteFor(item)}>
+                <div
+                  className={`hero-desktop-matte absolute inset-0 ${centeredHeroEdges[item.id] ? 'hero-centered-matte' : ''}`}
+                  data-hero-placement={centeredHeroEdges[item.id] ? 'centered' : 'right-aligned'}
+                  style={heroMatteFor(item)}
+                >
                   <div className="hero-wide-frame">
                     <img
                       src={item.image}
@@ -300,6 +389,13 @@ const Hero: React.FC = () => {
                       className="hero-desktop-image absolute inset-0 h-full w-full object-contain"
                       style={imageStyleFor(item)}
                     />
+                    {centeredHeroEdges[item.id] && (
+                      <>
+                        <div className="hero-edge-fill hero-edge-left" aria-hidden="true" />
+                        <div className="hero-edge-fill hero-edge-right" aria-hidden="true" />
+                        <div className="hero-edge-fill hero-edge-bottom" aria-hidden="true" />
+                      </>
+                    )}
                     {item.heroTitleImage && (
                       <img
                         src={item.heroTitleImage}
