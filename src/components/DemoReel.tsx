@@ -210,7 +210,7 @@ const DemoReel: React.FC = () => {
             </div>
 
             <button
-              onClick={() => navigate('/pricing')}
+              onClick={() => navigate('/free-trial')}
               className="mt-auto flex w-full items-center justify-center gap-2 rounded-xl bg-red-600 py-3.5 text-sm font-semibold text-white transition hover:bg-red-700"
             >
               Start Free Trial
