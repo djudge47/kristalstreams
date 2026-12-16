@@ -89,7 +89,7 @@ const Hero: React.FC = () => {
     const nextIndex = wrapIndex(content.findIndex(item => item.id === currentContent.id) + 1, content.length);
     const next = content[nextIndex];
     const preload = new Image();
-    const desktop = window.matchMedia('(orientation: landscape), (min-width: 640px)').matches;
+    const desktop = window.matchMedia('(min-width: 768px)').matches;
     preload.src = desktop ? next.image : next.poster;
     const timer = window.setTimeout(() => requestSlide(next), 8000);
     return () => window.clearTimeout(timer);
@@ -113,14 +113,20 @@ const Hero: React.FC = () => {
     const prepare = async () => {
       try {
         const images = Array.from(layer.querySelectorAll('img'));
-        // Decode both variants so a resize or rotation cannot reveal an unloaded layer.
-        const results = await Promise.allSettled(images.map(image => image.decode()));
+        // Decode the active artwork before revealing a new layer. The hidden
+        // desktop/mobile variant may still be loading on a slower phone.
+        const activeArtwork = () => window.matchMedia('(min-width: 768px)').matches
+          ? images.find(image => image.classList.contains('hero-desktop-image'))
+          : images.find(image => image.classList.contains('hero-mobile-poster'));
+        const visible = activeArtwork();
+        if (!visible) throw new Error('Incoming hero image unavailable');
+        await visible.decode();
         if (cancelled) return;
-        const visible = images.find(image => window.getComputedStyle(image).display !== 'none');
-        const visibleIndex = visible ? images.indexOf(visible) : -1;
-        if (visibleIndex < 0 || results[visibleIndex].status === 'rejected' || !visible?.naturalWidth) {
-          throw new Error('Incoming hero image unavailable');
-        }
+        // If the viewport changed during decoding, wait for the newly visible artwork.
+        const resized = activeArtwork();
+        if (resized && resized !== visible) await resized.decode();
+        if (cancelled) return;
+        if (!activeArtwork()?.naturalWidth) throw new Error('Incoming hero image unavailable');
         window.clearTimeout(abort);
         // Give the browser a fully transparent painted frame before changing opacity.
         firstFrame = window.requestAnimationFrame(() => {
@@ -182,7 +188,7 @@ const Hero: React.FC = () => {
   } as React.CSSProperties);
 
   return (
-    <section className="featured-hero relative flex h-[82vh] w-full items-end overflow-hidden sm:h-[85vh] sm:items-center">
+    <section className="featured-hero relative flex h-[85vh] w-full items-center overflow-hidden">
       <style>{`
         /* The artwork remains unblurred and the scrim stays near the text. */
         .hero-desktop-image,
@@ -345,9 +351,17 @@ const Hero: React.FC = () => {
         }
 
         .hero-mobile-poster {
-          object-position: center top;
+          display: none;
+          position: absolute;
+          inset: 0;
+          width: 100%;
+          height: 100%;
+          object-position: center;
           object-fit: contain;
         }
+        .hero-artwork { position: absolute; inset: 0; }
+        .hero-copy-mobile { display: none; }
+        .hero-copy-desktop { display: block; }
         /* Keep the film title separate from the headline and within its own slide. */
         .hero-title-art {
           display: none;
@@ -362,7 +376,7 @@ const Hero: React.FC = () => {
           clip-path: inset(30% 0 28% 0);
           pointer-events: none;
         }
-        @media (orientation: landscape), (min-width: 640px) {
+        @media (min-width: 768px) {
           .hero-title-art { display: block; }
         }
         @media (max-width: 1023px) {
@@ -372,34 +386,34 @@ const Hero: React.FC = () => {
             width: min(27%, 300px);
           }
         }
-        .hero-mobile-poster { display: block; }
-        @media (orientation: portrait) and (max-width: 639px) {
-          .featured-hero {
-            height: auto;
-            padding-top: 150%;
-            background-color: #0a0a0a;
-          }
-          .hero-mobile-poster {
-            width: 100%;
-            height: auto;
-            object-fit: contain;
-          }
-          /* Fade only near the poster base; the entire artwork remains visible. */
-          .hero-cinematic-overlay {
-            background-image: linear-gradient(to bottom, transparent 0%, transparent 84%, #0a0a0a 100%);
-            height: 150vw;
-          }
-          .hero-bottom-fade { display: none; }
-        }
-        .hero-desktop-image { display: none; }
+        .hero-desktop-image { display: block; }
+        .hero-desktop-matte { display: block; }
 
-        @media (orientation: landscape), (min-width: 640px) {
-          .hero-mobile-poster { display: none; }
-          .hero-desktop-matte, .hero-desktop-image { display: block; }
+        /* Reserve the image's own frame in document flow on every phone.
+           Never depend on the overall hero's percentage height or orientation. */
+        @media (max-width: 767px) {
+          .featured-hero {
+            display: block;
+            height: auto;
+            background-color: #000;
+          }
+          .hero-artwork {
+            position: relative;
+            inset: auto;
+            width: 100%;
+            aspect-ratio: 2 / 3;
+            background: #000;
+            overflow: hidden;
+          }
+          .hero-mobile-poster { display: block; }
+          .hero-desktop-matte, .hero-desktop-image, .hero-title-art { display: none; }
+          .hero-cinematic-overlay, .hero-bottom-fade { display: none; }
+          .hero-copy-desktop { display: none; }
+          .hero-copy-mobile { display: block; }
         }
       `}</style>
-      <div className="absolute inset-0">
-        <div className="relative h-full w-full">
+      <div className="hero-artwork">
+        <div className="absolute inset-0">
           {[currentContent, ...(incomingContent ? [incomingContent] : [])].map((item) => {
             const incoming = item.id === incomingContent?.id;
             return (
@@ -422,7 +436,10 @@ const Hero: React.FC = () => {
                   height={item.posterHeight}
                   loading="eager"
                   decoding="async"
-                  className="hero-mobile-poster absolute inset-x-0 top-0 h-[64%] w-full object-contain sm:hidden"
+                  className="hero-mobile-poster"
+                  onError={event => {
+                    if (event.currentTarget.getAttribute('src') !== item.image) event.currentTarget.src = item.image;
+                  }}
                   style={imageStyleFor(item)}
                 />
                 <div
@@ -471,7 +488,7 @@ const Hero: React.FC = () => {
 
       <div className="container relative z-10 mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-2 lg:gap-16">
-          <div className="hidden max-w-2xl space-y-8 sm:block lg:space-y-12">
+          <div className="hero-copy-desktop max-w-2xl space-y-8 lg:space-y-12">
             <div className="space-y-6">
               <button onClick={() => navigate(`/content/${currentContent.type}/${currentContent.id}`)} className="max-w-full rounded-md bg-black/45 px-3 py-2 text-left text-sm font-semibold text-white hover:bg-black/65">
                 <span className="text-primary">{currentContent.label}</span> · {currentContent.title}
@@ -530,7 +547,7 @@ const Hero: React.FC = () => {
             </div>
           </div>
 
-          <div className="mb-12 space-y-4 pb-6 sm:hidden">
+          <div className="hero-copy-mobile mb-10 space-y-4 pt-5 pb-8">
             <div className="inline-flex items-center rounded-full border border-white/15 bg-black/35 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.22em] text-white/85 shadow-lg shadow-black/30">
               {currentContent.label}
             </div>

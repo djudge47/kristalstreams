@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Mobile artwork QA — Kristal Streams</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#080808;color:white;font:14px system-ui,sans-serif}header{padding:10px 18px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}h1{font-size:17px;margin:0}a{color:#f2bd6a}main{display:flex;align-items:flex-start;justify-content:center;gap:12px;flex-wrap:wrap;padding:8px}section{display:grid;gap:5px;justify-items:center}iframe{display:block;background:black;border:1px solid #444;width:var(--w);height:var(--h);max-width:none}output{color:#ddd;white-space:pre-wrap;max-width:var(--w);font-size:12px}
+</style></head>
+<body><header><h1>Kristal Streams — phone-width visual checks</h1><a href="?page=home">Homepage</a><a href="?page=ppv">Sports &amp; PPV</a><a href="?page=catalog">Catalog title</a><a href="?page=pricing">Pricing</a></header><main id="frames"></main>
+<script>
+const pages={home:'/',ppv:'/ppv',catalog:'/content/movie/601',pricing:'/pricing'};
+const page=new URLSearchParams(location.search).get('page')||'home';
+for(const [w,h] of [[360,800],[390,844],[430,932]]){
+ const section=document.createElement('section'); section.style.setProperty('--w',w+'px');section.style.setProperty('--h',h+'px');
+ const label=document.createElement('strong');label.textContent=w+' × '+h;
+ const frame=document.createElement('iframe'); frame.src=pages[page]||pages.home; frame.title='Website at '+w+' px';frame.id='phone-'+w;
+ const result=document.createElement('output');result.textContent='Loading…';section.append(label,frame,result);document.getElementById('frames').append(section);
+ function check(){
+  try{
+   const d=frame.contentDocument,v=frame.contentWindow;
+   if(!d||!d.querySelector('main')) return;
+   const fit=(img)=>img&&img.complete&&img.naturalWidth>0&&img.getBoundingClientRect().width>0&&img.getBoundingClientRect().height>0;
+   const poster=d.querySelector('[data-hero-state="current"] .hero-mobile-poster');
+   const slides=[...d.querySelectorAll('main a[href^="/content/"] img')];
+   const ppv=[...d.querySelectorAll('img[src^="/ppv/approved-dec2026/"]')];
+   const detail=d.querySelector('article figure img');
+   const stage=d.querySelector('.hero-artwork');
+   const copy=d.querySelector('.hero-copy-mobile');
+   const hero=poster&&stage&&copy?fit(poster)&&v.getComputedStyle(poster).objectFit==='contain'&&stage.getBoundingClientRect().bottom<=copy.getBoundingClientRect().top+1:null;
+   const overflow=d.documentElement.scrollWidth>v.innerWidth+1;
+   result.textContent='Viewport '+v.innerWidth+'px · '+(overflow?'OVERFLOW':'no horizontal overflow')+(hero!==null?'\nHero: '+(hero?'PASS — visible/full poster':'waiting or fail'):'')+(slides.length?'\nCatalog: '+slides.filter(fit).length+'/'+slides.length+' decoded':'')+(ppv.length?'\nPPV: '+ppv.filter(i=>i.complete&&i.naturalWidth>0).length+'/'+ppv.length+' loaded (lazy while scrolling)':'')+(detail?'\nTitle poster: '+(fit(detail)?'PASS':'waiting or fail'):'');
+   result.dataset.hero=String(hero);result.dataset.overflow=String(overflow);
+  }catch(e){result.textContent='Could not inspect frame: '+e.message}
+ }
+ frame.addEventListener('load',check);setInterval(check,1200);
+}
+</script></body></html>

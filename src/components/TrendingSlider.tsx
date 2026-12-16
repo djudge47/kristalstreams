@@ -81,7 +81,7 @@ const TrendingSlider: React.FC = () => {
             }}
           >
             <div
-              className={position.animate ? "flex motion-safe:transition-transform motion-safe:duration-500 motion-safe:ease-in-out" : "flex"}
+              className={position.animate ? "flex w-full motion-safe:transition-transform motion-safe:duration-500 motion-safe:ease-in-out" : "flex w-full"}
               style={{ transform: `translateX(-${position.offset * (100 / itemsPerPage)}%)` }}
               onTransitionEnd={(event) => {
                 if (event.target === event.currentTarget && event.propertyName === 'transform') settle();
@@ -90,7 +90,7 @@ const TrendingSlider: React.FC = () => {
               {ordered.map((item, index) => (
                 <div
                   key={item.id}
-                  className="w-full md:w-1/4 flex-shrink-0 px-0 md:px-2"
+                  className="min-w-0 basis-full flex-none px-0 md:basis-1/4 md:px-2"
                   aria-hidden={index < position.offset || index >= position.offset + itemsPerPage ? true : undefined}
                 >
                   <Link
@@ -98,13 +98,13 @@ const TrendingSlider: React.FC = () => {
                     tabIndex={index >= position.offset && index < position.offset + itemsPerPage ? 0 : -1}
                     to={`/content/${item.type}/${item.id}`}
                   >
-                    <div className="relative overflow-hidden rounded-lg">
+                    <div className="relative aspect-[2/3] overflow-hidden rounded-lg bg-black">
                       <img
                         src={item.image}
                         alt={item.title}
                         width={item.posterWidth}
                         height={item.posterHeight}
-                        className="block w-full h-auto"
+                        className="block h-full w-full object-contain"
                         loading="eager"
                         decoding="async"
                         style={{ filter: `brightness(${item.brightness ?? 1}) saturate(${item.saturation ?? 1})` }}
