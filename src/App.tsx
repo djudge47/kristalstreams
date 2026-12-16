@@ -41,7 +41,6 @@ const pages = {
   Pricing: lazyRetry(() => import('./pages/Pricing')),
   Support: lazyRetry(() => import('./pages/Support')),
   FreeTrial: lazyRetry(() => import('./pages/FreeTrial')),
-  TrialSignupPreview: lazyRetry(() => import('./pages/TrialSignupPreview')),
   Login: lazyRetry(() => import('./pages/Login')),
   Register: lazyRetry(() => import('./pages/Register')),
   ResetPassword: lazyRetry(() => import('./pages/ResetPassword')),
@@ -171,7 +170,7 @@ function App() {
             <Route path="payment-success" element={checkoutReviewEnabled||paymentStatusUiEnabled?<P.LivePaymentReturn />:<PaymentUnavailable />} />
             <Route path="support" element={<P.Support />} />
             <Route path="knowledge-base" element={<P.KnowledgeBase />} />
-            <Route path="free-trial" element={checkoutReviewEnabled ? <P.TrialSignupPreview /> : <TrialAvailability />} />
+            <Route path="free-trial" element={<TrialAvailability />} />
             <Route path="login" element={<P.Login />} />
             <Route path="register" element={<P.Register />} />
             <Route path="reset-password" element={<P.ResetPassword />} />
