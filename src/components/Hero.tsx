@@ -132,9 +132,11 @@ const Hero: React.FC = () => {
   const navigate = useNavigate();
   const [currentContent, setCurrentContent] = useState<Content>(content[0]);
   const [isTransitioning, setIsTransitioning] = useState(false);
+  const [previousContent, setPreviousContent] = useState<Content | null>(null);
 
   const handleNext = useCallback(() => {
     if (isTransitioning) return;
+    setPreviousContent(currentContent);
     setIsTransitioning(true);
     setCurrentContent(prevContent => {
       const currentIndex = content.findIndex(item => item.id === prevContent.id);
@@ -142,7 +144,7 @@ const Hero: React.FC = () => {
       return content[nextIndex];
     });
     setTimeout(() => setIsTransitioning(false), 500);
-  }, [isTransitioning]);
+  }, [currentContent, isTransitioning]);
 
   useEffect(() => {
     const interval = setInterval(handleNext, 8000);
@@ -150,7 +152,8 @@ const Hero: React.FC = () => {
   }, [handleNext]);
 
   const handleDotClick = (index: number) => {
-    if (isTransitioning) return;
+    if (isTransitioning || currentContent.id === content[index].id) return;
+    setPreviousContent(currentContent);
     setIsTransitioning(true);
     setCurrentContent(content[index]);
     setTimeout(() => setIsTransitioning(false), 500);
@@ -167,29 +170,31 @@ const Hero: React.FC = () => {
     }
   };
 
-  // Preserve the original image detail; reserve stronger shading for the text area.
-  const cinematicProfiles: Record<number, { brightness: number; saturation: number; edge: number }> = {
-    1: { brightness: 1.06, saturation: 1.00, edge: 0.04 }, // Sinners: retain dark-scene detail
-    2: { brightness: 1.00, saturation: 0.98, edge: 0.10 }, // Avengers
-    3: { brightness: 0.98, saturation: 0.92, edge: 0.22 }, // Mandalorian: control only the bright edge
-    4: { brightness: 1.00, saturation: 0.98, edge: 0.10 }, // Severance
-    5: { brightness: 1.05, saturation: 1.00, edge: 0.05 }, // Andor: retain dark-scene detail
-    6: { brightness: 0.96, saturation: 0.98, edge: 0.18 }, // Superman
-    7: { brightness: 1.00, saturation: 0.98, edge: 0.10 }, // White Lotus
+  // Keep source detail intact, with gentle exposure correction only.
+  const cinematicProfiles: Record<number, { brightness: number; saturation: number }> = {
+    1: { brightness: 1.12, saturation: 1.00 },
+    2: { brightness: 1.02, saturation: 1.01 },
+    3: { brightness: 0.98, saturation: 0.98 },
+    4: { brightness: 1.04, saturation: 1.01 },
+    5: { brightness: 1.12, saturation: 1.00 },
+    6: { brightness: 0.98, saturation: 1.00 },
+    7: { brightness: 1.08, saturation: 1.02 },
   };
-  const cinematicProfile = cinematicProfiles[currentContent.id] ?? cinematicProfiles[1];
-
-  const heroImageStyle = {
-    '--hero-image-position-mobile': currentContent.mobileImagePosition ?? 'center top',
-    '--hero-image-position-desktop': currentContent.imagePosition ?? 'center center',
-    '--hero-image-brightness': cinematicProfile.brightness,
-    '--hero-image-saturation': cinematicProfile.saturation,
-  } as React.CSSProperties;
+  const imageStyleFor = (item: Content) => {
+    const profile = cinematicProfiles[item.id] ?? cinematicProfiles[1];
+    return {
+      '--hero-image-position-mobile': item.mobileImagePosition ?? 'center top',
+      '--hero-image-position-desktop': item.imagePosition ?? 'center center',
+      '--hero-image-brightness': profile.brightness,
+      '--hero-image-saturation': profile.saturation,
+    } as React.CSSProperties;
+  };
+  const heroImageStyle = imageStyleFor(currentContent);
 
   return (
     <section className="relative mt-16 flex h-[82vh] w-full items-end overflow-hidden sm:h-[85vh] sm:items-center">
       <style>{`
-        /* Retain native detail and color, with no whole-image blur or heavy dimming. */
+        /* The artwork remains unblurred and the scrim stays near the text. */
         .hero-desktop-image,
         .hero-mobile-poster {
           filter: saturate(var(--hero-image-saturation, 1)) brightness(var(--hero-image-brightness, 1));
@@ -197,29 +202,26 @@ const Hero: React.FC = () => {
         }
 
         .hero-cinematic-overlay {
-          background-image: linear-gradient(to bottom, rgba(10,10,10,0.06) 0%, transparent 45%, rgba(10,10,10,0.82) 100%);
+          background-image: linear-gradient(to bottom, transparent 0%, transparent 40%, rgba(10,10,10,0.18) 55%, rgba(10,10,10,0.72) 80%, #0a0a0a 100%);
         }
 
         @media (min-width: 640px) {
           /* A localized text scrim rather than a blanket over the entire artwork. */
           .hero-cinematic-overlay {
             background-image: linear-gradient(to right,
-              rgba(10,10,10,0.96) 0%,
-              rgba(10,10,10,0.88) 18%,
-              rgba(10,10,10,0.72) 34%,
-              rgba(10,10,10,0.37) 49%,
-              rgba(10,10,10,0.12) 65%,
-              rgba(10,10,10,var(--hero-edge-opacity,0.10)) 100%);
+              rgba(10,10,10,0.88) 0%,
+              rgba(10,10,10,0.78) 18%,
+              rgba(10,10,10,0.52) 30%,
+              rgba(10,10,10,0.23) 41%,
+              rgba(10,10,10,0.04) 52%,
+              transparent 60%,
+              transparent 100%);
           }
 
-          .hero-bottom-fade {
-            background-image: linear-gradient(to bottom,
-              rgba(10,10,10,0.15) 0%,
-              transparent 22%,
-              transparent 62%,
-              rgba(10,10,10,0.22) 81%,
-              #0a0a0a 100%);
-          }
+        }
+
+        .hero-bottom-fade {
+          background-image: linear-gradient(to bottom, transparent 0%, transparent 76%, rgba(10,10,10,0.18) 88%, #0a0a0a 100%);
         }
 
         .hero-desktop-image {
@@ -239,6 +241,24 @@ const Hero: React.FC = () => {
       `}</style>
       <div className="absolute inset-0">
         <div className="relative h-full w-full">
+          {previousContent && (
+            <React.Fragment>
+              <img
+                src={previousContent.poster}
+                alt=""
+                aria-hidden="true"
+                className="hero-mobile-poster absolute inset-0 h-full w-full object-cover sm:hidden"
+                style={imageStyleFor(previousContent)}
+              />
+              <img
+                src={previousContent.image}
+                alt=""
+                aria-hidden="true"
+                className="hero-desktop-image absolute inset-0 hidden h-full w-full object-cover sm:block"
+                style={imageStyleFor(previousContent)}
+              />
+            </React.Fragment>
+          )}
           <img
             src={currentContent.poster}
             alt={currentContent.title}
@@ -260,9 +280,8 @@ const Hero: React.FC = () => {
           <div
             aria-hidden="true"
             className="hero-cinematic-overlay pointer-events-none absolute inset-0"
-            style={{ '--hero-edge-opacity': cinematicProfile.edge } as React.CSSProperties}
           />
-          <div aria-hidden="true" className="hero-bottom-fade pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-dark-300 via-dark-300/45 to-transparent sm:h-full"></div>
+          <div aria-hidden="true" className="hero-bottom-fade pointer-events-none absolute inset-0"></div>
         </div>
       </div>
 
