@@ -167,15 +167,15 @@ const Hero: React.FC = () => {
     }
   };
 
-  // Per-title exposure and right-edge overlay keep the entire carousel visually consistent.
+  // Preserve the original image detail; reserve stronger shading for the text area.
   const cinematicProfiles: Record<number, { brightness: number; saturation: number; edge: number }> = {
-    1: { brightness: 0.92, saturation: 0.95, edge: 0.34 }, // Sinners
-    2: { brightness: 0.78, saturation: 0.92, edge: 0.46 }, // Avengers
-    3: { brightness: 0.74, saturation: 0.85, edge: 0.52 }, // Mandalorian: warm highlights
-    4: { brightness: 0.78, saturation: 0.92, edge: 0.48 }, // Severance
-    5: { brightness: 0.82, saturation: 0.94, edge: 0.38 }, // Andor
-    6: { brightness: 0.72, saturation: 0.94, edge: 0.46 }, // Superman
-    7: { brightness: 0.78, saturation: 0.91, edge: 0.46 }, // White Lotus
+    1: { brightness: 1.06, saturation: 1.00, edge: 0.04 }, // Sinners: retain dark-scene detail
+    2: { brightness: 1.00, saturation: 0.98, edge: 0.10 }, // Avengers
+    3: { brightness: 0.98, saturation: 0.92, edge: 0.22 }, // Mandalorian: control only the bright edge
+    4: { brightness: 1.00, saturation: 0.98, edge: 0.10 }, // Severance
+    5: { brightness: 1.05, saturation: 1.00, edge: 0.05 }, // Andor: retain dark-scene detail
+    6: { brightness: 0.96, saturation: 0.98, edge: 0.18 }, // Superman
+    7: { brightness: 1.00, saturation: 0.98, edge: 0.10 }, // White Lotus
   };
   const cinematicProfile = cinematicProfiles[currentContent.id] ?? cinematicProfiles[1];
 
@@ -189,15 +189,36 @@ const Hero: React.FC = () => {
   return (
     <section className="relative mt-16 flex h-[82vh] w-full items-end overflow-hidden sm:h-[85vh] sm:items-center">
       <style>{`
-        /* Keep the original artwork and gradients; tone down source highlights without blur. */
+        /* Retain native detail and color, with no whole-image blur or heavy dimming. */
         .hero-desktop-image,
         .hero-mobile-poster {
-          filter: saturate(var(--hero-image-saturation, 0.95)) contrast(1.06) brightness(var(--hero-image-brightness, 0.80));
+          filter: saturate(var(--hero-image-saturation, 1)) brightness(var(--hero-image-brightness, 1));
+          image-rendering: auto;
+        }
+
+        .hero-cinematic-overlay {
+          background-image: linear-gradient(to bottom, rgba(10,10,10,0.06) 0%, transparent 45%, rgba(10,10,10,0.82) 100%);
         }
 
         @media (min-width: 640px) {
+          /* A localized text scrim rather than a blanket over the entire artwork. */
           .hero-cinematic-overlay {
-            background-image: linear-gradient(to right, #0a0a0a, rgba(10, 10, 10, 0.90), rgba(10, 10, 10, var(--hero-edge-opacity, 0.44)));
+            background-image: linear-gradient(to right,
+              rgba(10,10,10,0.96) 0%,
+              rgba(10,10,10,0.88) 18%,
+              rgba(10,10,10,0.72) 34%,
+              rgba(10,10,10,0.37) 49%,
+              rgba(10,10,10,0.12) 65%,
+              rgba(10,10,10,var(--hero-edge-opacity,0.10)) 100%);
+          }
+
+          .hero-bottom-fade {
+            background-image: linear-gradient(to bottom,
+              rgba(10,10,10,0.15) 0%,
+              transparent 22%,
+              transparent 62%,
+              rgba(10,10,10,0.22) 81%,
+              #0a0a0a 100%);
           }
         }
 
@@ -238,10 +259,10 @@ const Hero: React.FC = () => {
           />
           <div
             aria-hidden="true"
-            className="hero-cinematic-overlay pointer-events-none absolute inset-0 bg-gradient-to-b from-black/20 via-transparent to-black/90 sm:bg-gradient-to-r sm:from-dark-300 sm:via-dark-300/90 sm:to-dark-300/20"
+            className="hero-cinematic-overlay pointer-events-none absolute inset-0"
             style={{ '--hero-edge-opacity': cinematicProfile.edge } as React.CSSProperties}
           />
-          <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-dark-300 via-dark-300/45 to-transparent sm:h-full sm:bg-gradient-to-t sm:from-dark-300 sm:via-transparent sm:to-dark-300/40"></div>
+          <div aria-hidden="true" className="hero-bottom-fade pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-dark-300 via-dark-300/45 to-transparent sm:h-full"></div>
         </div>
       </div>
 
