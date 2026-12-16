@@ -26,10 +26,12 @@ export async function loadAdminWebsitePayments(client,{fetchImpl=globalThis.fetc
   try{
     const {data,error}=await client.auth.getSession(),session=data?.session,actor=session?.user?.id;
     if(error||!uuid(actor)||!session.access_token)throw unavailable();
+    // Use the existing production CRM read-only route, not the retired Preview router.
+    const endpoint=client.supabaseUrl==='https://jvmaliylbifeboxavrox.supabase.co'?'/api/ks-roomba-crm':'/api/ks-preview-paid-orders';
     const payments=[];let cursor=null,previous;const seen=new Set();
     for(;;){
       const params=new URLSearchParams({view:'admin-website-payments',...(cursor?{beforeAt:cursor.paidAt,beforeId:cursor.id}:{})});
-      const response=await fetchImpl(`/api/ks-preview-paid-orders?${params}`,{method:'GET',cache:'no-store',headers:{Authorization:`Bearer ${session.access_token}`,Accept:'application/json'},signal:AbortSignal.timeout(20000)});
+      const response=await fetchImpl(`${endpoint}?${params}`,{method:'GET',cache:'no-store',headers:{Authorization:`Bearer ${session.access_token}`,Accept:'application/json'},signal:AbortSignal.timeout(20000)});
       if(!response.ok)throw unavailable();const page=readAdminWebsitePayments(await response.json(),actor);
       for(const p of page.payments){if(seen.has(p.id)||previous&&comparePaymentOrder(previous,p)>=0)throw unavailable();seen.add(p.id);previous=p;payments.push(p);}
       if(!page.nextCursor)break;if(!page.payments.length)throw unavailable();cursor=page.nextCursor;
