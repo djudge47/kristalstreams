@@ -183,7 +183,7 @@ export function createCustomerStatusHandler({ createClient, env = process.env, n
             connectionsAllowed: line.connections, trial: line.trial, enabled: line.enabled, adminEnabled: line.adminEnabled,
             checkedAt: new Date(now()).toISOString(),
             ...(reviewRenewal ? { renewalContext } : {}),
-            ...(comparePackage ? packageComparison : {}),
+            ...(comparePackage ? { ...packageComparison, packageComparison } : {}),
           };
           if (cache.size >= 100) cache.delete(cache.keys().next().value);
           cache.set(key, safe);
