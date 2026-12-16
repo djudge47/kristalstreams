@@ -7,6 +7,7 @@ import BackToTop from './BackToTop';
 const Layout: React.FC = () => {
   const location = useLocation();
   const isPasswordReset = location.pathname === '/reset-password';
+  const isHome = location.pathname === '/';
 
   useEffect(() => {
     // Leave explicit section navigation to the destination page.
@@ -15,8 +16,8 @@ const Layout: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-dark-300 flex flex-col">
-      {!isPasswordReset && <Header />}
-      <main className={`flex-grow ${isPasswordReset ? '' : 'pt-20'}`}>
+      {!isPasswordReset && <Header inFlow={isHome} />}
+      <main className={`flex-grow ${isPasswordReset || isHome ? '' : 'pt-20'}`}>
         <Outlet />
       </main>
       {!isPasswordReset && <Footer />}
