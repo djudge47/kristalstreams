@@ -79,7 +79,7 @@ const Header: React.FC<{ inFlow?: boolean }> = memo(({ inFlow = false }) => {
 
           <div className="hidden lg:flex items-center gap-3 whitespace-nowrap">
             <Link to="/free-trial" className="bg-primary hover:bg-red-700 text-white px-4 py-2 rounded-md transition-colors duration-200">
-              Trial Availability
+              Free Trial
             </Link>
 
             {user ? (
@@ -137,7 +137,7 @@ const Header: React.FC<{ inFlow?: boolean }> = memo(({ inFlow = false }) => {
               <Link to="/pricing" className="text-gray-300 hover:text-white font-medium transition-colors duration-200 min-h-12 px-4 py-3 rounded-xl hover:bg-dark-100" onClick={closeMenu}>Pricing</Link>
               <Link to="/support" className="text-gray-300 hover:text-white font-medium transition-colors duration-200 min-h-12 px-4 py-3 rounded-xl hover:bg-dark-100" onClick={closeMenu}>Support</Link>
               <Link to="/download-app" className="text-gray-300 hover:text-white font-medium transition-colors duration-200 min-h-12 px-4 py-3 rounded-xl hover:bg-dark-100 flex items-center" onClick={closeMenu}><Smartphone size={18} className="mr-2" />Get App</Link>
-              <Link to="/free-trial" className="bg-primary hover:bg-red-700 text-white px-4 py-3 rounded-xl min-h-12 font-semibold transition-colors duration-200 text-center" onClick={closeMenu}>Trial Availability</Link>
+              <Link to="/free-trial" className="bg-primary hover:bg-red-700 text-white px-4 py-3 rounded-xl min-h-12 font-semibold transition-colors duration-200 text-center" onClick={closeMenu}>Free Trial</Link>
 
               <div className="flex items-center space-x-4 pt-4 border-t border-gray-700">
                 <span className="text-gray-400 text-sm">Follow us:</span>
