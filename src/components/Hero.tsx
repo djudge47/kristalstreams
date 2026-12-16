@@ -210,8 +210,8 @@ const Hero: React.FC = () => {
             }`}
             style={heroImageStyle}
           />
-          <div className="absolute inset-0 bg-gradient-to-b from-black/20 via-transparent to-black/90 sm:bg-gradient-to-r sm:from-dark-300/70 sm:via-dark-300/40 sm:to-transparent lg:from-dark-300/95 lg:via-dark-300/80"></div>
-          <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-dark-300 via-dark-300/45 to-transparent sm:h-full sm:bg-gradient-to-t sm:from-dark-300 sm:via-transparent sm:to-dark-300/30"></div>
+          <div className="absolute inset-0 bg-gradient-to-b from-black/20 via-transparent to-black/90 sm:bg-gradient-to-r sm:from-dark-300 sm:via-dark-300/90 sm:to-dark-300/20"></div>
+          <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-dark-300 via-dark-300/45 to-transparent sm:h-full sm:bg-gradient-to-t sm:from-dark-300 sm:via-transparent sm:to-dark-300/40"></div>
         </div>
       </div>
 
