@@ -193,9 +193,8 @@ const Hero: React.FC = () => {
         }
         .hero-wide-frame {
           position: absolute;
-          top: 50%;
+          top: 0;
           right: 0;
-          transform: translateY(-50%);
           width: min(100%, 145.777778vh);
           aspect-ratio: 16 / 9;
         }
