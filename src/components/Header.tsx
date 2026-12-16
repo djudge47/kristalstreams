@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import type { User as AuthUser } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 
-const Header: React.FC = memo(() => {
+const Header: React.FC<{ inFlow?: boolean }> = memo(({ inFlow = false }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const [user, setUser] = useState<AuthUser | null>(null);
@@ -60,7 +60,7 @@ const Header: React.FC = memo(() => {
   );
 
   return (
-    <header className={`fixed top-0 left-0 right-0 z-50 bg-dark-200 border-b border-gray-800 lg:border-0 lg:bg-transparent transition-all duration-300 ${isScrolled ? 'bg-dark-200/95 backdrop-blur-sm' : 'bg-transparent'}`}>
+    <header className={`${inFlow ? 'sticky shrink-0' : 'fixed'} top-0 left-0 right-0 z-50 bg-dark-200 border-b border-gray-800 lg:border-0 lg:bg-transparent transition-all duration-300 ${isScrolled ? 'bg-dark-200/95 backdrop-blur-sm' : 'bg-transparent'}`}>
       <div className="container mx-auto px-4 pt-1 lg:pt-3 sm:px-6 lg:px-8">
         <div className="flex justify-between items-center py-2">
           <Link to="/" className="flex items-center min-w-0 text-lg lg:text-xl font-bold text-primary">
