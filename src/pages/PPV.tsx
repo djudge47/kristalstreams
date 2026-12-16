@@ -16,29 +16,127 @@ interface PPVEvent {
 }
 
 const ppvEvents: PPVEvent[] = [
-  { id: '6', title: 'UFC Fight Night: Buckley vs Malott', date: 'October 17, 2026', time: '8:00 PM ET', venue: 'Rogers Place, Edmonton', sport: 'UFC', mainEvent: 'Joaquin Buckley vs Mike Malott', description: 'A high-stakes welterweight main event headlines UFC Fight Night in Edmonton', featured: true, image: '/ppv/UFC-Buckley-Malott-v1.png' },
-  { id: '2', title: '2026 MLB Postseason', date: 'October 2026', time: 'Schedule Varies', venue: 'MLB Ballparks', sport: 'MLB', mainEvent: 'League Championship Series & World Series', description: 'Top baseball teams compete through the championship series and World Series', featured: true, image: '/ppv/MLB-Baseball.png' },
-  { id: '1', title: '2026 WNBA Finals: Dream at Valkyries', date: 'October 17, 2026', time: '3:30 PM ET', venue: 'Chase Center, San Francisco', sport: 'WNBA', mainEvent: 'Atlanta Dream at Golden State Valkyries', description: 'Atlanta visits Golden State for Game 1 of the 2026 WNBA Finals', featured: true, image: '/ppv/WNBA-Finals-2026.jpeg' },
-  { id: '7', title: 'WWE Monday Night Raw', date: 'October 12, 2026', time: '8:00 PM ET', venue: 'Brookshire Grocery Arena, Bossier City', sport: 'WWE', mainEvent: 'Monday Night Raw', description: 'WWE brings live Monday night action to Bossier City', featured: true, image: '/ppv/WWE-Pro-Wrestling-enhanced-v2.png' },
-  { id: '4', title: '2026 MLS Cup Playoffs', date: 'November 18-December 18, 2026', time: 'Schedule Varies', venue: 'MLS Stadiums', sport: 'MLS', mainEvent: 'Road to MLS Cup', description: 'Top clubs compete through the 2026 MLS Cup Playoffs', featured: true, image: '/ppv/MLS-Playoffs-2026-dates-venue-v2.png' },
-  { id: '8', title: 'UFC 333: Volkanovski vs Evloev', date: 'October 24, 2026', time: '2:00 PM ET', venue: 'Etihad Arena, Abu Dhabi', sport: 'UFC', mainEvent: 'Alexander Volkanovski vs Movsar Evloev', description: 'A major championship card headlines UFC 333 in Abu Dhabi', featured: true, image: '/ppv/UFC-MMA.png' },
-  { id: '3', title: 'Dubois vs Wardley 2', date: 'October 17, 2026', time: '2:00 PM ET', venue: 'The O2, London', sport: 'Boxing', mainEvent: 'WBO Heavyweight Championship Rematch', description: 'Daniel Dubois and Fabio Wardley meet again in a major heavyweight title rematch', featured: true, image: '/ppv/Dubois-Wardley-2-official.jpg' },
-  { id: '11', title: 'NFL Week 6: Seahawks vs Broncos', date: 'October 16, 2026', time: '8:15 PM ET', venue: 'Empower Field at Mile High, Denver', sport: 'NFL', mainEvent: 'Seattle Seahawks at Denver Broncos', description: 'Seattle visits Denver for a featured Week 6 prime-time matchup', featured: true, image: '/ppv/NFL-Week6-Seahawks-Broncos.jpeg' },
-  { id: '5', title: '2026 NHL Heritage Classic', date: 'October 25, 2026', time: 'Time TBA', venue: 'Princess Auto Stadium, Winnipeg', sport: 'NHL', mainEvent: 'Winnipeg Jets vs Montreal Canadiens', description: 'Canadian rivals meet outdoors in a signature hockey showcase event', featured: true, image: '/ppv/NHL-Hockey-enhanced-v2.png' },
-  { id: '10', title: 'NBA 2026-27 Season', date: 'October 2026-April 2027', time: 'Schedule Varies', venue: 'NBA Arenas', sport: 'NBA', mainEvent: 'Regular Season & NBA Cup', description: 'Follow marquee professional basketball matchups throughout the 2026-27 season', featured: true, image: '/ppv/NBA-Basketball-enhanced-v2.png' }
+  {
+    "id": "mls-cup",
+    "title": "MLS Cup Final",
+    "date": "December 18, 2026",
+    "time": "9:00 PM ET",
+    "venue": "BC Place, Vancouver",
+    "sport": "MLS",
+    "mainEvent": "Vancouver Whitecaps FC vs. New England Revolution",
+    "description": "The 2026 league championship match.",
+    "featured": true,
+    "image": "/ppv/approved-dec2026/mls-cup.webp"
+  },
+  {
+    "id": "nfl-week15",
+    "title": "NFL Week 15: Saturday Showdown",
+    "date": "December 19, 2026",
+    "time": "5:00 PM ET",
+    "venue": "Lincoln Financial Field, Philadelphia",
+    "sport": "NFL",
+    "mainEvent": "Seattle Seahawks at Philadelphia Eagles",
+    "description": "A featured Saturday matchup.",
+    "featured": true,
+    "image": "/ppv/approved-dec2026/nfl-week15.webp"
+  },
+  {
+    "id": "boxing-weight-for-it",
+    "title": "Boxing: Weight for It",
+    "date": "December 19, 2026",
+    "time": "Start time TBA",
+    "venue": "Belfast, Northern Ireland",
+    "sport": "Boxing",
+    "mainEvent": "Anthony Cacace vs. Nick Ball",
+    "description": "A featured boxing matchup from Queensberry Promotions.",
+    "featured": true,
+    "image": "/ppv/approved-dec2026/boxing-weight-for-it.webp"
+  },
+  {
+    "id": "nba-christmas",
+    "title": "NBA Christmas Day",
+    "date": "December 25, 2026",
+    "time": "12:00 PM ET",
+    "venue": "Madison Square Garden, New York",
+    "sport": "NBA",
+    "mainEvent": "San Antonio Spurs at New York Knicks",
+    "description": "A marquee Christmas Day matchup.",
+    "featured": true,
+    "image": "/ppv/approved-dec2026/nba-christmas.webp"
+  },
+  {
+    "id": "nhl-winter-classic",
+    "title": "2027 NHL Winter Classic",
+    "date": "December 31, 2026",
+    "time": "6:00 PM ET",
+    "venue": "Rice-Eccles Stadium, Utah",
+    "sport": "NHL",
+    "mainEvent": "Colorado Avalanche vs. Utah Mammoth",
+    "description": "An outdoor hockey showcase to close out the year.",
+    "featured": true,
+    "image": "/ppv/approved-dec2026/nhl-winter-classic.webp"
+  },
+  {
+    "id": "wwe-raw",
+    "title": "WWE Monday Night Raw",
+    "date": "January 4, 2027",
+    "time": "7:30 PM ET · arena start",
+    "venue": "Frost Bank Center, San Antonio",
+    "sport": "WWE",
+    "mainEvent": "Rey Mysterio's last time in San Antonio",
+    "description": "Arena start is listed; broadcast time is not yet confirmed.",
+    "featured": true,
+    "image": "/ppv/approved-dec2026/wwe-raw.webp"
+  },
+  {
+    "id": "ufc-dallas",
+    "title": "UFC Fight Night: Rodriguez vs. Garcia",
+    "date": "January 16, 2027",
+    "time": "8:00 PM ET · main card",
+    "venue": "American Airlines Center, Dallas",
+    "sport": "UFC",
+    "mainEvent": "Yair Rodriguez vs. Steve Garcia",
+    "description": "A featured UFC Fight Night matchup in Dallas.",
+    "featured": true,
+    "image": "/ppv/approved-dec2026/ufc-dallas.webp"
+  },
+  {
+    "id": "mlb-opening",
+    "title": "MLB Opening Day 2027",
+    "date": "March 25, 2027",
+    "time": "Game times vary",
+    "venue": "Major League ballparks",
+    "sport": "MLB",
+    "mainEvent": "2027 regular season · 14 scheduled games",
+    "description": "Advance season preview.",
+    "featured": true,
+    "image": "/ppv/approved-dec2026/mlb-opening.webp"
+  },
+  {
+    "id": "wnba-tipoff",
+    "title": "WNBA Tip-Off Weekend 2027",
+    "date": "May 8, 2027",
+    "time": "1:00 PM ET · TV TBA",
+    "venue": "Atlanta, Georgia",
+    "sport": "WNBA",
+    "mainEvent": "Indiana Fever at Atlanta Dream",
+    "description": "Advance season preview; broadcast details to be announced.",
+    "featured": true,
+    "image": "/ppv/approved-dec2026/wnba-tipoff.webp"
+  }
 ];
 
 const sports = ['all', 'UFC', 'WWE', 'NBA', 'WNBA', 'NFL', 'Boxing', 'MLB', 'NHL', 'MLS'];
 const features = [
   { icon: Tv, title: '4K Quality', text: 'Crystal clear streaming in up to 4K resolution' },
-  { icon: Clock, title: 'Live & On-Demand', text: 'Watch live or replay anytime after the event' },
-  { icon: Shield, title: 'No Extra Cost', text: 'All PPV events included with your subscription' },
+  { icon: Clock, title: 'Live & On-Demand', text: 'Live streams and replays where available' },
+  { icon: Shield, title: 'Event Coverage', text: 'Availability varies by channel, event and provider' },
   { icon: Star, title: 'All Devices', text: 'Stream on any device, anywhere in the world' }
 ];
 const faqs = [
-  ['Are PPV events included in my subscription?', 'Yes! All PPV events listed are included with your Kristal Streams subscription at no additional cost. This includes UFC, WWE, and all other major sporting events.'],
-  ['Can I watch PPV events after they air?', 'Absolutely! All PPV events are available on-demand after they air, so you can watch them anytime at your convenience. Replays are typically available within hours of the live event ending.'],
-  ['What quality can I stream PPV events in?', 'All PPV events are available in HD quality, and select events are available in stunning 4K resolution. The quality depends on your subscription plan and internet connection speed.'],
+  ['Are PPV events included in my subscription?', 'This page lists scheduled events, not a guarantee of coverage. Check your channel lineup and subscription for availability.'],
+  ['Can I watch PPV events after they air?', 'Replay availability depends on the channel and event.'],
+  ['What quality can I stream PPV events in?', 'Where available, HD and 4K quality depends on the event, device, plan and connection.'],
   ['Can I watch on multiple devices?', 'Yes! You can stream PPV events on all your devices including Smart TVs, smartphones, tablets, computers, and streaming devices. The number of simultaneous streams depends on your subscription plan.']
 ];
 
@@ -52,7 +150,7 @@ const PayPerView: React.FC = () => {
         <div className="text-center mb-16">
           <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-6"><Trophy className="w-8 h-8 text-primary" /></div>
           <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold text-white mb-6">Upcoming PPV Events</h1>
-          <p className="text-xl text-gray-400 max-w-3xl mx-auto mb-8">Watch every major Pay-Per-View event live in stunning HD and 4K quality. Throughout 2026, never miss the biggest fights, games, and shows.</p>
+          <p className="text-xl text-gray-400 max-w-3xl mx-auto mb-8">Explore upcoming fights, games, and shows in 2026 and 2027. Check channel and event availability before viewing.</p>
         </div>
         <div className="grid md:grid-cols-4 gap-6 mb-16">
           {features.map(({ icon: Icon, title, text }) => (
@@ -70,13 +168,11 @@ const PayPerView: React.FC = () => {
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8 mb-16">
           {filteredEvents.map(event => (
             <div key={event.id} className="bg-dark-100 rounded-xl overflow-hidden border border-gray-800 hover:border-primary transition-all duration-300 group">
-              <div className="relative h-56 overflow-hidden">
-                <img src={event.image} alt={event.title} loading="lazy" className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent pointer-events-none" />
-                {event.featured && <div className="absolute top-4 right-4 bg-primary px-3 py-1 rounded-full flex items-center gap-2"><Star className="w-4 h-4 text-white" fill="white" /><span className="text-white text-sm font-semibold">Featured</span></div>}
-                <div className="absolute top-4 left-4 bg-dark-300/90 px-3 py-1 rounded-full"><span className="text-white text-sm font-semibold">{event.sport}</span></div>
+              <div className="aspect-video overflow-hidden bg-black">
+                <img src={event.image} alt={event.title} width={1920} height={1080} loading="lazy" decoding="async" className="block w-full h-full object-contain" />
               </div>
               <div className="p-6">
+                <div className="flex items-center gap-2 mb-3"><span className="text-xs font-semibold uppercase tracking-wide text-primary">{event.sport}</span></div>
                 <h3 className="text-2xl font-bold text-white mb-3 group-hover:text-primary transition-colors">{event.title}</h3>
                 <p className="text-gray-400 mb-4">{event.description}</p>
                 <div className="space-y-3 mb-6">
@@ -84,14 +180,14 @@ const PayPerView: React.FC = () => {
                   <div className="flex items-start gap-3"><Calendar className="w-5 h-5 text-primary flex-shrink-0 mt-0.5" /><div><p className="text-sm text-gray-500">Date & Time</p><p className="text-white font-medium">{event.date}</p><p className="text-gray-400 text-sm">{event.time}</p></div></div>
                   <div className="flex items-start gap-3"><MapPin className="w-5 h-5 text-primary flex-shrink-0 mt-0.5" /><div><p className="text-sm text-gray-500">Venue</p><p className="text-white font-medium">{event.venue}</p></div></div>
                 </div>
-                <div className="flex items-center gap-2 text-primary"><Check className="w-5 h-5" /><span className="text-sm font-medium">Included with subscription</span></div>
+                <div className="flex items-center gap-2 text-primary"><Check className="w-5 h-5" /><span className="text-sm font-medium">Check channel availability</span></div>
               </div>
             </div>
           ))}
         </div>
         <div className="bg-gradient-to-r from-primary/10 to-red-900/10 rounded-2xl border border-primary/20 p-8 md:p-12 text-center">
           <h2 className="text-3xl md:text-4xl font-bold text-white mb-4">Never Miss a Moment</h2>
-          <p className="text-xl text-gray-300 mb-8 max-w-2xl mx-auto">Get instant access to all upcoming PPV events with any Kristal Streams subscription. No additional fees, no blackouts, just pure entertainment.</p>
+          <p className="text-xl text-gray-300 mb-8 max-w-2xl mx-auto">Explore Kristal Streams plans and check the channel lineup for event availability.</p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <Link to="/pricing" className="bg-primary hover:bg-red-700 text-white px-8 py-4 rounded-lg font-semibold text-lg transition-all duration-300 hover:shadow-lg hover:shadow-primary/20 inline-block">View Pricing Plans</Link>
             <Link to="/free-trial" className="border-2 border-primary text-primary hover:bg-primary hover:text-white px-8 py-4 rounded-lg font-semibold text-lg transition-all duration-300 inline-block">Trial Availability</Link>
