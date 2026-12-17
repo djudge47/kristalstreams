@@ -52,6 +52,7 @@ try{
  const actor=await user('operator@example.invalid'),pilot=await user('Donald.Test+pilot@gmail.com'.toLowerCase());
  console.log('Synthetic production-shaped gateway loaded'); const prior=await makePrior(pilot,actor); console.log('Synthetic pilot completed');
  await db.exec(await read(new URL('ks-trial-public-admission-foundation.sql',dir)));
+ await db.exec(await read(new URL('ks-trial-public-credential-reservation.sql',dir)));
  assert.equal(await scalar('select '+p+'.guards_ready()'),true);
  assert.equal((await call('read_login',pilot,prior)).state,'credentials_ready');
  assert.equal(await count(p+'.attempts'),1);assert.equal(await count(p+'.outbox'),1);
@@ -61,7 +62,7 @@ try{
  pass('locked additive migration preserves existing pilot login, email, provider record and fences');
  for(const role of ['anon','authenticated','service_role','ks_trial_execution_worker']){
   for(const table of ['public_control','public_admissions'])assert.equal(await scalar('select has_table_privilege($1,$2,\'SELECT,INSERT,UPDATE,DELETE\')',[role,p+'.'+table]),false);
-  for(const signature of ['public_trial_admit(jsonb)','public_trial_reserve(uuid,jsonb)','public_trial_budget_used()'])assert.equal(await scalar('select has_function_privilege($1,$2,\'EXECUTE\')',[role,p+'.'+signature]),false);
+  for(const signature of ['public_trial_admit(jsonb)','public_trial_reserve(uuid,jsonb)','public_trial_budget_used()','public_trial_reserve_credentials(uuid,jsonb,text,text)'])assert.equal(await scalar('select has_function_privilege($1,$2,\'EXECUTE\')',[role,p+'.'+signature]),false);
  }
  assert.equal(await scalar('select count(*)::int from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname=$1 and c.relname in (\'public_control\',\'public_admissions\') and c.relrowsecurity',[p]),2);
  assert.equal(await scalar('select has_function_privilege(\'ks_trial_execution_worker\',$1,\'EXECUTE\')',[g+'.invoke(text,jsonb,jsonb)']),true);
@@ -87,6 +88,26 @@ try{
  await q("insert into iptv_customers(external_id,username,email) values(1002,'paid_fixture','paidcustomer@gmail.com')");
  assert.equal(await admit(await user('paid.customer+new@gmail.com')),null);
  pass('blocks aliases of completed pilot, legacy trial and CRM customer');
+ // Rehearse username reservations using only synthetic identities. Roll back
+ // the whole scenario so existing admission-budget tests remain unchanged.
+ await db.exec('begin');
+ try{
+  const usernameKey=name=>hash('ks-streaming-username/v1:'+name.toLowerCase());
+  const reserveName=(ticket,i,name)=>call('public_trial_reserve_credentials',ticket,i,usernameKey(name),hash(name));
+  const one=await user('choice-one@example.invalid'),two=await user('choice-two@example.invalid'),three=await user('choice-three@example.invalid');
+  const t1=await admit(one),t2=await admit(two),t3=await admit(three);assert.ok(t1&&t2&&t3);
+  assert.equal(await reserveName(t1,one,'FixtureChosen2026'),true);
+  assert.equal(await reserveName(t2,two,'fixturechosen2026'),false);
+  assert.equal(await reserveName(t3,three,'PAID_FIXTURE'),false);
+  assert.equal(await scalar('select reserved_at is null from '+p+'.public_admissions where admission_id=$1',[t2]),true);
+  assert.equal(await scalar('select reserved_at is null from '+p+'.public_admissions where admission_id=$1',[t3]),true);
+  assert.equal(Number(await call('public_trial_budget_used')),2);
+  assert.equal(await reserveName(t2,two,'FixtureAlternate2026'),true);
+  assert.equal(Number(await call('public_trial_budget_used')),3);
+  assert.equal(await reserveName(t2,two,'FixtureAnother2026'),false);
+  assert.equal(await count(p+'.attempts'),1);
+ }finally{await db.exec('rollback')}
+ pass('case-insensitive username reservation and CRM collision roll back without consuming an activation');
  assert.equal(await admit(await user('unconfirmed@example.invalid',false)),null);
  const denied=await user('banned@example.invalid');
  await q("update auth.users set banned_until=now()+interval '1 hour' where id=$1",[denied.ownerId]);assert.equal(await admit(denied),null);

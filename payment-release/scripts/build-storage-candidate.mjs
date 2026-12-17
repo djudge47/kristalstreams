@@ -3,6 +3,7 @@ import {readFile} from 'node:fs/promises';
 import {pilotReleasePhase} from '../_server/ks-pilot-release-phase.js';
 if(process.env.VERCEL_ENV==='preview')process.env.VITE_KS_CHECKOUT_SCREEN_REVIEW='1';else delete process.env.VITE_KS_CHECKOUT_SCREEN_REVIEW;
 if(process.env.VERCEL_ENV==='preview'&&process.env.VERCEL_GIT_COMMIT_REF==='dev/ks-self-service-trial-candidate-20261216')process.env.VITE_KS_TRIAL_PREVIEW='1';else delete process.env.VITE_KS_TRIAL_PREVIEW;
+if(process.env.VERCEL_ENV==='preview'&&process.env.VERCEL_GIT_COMMIT_REF==='dev/ks-public-trial-credentials-20261217')process.env.VITE_KS_STREAMING_CREDENTIALS_PREVIEW='1';else delete process.env.VITE_KS_STREAMING_CREDENTIALS_PREVIEW;
 if(JSON.parse(await readFile('package.json','utf8')).dependencies?.pg!=='8.16.3')throw Error('Permanent PostgreSQL dependency missing');
 const phase=pilotReleasePhase(process.env);
 console.log('Verified release phase: '+phase);

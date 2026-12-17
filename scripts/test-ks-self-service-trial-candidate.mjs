@@ -1,19 +1,23 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {randomUUID} from 'node:crypto';
-import {createSelfServiceTrialCandidate} from '../payment-release/_server/ks-self-service-trial-candidate.js';
+import {createSelfServiceTrialCandidate,createSelfServicePublicTrialCandidate,createSelfServicePublicTrialCredentialReader,createSelfServiceTrialCredentialReader} from '../payment-release/_server/ks-self-service-trial-candidate.js';
+import {parseStreamingCredentialChoice,validStreamingLogin} from '../_shared/ks-streaming-credential-choice.js';
 const t=Date.parse('2026-12-16T12:00:00Z'),hour=3600000;
 const token='fixture-token';
 function fixture(){
- const c={auth:0,snapshot:0,claim:0,create:0,line:0,verified:0,complete:0,mail:0,uncertain:0};
+ const c={auth:0,snapshot:0,claim:0,create:0,line:0,verified:0,complete:0,mail:0,uncertain:0,admit:0};
  const env={VERCEL_ENV:'preview',KS_SELF_SERVICE_TRIAL_MODE:'fixture'};
- const user={id:randomUUID(),email:'test@example.invalid',email_confirmed_at:new Date(t-1000).toISOString(),is_anonymous:false};
+ const user={id:randomUUID(),sessionId:randomUUID(),email:'test@example.invalid',email_confirmed_at:new Date(t-1000).toISOString(),is_anonymous:false};
  const x={now:t,paid:false,legacy:false,paidLock:false,limit:false,account:{id:'123',credits:'7.250000'},packages:[{id:'1',issues:[],maxConnections:1,trial:{count:36,unit:'hours',credits:0},bouquets:[1,5,9]}],linePatch:{},claimLost:false,createLost:false,verifyLost:false,completeFail:false,completeLost:false,readFail:false,lockFail:false,saveFail:false,stale:false,authFail:false};
- const rows=new Map(),emails=new Map();let lock=null,actualLine=null,actualLogin=null;
+ const rows=new Map(),emails=new Map(),admissions=new Map(),usernameKeys=new Map();let lock=null,actualLine=null,actualLogin=null;
  const auth={async getUser(accessToken){c.auth++;if(accessToken!==token||x.authFail)throw Error('unauthenticated');return {...user};}};
  const lookup=i=>rows.get(i.ownerId);
  const matches=(a,i)=>a?.ownerId===i.ownerId&&a.emailHash===i.emailHash;
  const store={
+  async admit(i){c.admit++;if(x.limit||x.paid||x.legacy||!i.sessionId)return null;const a=randomUUID();admissions.set(a,{owner:i.ownerId,session:i.sessionId,emailHash:i.emailHash});return a;},
+  async claimPublic(a,i,admission){const row=admissions.get(admission);if(!row||row.owner!==i.ownerId||row.session!==i.sessionId||row.emailHash!==i.emailHash||usernameKeys.has(a.usernameKey)||! /^[a-f0-9]{64}$/.test(a.usernameKey))return false;usernameKeys.set(a.usernameKey,a.attemptId);const ok=await store.claim(a,i);if(!ok){usernameKeys.delete(a.usernameKey);return false;}admissions.delete(admission);return true;},
+  async readLogin(attempt,i){const a=lookup(i);return matches(a,i)&&a.attemptId===attempt&&a.state==='credentials_ready'?structuredClone(a):null;},
   async inspect(i){const a=lookup(i);if(a)return {state:'existing',attempt:structuredClone(a)};return {state:x.paid||x.legacy||emails.has(i.emailHash)?'ineligible':'eligible'};},
   async claim(a){c.claim++;if(x.paid||x.legacy||x.paidLock||x.limit||lock||rows.has(a.ownerId)||emails.has(a.emailHash))return false;rows.set(a.ownerId,{...structuredClone(a),state:'dispatching'});emails.set(a.emailHash,a.ownerId);lock=a.attemptId;if(x.claimLost)throw Error('lost');return true;},
   async checkDispatch(attempt,i){const a=lookup(i);return !x.paid&&!x.paidLock&&!x.lockFail&&matches(a,i)&&a.attemptId===attempt&&a.state==='dispatching'&&lock===attempt;},
@@ -29,7 +33,9 @@ function fixture(){
  };
  const deps={env,auth,store,provider,emailKey:Buffer.alloc(32,1),loginKey:Buffer.alloc(32,2),expectedResellerId:'123',now:()=>x.now};
  const start=(input={accessToken:token})=>createSelfServiceTrialCandidate(deps)(input);
- return {x,c,env,user,store,provider,deps,rows,start,get lock(){return lock;},get login(){return actualLogin;}};
+ const publicStart=(credentialChoice)=>{env.KS_PUBLIC_TRIAL_CREDENTIALS_MODE='fixture';return createSelfServicePublicTrialCandidate(deps)({accessToken:token,credentialChoice});};
+ const publicRead=(attemptId)=>createSelfServicePublicTrialCredentialReader(deps)({accessToken:token,attemptId});
+ return {x,c,env,user,store,provider,deps,rows,start,publicStart,publicRead,get lock(){return lock;},get login(){return actualLogin;}};
 }
 const check=async(f,s)=>assert.equal((await f.start()).state,s);
 test('production locked regardless of mode; zero dependency calls',async()=>{const f=fixture();f.env.VERCEL_ENV='production';await check(f,'locked');assert.equal(Object.values(f.c).reduce((a,b)=>a+b,0),0);});
@@ -63,3 +69,17 @@ test('completion failure safely retries local commit only',async()=>{const f=fix
 test('lost completion acknowledgment replays single commit',async()=>{const f=fixture();f.x.completeLost=true;await check(f,'completion_pending');await check(f,'credentials_ready');assert.equal(f.c.create,1);assert.equal(f.c.mail,1);});
 test('tampered encrypted login blocks completion',async()=>{const f=fixture();f.x.completeFail=true;await check(f,'completion_pending');const row=f.rows.get(f.user.id);row.loginEnvelope.tag='AAAAAAAAAAAAAAAAAAAAAA';f.x.completeFail=false;await check(f,'completion_pending');assert.equal(f.c.complete,0);assert.equal(f.c.create,1);});
 test('paid activation race blocks trial completion',async()=>{const f=fixture();const create=f.provider.create;f.provider.create=async(...a)=>{const v=await create(...a);f.x.paid=true;return v;};await check(f,'completion_pending');assert.equal(f.c.complete,0);assert.ok(f.lock);});
+
+// Synthetic credentials only. No real network or provider account.
+const custom={mode:'custom',username:'FixtureViewer2026',password:'FixturePassword6382'};
+test('public custom-choice gate is preview fixture only',async()=>{const f=fixture();f.env.VERCEL_ENV='production';assert.equal((await f.publicStart(custom)).state,'locked');assert.equal(f.c.auth,0);assert.equal(f.c.create,0);});
+test('private pilot and previous fixture reject custom payloads rather than ignoring them',async()=>{const f=fixture();assert.equal((await f.start({accessToken:token,credentialChoice:custom})).state,'invalid_credentials');assert.equal(f.c.snapshot,0);});
+test('custom username preserves case; policy rejects unsafe or reserved inputs',()=>{assert.deepEqual(parseStreamingCredentialChoice(custom),{ok:true,choice:custom});for(const username of ['short','bad username','ksT_abcdef12','<script>123','üsername123','A'.repeat(33)])assert.equal(parseStreamingCredentialChoice({...custom,username}).ok,false);for(const password of ['short123','PasswordNoDigits','123456789012','bad-password1','a '.repeat(12),custom.username,'a1'.repeat(33)])assert.equal(parseStreamingCredentialChoice({...custom,password}).ok,false);assert.equal(parseStreamingCredentialChoice({...custom,unexpected:'x'}).ok,false);assert.equal(parseStreamingCredentialChoice({mode:'generated',password:custom.password}).ok,false);});
+test('invalid custom choices never reach admission or provider',async()=>{const f=fixture();const v=await f.publicStart({...custom,username:'bad'});assert.deepEqual(v,{state:'invalid_credentials',reason:'username_invalid'});assert.equal(f.c.admit,0);assert.equal(f.c.snapshot,0);assert.equal(f.c.create,0);});
+test('public fixture requires verified active-session identity and admission',async()=>{const f=fixture();delete f.user.sessionId;assert.equal((await f.publicStart(custom)).state,'verified_email_required');assert.equal(f.c.snapshot,0);f.user.sessionId=randomUUID();f.x.limit=true;assert.equal((await f.publicStart(custom)).state,'not_eligible_or_busy');assert.equal(f.c.snapshot,0);});
+test('personalized credentials reach verified provider unchanged; encrypted at rest and owner-only retrieval',async()=>{const f=fixture();const v=await f.publicStart(custom);assert.equal(v.state,'credentials_ready');assert.deepEqual(f.login,{username:custom.username,password:custom.password});const a=f.rows.get(f.user.id);assert.equal(JSON.stringify(a).includes(custom.password),false);assert.equal(JSON.stringify(a).includes(custom.username),false);assert.equal(JSON.stringify(v).includes(custom.password),false);assert.equal(JSON.stringify(v).includes(custom.username),false);assert.deepEqual((await f.publicRead(a.attemptId)).login,f.login);f.user.id=randomUUID();assert.equal((await f.publicRead(a.attemptId)).state,'unavailable');});
+test('repeat activation never changes chosen login or resends provisioning',async()=>{const f=fixture();assert.equal((await f.publicStart(custom)).state,'credentials_ready');assert.equal((await f.publicStart({mode:'generated'})).state,'credentials_ready');assert.equal(f.c.create,1);assert.equal(f.login.username,custom.username);});
+test('case variants of a reserved username are rejected without a second provider create',async()=>{const f=fixture();await f.publicStart(custom);f.user.id=randomUUID();f.user.sessionId=randomUUID();f.user.email='other@example.invalid';assert.equal((await f.publicStart({...custom,username:custom.username.toLowerCase()})).state,'not_eligible_or_busy');assert.equal(f.c.create,1);});
+test('optional generated credentials still work and preserve original format',async()=>{const f=fixture();assert.equal((await f.publicStart({mode:'generated'})).state,'credentials_ready');assert.equal(validStreamingLogin(f.login),true);const a=f.rows.get(f.user.id);assert.deepEqual((await f.publicRead(a.attemptId)).login,f.login);});
+test('existing generated credential reader stays backward-compatible',async()=>{const f=fixture();await check(f,'credentials_ready');const a=f.rows.get(f.user.id);assert.deepEqual((await createSelfServiceTrialCredentialReader(f.deps)({accessToken:token,attemptId:a.attemptId})).login,f.login);});
+test('uncertain provider collision or response never retries or exposes credentials',async()=>{const f=fixture();f.x.createLost=true;assert.equal((await f.publicStart(custom)).state,'reconciliation_required');assert.equal((await f.publicStart({...custom,username:'DifferentViewer'})).state,'reconciliation_required');assert.equal(f.c.create,1);assert.equal((await f.publicRead(f.rows.get(f.user.id).attemptId)).state,'unavailable');});

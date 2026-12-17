@@ -43,6 +43,7 @@ const pages = {
   FreeTrial: lazyRetry(() => import('./pages/FreeTrial')),
   TrialConnectedPreview: lazyRetry(() => import('./pages/TrialConnectedPreview')),
   TrialPilot: lazyRetry(() => import('./pages/TrialPilot')),
+  StreamingCredentialPreview: lazyRetry(() => import('./pages/StreamingCredentialPreview')),
   Login: lazyRetry(() => import('./pages/Login')),
   Register: lazyRetry(() => import('./pages/Register')),
   ResetPassword: lazyRetry(() => import('./pages/ResetPassword')),
@@ -174,6 +175,7 @@ function App() {
             <Route path="knowledge-base" element={<P.KnowledgeBase />} />
             <Route path="free-trial" element={import.meta.env.VITE_KS_TRIAL_PREVIEW==='1' ? <P.TrialConnectedPreview /> : <TrialAvailability />} />
             <Route path="trial-pilot" element={<P.TrialPilot />} />
+            {import.meta.env.VITE_KS_STREAMING_CREDENTIALS_PREVIEW==='1'&&<Route path="streaming-credentials-preview" element={<P.StreamingCredentialPreview />} />}
             <Route path="login" element={<P.Login />} />
             <Route path="register" element={<P.Register />} />
             <Route path="reset-password" element={<P.ResetPassword />} />
