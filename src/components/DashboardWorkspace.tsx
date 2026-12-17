@@ -1,5 +1,7 @@
 import { useCallback } from 'react';
 import { Link } from 'react-router-dom';
+import { Download } from 'lucide-react';
+import { apkPath } from '../lib/device-install-guides';
 import { supabase } from '../lib/supabase';
 import { loadAccountProfile, ProfileFailure } from '../lib/account-profile';
 import { readDashboardTickets, SupportFailure, type SupportScope } from '../lib/support-tickets';
@@ -18,10 +20,35 @@ export default function DashboardWorkspace({ accountId }: { accountId: string })
     catch (error) { throw new SupportFailure(error instanceof ProfileFailure && (error.code === 'missing' || error.code === 'changed') ? error.code : 'unavailable'); }
   }, [accountId]);
   const account = useSupportRead(accountId, load);
+  const loadActiveTrial = useCallback(async (scope: SupportScope) => {
+    const { data, error } = await supabase.auth.getSession();
+    if (error || !data.session || data.session.user.id !== accountId || !scope.isCurrent()) return false;
+    const response = await fetch('/api/ks-trial-pilot', {
+      method: 'POST', cache: 'no-store', signal: scope.signal,
+      headers: { Authorization: 'Bearer ' + data.session.access_token, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'status' }),
+    });
+    if (!response.ok || !scope.isCurrent()) return false;
+    const result = await response.json();
+    return scope.isCurrent() && result?.state === 'credentials_ready' &&
+      typeof result.expiresAt === 'string' && Date.parse(result.expiresAt) > Date.now();
+  }, [accountId]);
+  const trial = useSupportRead('trial-' + accountId, loadActiveTrial);
+  const activeTrial = trial.status === 'ready' && trial.value;
   const isAdmin = account.status === 'ready' && account.value.accountId === accountId && account.value.email.toLowerCase() === 'djudge47@gmail.com';
   return <>
     <header className="mb-6 flex flex-wrap items-center justify-between gap-4"><h1 className="text-2xl font-bold text-white sm:text-3xl">Dashboard</h1><Link to="/client/support/new" className="inline-flex min-h-12 items-center rounded-xl bg-primary px-4 font-semibold text-white">New Support Ticket</Link></header>
     {isAdmin && <AdminShortcuts />}
+    <section aria-labelledby="app-onboarding-heading" className="mb-8 rounded-2xl border border-amber-400/30 bg-dark-100 p-5 sm:p-7">
+      {activeTrial && <p className="mb-2 text-sm font-semibold text-emerald-300">Your free trial is active</p>}
+      <h2 id="app-onboarding-heading" className="text-xl font-bold text-white">Start watching on your device</h2>
+      <p className="mt-2 text-sm text-gray-300">Download Kristal Streams for Android, Fire TV or onn. If you already have the app, keep your current installation and add your streaming account.</p>
+      <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+        <a href={apkPath} download="KristalStreams.apk" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-amber-400 px-5 py-3 font-semibold text-black hover:bg-amber-300"><Download className="h-5 w-5" aria-hidden="true"/>Download Kristal Streams APK</a>
+        {activeTrial && <Link to="/trial-pilot" className="inline-flex min-h-12 items-center justify-center rounded-xl border border-amber-400 px-5 py-3 font-semibold text-amber-300">View trial streaming login</Link>}
+        <Link to="/support/devices" className="inline-flex min-h-12 items-center justify-center rounded-xl border border-gray-600 px-5 py-3 font-semibold text-white">Device setup guides</Link>
+      </div>
+    </section>
     <CustomerSetupStatus key={accountId} accountId={accountId} />
     <CustomerCrmService key={`crm-${accountId}`} accountId={accountId} />
     {liveCredentialDashboardEnabled&&<LiveLoginDiscovery key={'live-login-'+accountId} accountId={accountId}/>}
