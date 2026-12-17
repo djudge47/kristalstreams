@@ -8,7 +8,7 @@ const p='ks_trial_execution_private',g='ks_trial_execution_gateway';
 const q=(sql,args=[])=>db.query(sql,args);
 const scalar=async(sql,args=[])=>Object.values((await q(sql,args)).rows[0])[0];
 const count=async(name)=>Number(await scalar('select count(*) from '+name));
-const call=(name,...args)=>scalar('select '+p+'.'+name+'('+args.map((_,i)=>'$'+(i+1)+(typeof args[i]==='object'?'::jsonb':'')).join(',')+')',args);
+const call=(name,...args)=>scalar('select '+p+'.'+name+'('+args.map((_,i)=>'$'+(i+1)+(typeof args[i]==='object'?'::jsonb':'')).join(',')+')',args.map(a=>a!==null&&typeof a==='object'?JSON.stringify(a):a));
 const hash=x=>createHash('sha256').update(x).digest('hex');
 let passes=0;
 const pass=name=>{passes++;console.log('PASS '+name)};
@@ -44,7 +44,7 @@ try{
  const base=await read(new URL('ks-trial-fixture-baseline.sql',fixture));
  await db.exec(base.replace("do $$begin if current_database()<>'ks_trial_fixture' then raise exception 'fixture_database_required';end if;end$$;",""));
  await db.exec("alter table auth.users add column deleted_at timestamptz,add column banned_until timestamptz; create table auth.sessions(id uuid primary key,user_id uuid not null,not_after timestamptz);");
- const original=(await read(new URL('ks-trial-shared-reseller-guard.sql',fixture)))
+ const original=(await read(new URL('ks-trial-shared-reseller-guard.sql',fixture))).replace("do $begin if current_database()<>'ks_trial_fixture' then raise exception 'fixture_database_required';end if;end$;",'')
  .replaceAll(",'ks_trial_self_service_reseller_slots'","").replace(" or (tg_table_name<>'ks_trial_self_service_reseller_slots' and exists(select 1 from public.ks_trial_self_service_reseller_slots where reseller_id=new.reseller_id))","");
  await db.exec(original);
  await db.exec(await read(new URL('ks-trial-production-foundation.sql',dir)));
@@ -132,4 +132,4 @@ try{
  assert.equal(await count('public.ks_trial_self_service_reseller_slots'),0);
  pass('public admission rehearsal never creates a provider attempt, CRM account or email');
  console.log('PUBLIC TRIAL ADMISSION FIXTURE PASS '+passes+'/'+passes);
-}finally{await db.close()}
+}catch(e){console.error('PUBLIC TRIAL ADMISSION FIXTURE FAILED:',e.message, 'SQLSTATE:',e.code??'none');process.exitCode=1;}finally{await db.close()}
