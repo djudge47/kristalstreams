@@ -76,7 +76,7 @@ const Login: React.FC = () => {
             {notice && <div className="rounded-lg border border-green-500/40 bg-green-900/20 p-4 text-sm text-green-300">{notice}</div>}
             {error && <div className="rounded-lg border border-red-500/40 bg-red-900/20 p-4 text-sm text-red-300">{error}</div>}
             <button type="submit" disabled={loading} className="w-full btn-primary">{loading ? 'Signing in...' : 'Sign In'}</button>
-            <Link to="/forgot-password" className="inline-flex min-h-12 items-center text-sm text-primary hover:underline">Forgot your password?</Link>
+            <div className="flex flex-wrap items-center justify-between gap-2"><Link to="/forgot-password" className="inline-flex min-h-12 items-center text-sm text-primary hover:underline">Forgot your password?</Link><Link to="/verify-email" className="inline-flex min-h-12 items-center text-sm text-primary hover:underline">Resend verification email</Link></div>
             <p className="text-center text-sm text-gray-400">Don't have an account? <Link to="/register" className="text-primary hover:underline">Sign up here</Link></p>
           </form>
         </div>

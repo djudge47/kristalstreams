@@ -34,7 +34,7 @@ const Register: React.FC = () => {
       const { data, error: signUpError } = await supabase.auth.signUp({
         email: email.trim(),
         password,
-        options: { emailRedirectTo: `${window.location.origin}/login` },
+        options: { emailRedirectTo: 'https://www.kristalstream.com/login' },
       });
       if (signUpError) {
         setError('Account creation could not be completed. Check your details or try again later. If you already registered, sign in.');
@@ -72,6 +72,7 @@ const Register: React.FC = () => {
             </div>
             {error && <div className="rounded-lg border border-red-500/40 bg-red-900/20 p-4 text-sm text-red-300">{error}</div>}
             <button type="submit" disabled={loading} className="w-full btn-primary">{loading ? 'Creating account...' : 'Create Account'}</button>
+            <p className="text-center text-sm text-gray-400">Did not receive your confirmation? <Link to="/verify-email" className="text-primary hover:underline">Resend verification email</Link></p>
             <p className="text-center text-sm text-gray-400">Already have an account? <Link to="/login" className="text-primary hover:underline">Log in</Link></p>
           </form>
         </div>

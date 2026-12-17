@@ -45,6 +45,7 @@ const pages = {
   TrialPilot: lazyRetry(() => import('./pages/TrialPilot')),
   Login: lazyRetry(() => import('./pages/Login')),
   Register: lazyRetry(() => import('./pages/Register')),
+  VerifyEmail: lazyRetry(() => import('./pages/VerifyEmail')),
   ResetPassword: lazyRetry(() => import('./pages/ResetPassword')),
   ForgotPassword: lazyRetry(() => import('./pages/ForgotPassword')),
   Dashboard: lazyRetry(() => import('./pages/Dashboard')),
@@ -176,6 +177,7 @@ function App() {
             <Route path="trial-pilot" element={<P.TrialPilot />} />
             <Route path="login" element={<P.Login />} />
             <Route path="register" element={<P.Register />} />
+            <Route path="verify-email" element={<P.VerifyEmail />} />
             <Route path="reset-password" element={<P.ResetPassword />} />
             <Route path="forgot-password" element={<P.ForgotPassword />} />
             <Route path="dashboard" element={<P.Dashboard />} />
