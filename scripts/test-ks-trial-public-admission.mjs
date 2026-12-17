@@ -1,0 +1,135 @@
+// In-memory PGlite only; never opens a network database, provider or email API.
+import assert from 'node:assert/strict';
+import {randomUUID,createHash} from 'node:crypto';
+import {readFile} from 'node:fs/promises';
+import {PGlite} from '@electric-sql/pglite';
+const db=new PGlite();
+const p='ks_trial_execution_private',g='ks_trial_execution_gateway';
+const q=(sql,args=[])=>db.query(sql,args);
+const scalar=async(sql,args=[])=>Object.values((await q(sql,args)).rows[0])[0];
+const count=async(name)=>Number(await scalar('select count(*) from '+name));
+const call=(name,...args)=>scalar('select '+p+'.'+name+'('+args.map((_,i)=>'$'+(i+1)+(typeof args[i]==='object'?'::jsonb':'')).join(',')+')',args);
+const hash=x=>createHash('sha256').update(x).digest('hex');
+let passes=0;
+const pass=name=>{passes++;console.log('PASS '+name)};
+const dir=new URL('./',import.meta.url),fixture=new URL('../db-fixture/',dir);
+const read=(url)=>readFile(url,'utf8');
+async function user(email,confirmed=true){
+ const ownerId=randomUUID(),sessionId=randomUUID(),confirmedAt=new Date(Date.now()-1000).toISOString();
+ await q('insert into auth.users(id,email,email_confirmed_at) values($1,$2,$3)',[ownerId,email,confirmed?confirmedAt:null]);
+ await q('insert into profiles(id,email,full_name) values($1,$2,$3)',[ownerId,email,'Fixture']);
+ await q('insert into auth.sessions values($1,$2,now()+interval \'1 hour\')',[sessionId,ownerId]);
+ return {ownerId,sessionId,confirmedAt,email,emailHash:hash(email)};
+}
+const admit=i=>call('public_trial_admit',i);
+const reserve=(admission,i)=>call('public_trial_reserve',admission,i);
+const makePrior=async(pilot,actor)=>{
+ await db.exec('alter table '+p+'.control drop constraint ks_trial_foundation_locked');
+ await q('update '+p+".control set enabled=true,email_enabled=true,guard_revision='trial-gateway-v1',pilot_owner=$1,pilot_until=now()+interval '30 minutes',actor=$2,reseller_id='123'",[pilot.ownerId,actor.ownerId]);
+ const username='kst_'+randomUUID().replaceAll('-','').slice(0,24),attemptId=randomUUID(),dispatchAt=Date.now();
+ const draft={attemptId,ownerId:pilot.ownerId,emailHash:pilot.emailHash,usernameHash:hash(username),resellerId:'123',bouquetIds:[1,3],balanceBefore:'1000000',loginEnvelope:{v:1,iv:'a'.repeat(16),tag:'b'.repeat(22),ciphertext:'c'.repeat(50)},dispatchAt,packageId:'1',connections:1,hours:36,creditCostUnits:'0'};
+ assert.equal(await call('claim',draft,pilot),true);
+ assert.equal(await call('authorize_dispatch',attemptId,pilot),true);
+ const v={lineId:'1001',expiresAt:new Date(dispatchAt+36*3600000).toISOString(),connections:1};
+ assert.equal(await call('verified',attemptId,pilot,v),true);
+ assert.equal(await call('complete',attemptId,pilot,v,username),true);
+ const prep=await call('prepare_email',attemptId,pilot);assert.equal(prep.recipient,pilot.email);
+ assert.equal(await call('finish_email',attemptId,pilot,randomUUID()),true);
+ await db.exec('update '+p+'.control set pilot_until=statement_timestamp()');
+ return attemptId;
+};
+try{
+ // PGlite is an isolated memory DB. Only this synthetic fixture's native
+ // database-name guard is replaced; the production migration remains exact.
+ const base=await read(new URL('ks-trial-fixture-baseline.sql',fixture));
+ await db.exec(base.replace("do $$begin if current_database()<>'ks_trial_fixture' then raise exception 'fixture_database_required';end if;end$$;",""));
+ await db.exec("alter table auth.users add column deleted_at timestamptz,add column banned_until timestamptz; create table auth.sessions(id uuid primary key,user_id uuid not null,not_after timestamptz);");
+ const original=(await read(new URL('ks-trial-shared-reseller-guard.sql',fixture)))
+ .replaceAll(",'ks_trial_self_service_reseller_slots'","").replace(" or (tg_table_name<>'ks_trial_self_service_reseller_slots' and exists(select 1 from public.ks_trial_self_service_reseller_slots where reseller_id=new.reseller_id))","");
+ await db.exec(original);
+ await db.exec(await read(new URL('ks-trial-production-foundation.sql',dir)));
+ await db.exec(await read(new URL('ks-trial-production-gateway.sql',dir)));
+ const actor=await user('operator@example.invalid'),pilot=await user('Donald.Test+pilot@gmail.com'.toLowerCase());
+ const prior=await makePrior(pilot,actor);
+ await db.exec(await read(new URL('ks-trial-public-admission-foundation.sql',dir)));
+ assert.equal(await scalar('select '+p+'.guards_ready()'),true);
+ assert.equal((await call('read_login',pilot,prior)).state,'credentials_ready');
+ assert.equal(await count(p+'.attempts'),1);assert.equal(await count(p+'.outbox'),1);
+ const ordinary=await user('ordinary@example.invalid');
+ assert.equal(await admit(ordinary),null);assert.equal(await count(p+'.public_admissions'),0);
+ await assert.rejects(db.exec('update '+p+'.public_control set enabled=true'),/ks_trial_public_foundation_locked/);
+ pass('locked additive migration preserves existing pilot login, email, provider record and fences');
+ for(const role of ['anon','authenticated','service_role','ks_trial_execution_worker']){
+  for(const table of ['public_control','public_admissions'])assert.equal(await scalar('select has_table_privilege($1,$2,\'SELECT,INSERT,UPDATE,DELETE\')',[role,p+'.'+table]),false);
+  for(const signature of ['public_trial_admit(jsonb)','public_trial_reserve(uuid,jsonb)','public_trial_budget_used()'])assert.equal(await scalar('select has_function_privilege($1,$2,\'EXECUTE\')',[role,p+'.'+signature]),false);
+ }
+ assert.equal(await scalar('select count(*)::int from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname=$1 and c.relname in (\'public_control\',\'public_admissions\') and c.relrowsecurity',[p]),2);
+ assert.equal(await scalar('select has_function_privilege(\'ks_trial_execution_worker\',$1,\'EXECUTE\')',[g+'.invoke(text,jsonb,jsonb)']),true);
+ pass('no new worker, anon, authenticated or service-role access to admission controls');
+ const key=e=>call('canonical_trial_mailbox',e);
+ assert.equal(await key('D.o.n.a.l.d.Test+alias@googlemail.com'),'donaldtest@gmail.com');
+ assert.equal(await key('Donald.Test@gmail.com'),'donaldtest@gmail.com');
+ assert.equal(await key('person+one@organization.invalid'),'person+one@organization.invalid');
+ assert.equal(await key('bad'),null);assert.equal(await key('...+foo@gmail.com'),null);
+ pass('canonical mailbox checks Gmail aliases without rewriting other domains');
+ // Disposable fixture only. The real migration cannot enable itself.
+ await db.exec('alter table '+p+'.public_control drop constraint ks_trial_public_foundation_locked');
+ await q('update '+p+".public_control set enabled=true,email_enabled=true,starts_at=now()-interval '1 hour',ends_at=now()+interval '2 days',actor=$1,reseller_id='123'",[actor.ownerId]);
+ assert.equal(await admit(actor),null);
+ await db.exec('update '+p+".control set pilot_until=now()+interval '5 minutes'");
+ assert.equal(await admit(ordinary),null);
+ await db.exec('update '+p+'.control set pilot_until=statement_timestamp()');
+ pass('operator and overlapping private pilot cannot enter public admission');
+ assert.equal(await admit(await user('d.o.n.a.l.d.t.e.s.t+again@googlemail.com')),null);
+ const legacy=await user('historicaltrial@gmail.com');
+ await q('insert into ks_trial_requests(user_id,livemode,customer_email,expires_at) values($1,true,$2,now())',[legacy.ownerId,legacy.email]);
+ assert.equal(await admit(await user('historical.trial+new@googlemail.com')),null);
+ await q("insert into iptv_customers(external_id,username,email) values(1002,'paid_fixture','paidcustomer@gmail.com')");
+ assert.equal(await admit(await user('paid.customer+new@gmail.com')),null);
+ pass('blocks aliases of completed pilot, legacy trial and CRM customer');
+ assert.equal(await admit(await user('unconfirmed@example.invalid',false)),null);
+ const denied=await user('banned@example.invalid');
+ await q("update auth.users set banned_until=now()+interval '1 hour' where id=$1",[denied.ownerId]);assert.equal(await admit(denied),null);
+ const revoked=await user('revoked@example.invalid');
+ await q("update auth.sessions set not_after=now()-interval '1 second' where id=$1",[revoked.sessionId]);assert.equal(await admit(revoked),null);
+ assert.equal(await admit({...ordinary,sessionId:denied.sessionId}),null);
+ const paying=await user('pending-payment@example.invalid');
+ await q('insert into ks_live_checkout_requests values($1,true,null,$2)',[paying.ownerId,Math.floor(Date.now()/1000)+1800]);
+ assert.equal(await admit(paying),null);
+ pass('verified live session and absence of pending payment are required');
+ const a=await user('new.person@gmail.com'),alias=await user('newperson+again@googlemail.com');
+ const ticket=await admit(a);assert.ok(ticket);
+ assert.equal(await admit(a),null);assert.equal(await admit(alias),null);
+ assert.equal(await reserve(ticket,alias),false);
+ const secondSession=randomUUID();await q("insert into auth.sessions values($1,$2,now()+interval '1 hour')",[secondSession,a.ownerId]);
+ assert.equal(await reserve(ticket,{...a,sessionId:secondSession}),false);
+ pass('cooldown and exact session binding prevent duplicate admission/replay');
+ await q("update "+p+".public_admissions set issued_at=now()-interval '3 minutes' where admission_id=$1",[ticket]);
+ assert.equal(await reserve(ticket,a),false);
+ pass('unused admission expires after two minutes');
+ // Exercise independent rolling admission cap before reserving anything.
+ for(let i=0;i<7;i++) assert.ok(await admit(await user('budget-'+i+'@example.invalid')));
+ assert.equal(await count(p+'.public_admissions'),8);
+ assert.equal(await admit(await user('ninth@example.invalid')),null);
+ pass('rolling 24-hour admission budget rejects ninth request before provider lookup');
+ await db.exec("update "+p+".public_admissions set issued_at=now()-interval '25 hours'");
+ const fresh=await admit(a);assert.ok(fresh);
+ const b=await user('second@example.invalid'),c=await user('third@example.invalid');
+ const ticketB=await admit(b),ticketC=await admit(c);assert.ok(ticketB);assert.ok(ticketC);
+ assert.equal(await reserve(fresh,a),true);assert.equal(await reserve(fresh,a),false);
+ assert.equal(await admit(alias),null);
+ assert.equal(await reserve(ticketB,b),true);
+ // Completed pilot + two reserved public admissions = limit 3.
+ assert.equal(Number(await call('public_trial_budget_used')),3);
+ assert.equal(await reserve(ticketC,c),false);
+ assert.equal(await admit(await user('fourth@example.invalid')),null);
+ pass('combined pilot and public rolling limit 3; one-use admission and mailbox reservation');
+ await db.exec("update "+p+".public_control set ends_at=now()-interval '1 second'");
+ assert.equal(await admit(c),null);assert.equal(await reserve(ticketC,c),false);
+ assert.equal((await call('read_login',pilot,prior)).state,'credentials_ready');
+ pass('closing public admission preserves existing pilot credential access');
+ assert.equal(await count(p+'.attempts'),1);assert.equal(await count(p+'.outbox'),1);
+ assert.equal(await count('public.ks_trial_self_service_reseller_slots'),0);
+ pass('public admission rehearsal never creates a provider attempt, CRM account or email');
+ console.log('PUBLIC TRIAL ADMISSION FIXTURE PASS '+passes+'/'+passes);
+}finally{await db.close()}
