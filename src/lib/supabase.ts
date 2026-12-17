@@ -61,6 +61,24 @@ const isSlideMutation = (method: string, url: URL) => {
     /^eq\.[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(url.searchParams.get('id') || '');
 };
 
+// Allow only a signup-confirmation resend to the official website callback.
+const isSignupVerificationResend = async (request: Request, url: URL) => {
+  if (request.method !== 'POST' || url.pathname !== '/auth/v1/resend') return false;
+  const allowedParams = new Set(['redirect_to']);
+  if (Array.from(url.searchParams.keys()).some(key => !allowedParams.has(key))) return false;
+  if (url.searchParams.getAll('redirect_to').length !== 1) return false;
+  try {
+    const callback = new URL(url.searchParams.get('redirect_to') || '');
+    if (callback.origin !== 'https://www.kristalstream.com' || callback.pathname !== '/login' || callback.hash || callback.username || callback.password) return false;
+    // Supabase PKCE can append a flow ID to the callback.
+    if (Array.from(callback.searchParams.keys()).some(key => key !== 'sb_flow_id')) return false;
+    const body = await request.clone().json();
+    return body?.type === 'signup' && typeof body.email === 'string' && body.email.length <= 254 &&
+      /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.email) &&
+      Object.keys(body).every(key => ['email','type','gotrue_meta_security','code_challenge','code_challenge_method'].includes(key));
+  } catch { return false; }
+};
+
 const recoveryFetch: typeof fetch = async (input, init) => {
   const request = new Request(input, init);
   const url = new URL(request.url);
@@ -69,7 +87,8 @@ const recoveryFetch: typeof fetch = async (input, init) => {
     (url.pathname === '/auth/v1/user' && method === 'GET') ||
     (url.pathname === '/auth/v1/logout' && method === 'POST') ||
     (['/auth/v1/signup','/auth/v1/recover'].includes(url.pathname) && method === 'POST') ||
-    (url.pathname === '/auth/v1/user' && method === 'PUT' && await isWebsitePasswordUpdate(request));
+    (url.pathname === '/auth/v1/user' && method === 'PUT' && await isWebsitePasswordUpdate(request)) ||
+    await isSignupVerificationResend(request, url);
   const allowedRead = url.pathname.startsWith('/rest/v1/') && !url.pathname.startsWith('/rest/v1/rpc/') && ['GET','HEAD'].includes(method);
   if (url.origin !== 'https://jvmaliylbifeboxavrox.supabase.co' || !(allowedAuth || allowedRead || isSlideMutation(method, url) || (url.pathname === '/functions/v1/recovery-support-notifications' && method === 'POST') || (url.pathname === '/functions/v1/resend-email' && ['GET','POST'].includes(method)) || await isRecoverySupportInsert(request,url) || await isRecoveryProfileInsert(request,url) || await isRecoveryCustomerPatch(request,url))) {
     return new Response(JSON.stringify({message:'Unavailable in restricted recovery Preview'}), {status:403,headers:{'Content-Type':'application/json'}});
