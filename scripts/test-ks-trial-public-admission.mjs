@@ -273,6 +273,84 @@ try{
  pass('one named activation only; changing owner cannot reopen after a committed reservation; closing preserves login and email');
  for(const role of ['anon','authenticated','service_role','ks_trial_execution_worker'])assert.equal(await scalar('select has_function_privilege($1,$2,\'EXECUTE\')',[role,p+'.named_test_window_open()']),false);
  pass('named test control and helper remain private');
+ // Complete the fixture's named notification before moving to the public release.
+ assert.equal(await call('finish_email',attemptId,selected,randomUUID()),true);
+ await db.exec(await read(new URL('ks-trial-public-capped-rollout.sql',dir)));
+ assert.equal(await call('public_capped_window_open'),false);
+ assert.equal(await call('named_test_window_open'),false);
+ assert.equal(await admit(outsider),null);
+ assert.equal((await call('public_read_login',selected,attemptId)).state,'credentials_ready');
+ assert.equal((await call('read_login',pilot,prior)).state,'credentials_ready');
+ assert.equal(await count(p+'.attempts'),2);assert.equal(await count(p+'.outbox'),2);
+ await assert.rejects(db.exec('update '+p+'.public_control set enabled=true'),/ks_trial_public_capped_control/);
+ for(const role of ['anon','authenticated','service_role','ks_trial_execution_worker']){
+  assert.equal(await scalar('select has_function_privilege($1,$2,\'EXECUTE\')',[role,p+'.guard_public_rollout_transition()']),false);
+  assert.equal(await scalar('select has_function_privilege($1,$2,\'EXECUTE\')',[role,p+'.public_capped_window_open()']),false);
+  assert.equal(await scalar('select has_table_privilege($1,$2,\'INSERT,UPDATE,DELETE\')',[role,p+'.public_control']),false);
+ }
+ pass('public release migration remains locked and preserves both prior active logins and accepted email records');
+ await assert.rejects(db.exec("update "+p+".public_control set rollout_mode='public_capped',enabled=true,public_accepting=true,starts_at=statement_timestamp(),ends_at=statement_timestamp()+interval '8 days'"),/ks_trial_public_capped_control/);
+ await db.exec("update "+p+".public_control set rollout_mode='public_capped',enabled=true,public_accepting=true,starts_at=statement_timestamp(),ends_at=statement_timestamp()+interval '7 days'");
+ assert.equal(await call('public_capped_window_open'),true);
+ assert.equal(await call('named_test_window_open'),false);
+ assert.equal(await call('public_trial_window_open',outsider),true);
+ assert.equal(await admit(actor),null);
+ assert.equal(await admit(selected),null);
+ assert.equal(await admit(pilot),null);
+ assert.equal(await admit(await user('public-unconfirmed@example.invalid',false)),null);
+ assert.equal((await call('public_inspect',outsider)).state,'eligible');
+ await assert.rejects(db.exec("update "+p+".public_control set ends_at=ends_at+interval '1 minute'"),/public_rollout_cannot_restart_or_extend/);
+ await assert.rejects(db.exec("update "+p+".public_control set reseller_id='999'"),/public_rollout_identity_immutable/);
+ pass('one bounded public cutover admits verified new owners only, rejects operator, prior trials, unverified accounts and date extensions');
+ // Disposable synthetic-only time manipulation proves the total rollout cap
+ // independently of the rolling daily budget. Never touches a live database.
+ await db.exec('begin');
+ try{
+  await db.exec('alter table '+p+'.public_control disable trigger ks_trial_public_rollout_transition');
+  await db.exec("update "+p+".public_control set prepared_at=now()-interval '3 days',starts_at=now()-interval '2 days',ends_at=now()+interval '5 days'");
+  await db.exec('alter table '+p+'.public_control enable trigger ks_trial_public_rollout_transition');
+  for(let n=0;n<10;n++){
+   const synthetic=await user('rollout-cap-'+n+'@example.invalid');
+   await q("insert into "+p+".public_admissions(owner_id,mailbox_key,email_hash,confirmed_at,session_id,issued_at,reserved_at) values($1,$2,$3,$4,$5,now()-interval '25 hours',now()-interval '25 hours')",[synthetic.ownerId,hash('cap-mailbox-'+n),synthetic.emailHash,synthetic.confirmedAt,synthetic.sessionId]);
+  }
+  assert.equal(Number(await call('public_trial_budget_used')),2);
+  assert.equal(await admit(outsider),null);
+ }finally{await db.exec('rollback')}
+ pass('ten total public reservations block further admissions even when the daily trial budget has room');
+ await db.exec('begin');
+ try{
+  await db.exec('alter table '+p+'.public_control disable trigger ks_trial_public_rollout_transition');
+  await db.exec("update "+p+".public_control set ends_at=now()+interval '4 minutes'");
+  await db.exec('alter table '+p+'.public_control enable trigger ks_trial_public_rollout_transition');
+  assert.equal(await call('public_capped_window_open'),true);
+  assert.equal(await admit(outsider),null);
+ }finally{await db.exec('rollback')}
+ pass('new trial requests stop five minutes before the public window expires');
+ const ticketPublic=await admit(outsider);assert.ok(ticketPublic);
+ const publicUsername='PublicFixture2026',publicAttemptId=randomUUID(),publicDispatchAt=Date.now();
+ const pd={attemptId:publicAttemptId,ownerId:outsider.ownerId,emailHash:outsider.emailHash,usernameHash:hash(publicUsername),usernameKey:hash('ks-streaming-username/v1:'+publicUsername.toLowerCase()),resellerId:'123',bouquetIds:[1,3],balanceBefore:'1000000',loginEnvelope:{v:1,iv:'a'.repeat(16),tag:'b'.repeat(22),ciphertext:'c'.repeat(50)},dispatchAt:publicDispatchAt,packageId:'1',connections:1,hours:36,creditCostUnits:'0'};
+ assert.equal(await call('public_claim',pd,outsider,ticketPublic),true);
+ assert.equal(Number(await call('public_trial_budget_used')),3);
+ assert.equal(await admit(ordinary),null);
+ await assert.rejects(q('insert into ks_live_checkout_requests values($1,true,null,$2)',[outsider.ownerId,Math.floor(Date.now()/1000)+1800]),/trial_in_progress_checkout_requires_review/);
+ await db.exec('update '+p+'.public_control set public_accepting=false');
+ assert.equal(await admit(ordinary),null);
+ assert.equal(await call('public_capped_window_open'),true);
+ assert.equal(await call('public_authorize_dispatch',publicAttemptId,outsider),true);
+ const pv={lineId:'4567',expiresAt:new Date(publicDispatchAt+36*3600000).toISOString(),connections:1};
+ assert.equal(await call('verified',publicAttemptId,outsider,pv),true);
+ assert.equal(await call('public_complete',publicAttemptId,outsider,pv,publicUsername),true);
+ const pp=await call('public_prepare_email',publicAttemptId,outsider);assert.equal(pp.recipient,outsider.email);
+ assert.equal(await call('finish_email',publicAttemptId,outsider,randomUUID()),true);
+ await assert.rejects(db.exec('update '+p+'.public_control set public_accepting=true'),/public_rollout_cannot_restart_or_extend/);
+ await db.exec('update '+p+'.public_control set enabled=false');
+ assert.equal(await call('public_capped_window_open'),false);
+ await assert.rejects(db.exec('update '+p+'.public_control set enabled=true'),/public_rollout_cannot_restart_or_extend/);
+ assert.equal((await call('public_read_login',outsider,publicAttemptId)).state,'credentials_ready');
+ assert.equal((await call('public_read_login',selected,attemptId)).state,'credentials_ready');
+ assert.equal(await count(p+'.attempts'),3);assert.equal(await count(p+'.outbox'),3);
+ assert.equal(await count('public.ks_trial_self_service_reseller_slots'),0);
+ pass('daily cap includes two tests; paid checkout is fenced during a bound request; admission drain safely completes, sends receipt, and preserves all existing logins');
  console.log('PUBLIC TRIAL ADMISSION FIXTURE PASS '+passes+'/'+passes);
 }catch(e){console.error('PUBLIC TRIAL ADMISSION FIXTURE FAILED:',e.message, 'SQLSTATE:',e.code??'none');process.exitCode=1;}finally{await db.close()}
 
