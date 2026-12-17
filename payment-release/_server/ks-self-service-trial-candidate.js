@@ -12,7 +12,7 @@ function identity(user,key){
  if(!uuid(user?.id)||user.is_anonymous!==false||!Number.isFinite(Date.parse(user.email_confirmed_at))||typeof user.email!=='string')return null;
  const email=user.email.trim().toLowerCase();
  if(email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return null;
- return {ownerId:user.id,email,confirmedAt:user.email_confirmed_at,emailHash:createHmac('sha256',key).update('ks-trial-email-v1\0'+email).digest('hex')};
+ return {ownerId:user.id,email,confirmedAt:user.email_confirmed_at,emailHash:createHmac('sha256',key).update('ks-trial-email-v1\0'+email).digest('hex'),...(uuid(user.sessionId)?{sessionId:user.sessionId}:{})};
 }
 const aad=a=>Buffer.from(JSON.stringify(['ks-trial-login-v1',a.attemptId,a.ownerId,a.emailHash,a.resellerId]));
 function seal(key,a,login){const iv=randomBytes(12),c=createCipheriv('aes-256-gcm',key,iv);c.setAAD(aad(a));const ciphertext=Buffer.concat([c.update(JSON.stringify(login),'utf8'),c.final()]);return {v:1,iv:iv.toString('base64url'),tag:c.getAuthTag().toString('base64url'),ciphertext:ciphertext.toString('base64url')};}
@@ -28,8 +28,8 @@ function lineCheck(line,a,login,now){
  return {lineId:line.id,expiresAt:new Date(expiration).toISOString(),connections:1};
 }
 function owned(a,i){return a?.ownerId===i.ownerId&&a.emailHash===i.emailHash&&uuid(a.attemptId);}
-function status(a,now){
- if(isReady(a))return Date.parse(a.expiresAt)>now?state('credentials_ready',{expiresAt:a.expiresAt,connections:1}):state('trial_expired');
+function status(a,now,live=false){
+ if(isReady(a))return Date.parse(a.expiresAt)>now?state('credentials_ready',{expiresAt:a.expiresAt,connections:1,...(live?{attemptId:a.attemptId}:{})}):state('trial_expired');
  if(a?.state==='provider_verified')return state('completion_pending');
  if(a?.state==='dispatching'||a?.state==='reconciliation_required')return state('reconciliation_required');
  return state('unavailable');
@@ -40,8 +40,11 @@ function status(a,now){
 // `markVerified` MUST retain the claim and lock; `complete` must atomically
 // commit CRM, profile, owner login and outbox, then release shared dispatch lock.
 // `markUncertain` retains both dedup and shared lock; never automatically re-POST.
-export function createSelfServiceTrialCandidate({env={},auth,store,provider,emailKey,loginKey,expectedResellerId,now=Date.now}={}){
- const enabled=()=>env.VERCEL_ENV==='preview'&&env.KS_SELF_SERVICE_TRIAL_MODE==='fixture';
+const fixtureEnabled=env=>env.VERCEL_ENV==='preview'&&env.KS_SELF_SERVICE_TRIAL_MODE==='fixture';
+export const trialPilotEnabled=env=>env.VERCEL_ENV==='production'&&env.KS_SELF_SERVICE_TRIAL_ENABLED==='true'&&env.KS_TRIAL_PILOT_ONLY==='true';
+export function createSelfServiceTrialCandidate(options={}){return createTrialFlow(options,()=>fixtureEnabled(options.env||{}),false);}
+export function createSelfServiceTrialPilot(options={}){return createTrialFlow(options,()=>trialPilotEnabled(options.env||{}),true);}
+function createTrialFlow({auth,store,provider,emailKey,loginKey,expectedResellerId,now=Date.now}={},enabled,live){
  const keysOK=()=>Buffer.isBuffer(emailKey)&&Buffer.isBuffer(loginKey)&&emailKey.length===32&&loginKey.length===32&&!emailKey.equals(loginKey);
  const complete=async(a,i)=>{
   if(!enabled()||!owned(a,i)||a.state!=='provider_verified')return state('completion_pending');
@@ -49,7 +52,7 @@ export function createSelfServiceTrialCandidate({env={},auth,store,provider,emai
    const login=open(loginKey,a);const exact=lineCheck(await provider.line(a.lineId,login),a,login,now());
    if(exact.lineId!==a.lineId||exact.expiresAt!==a.expiresAt)throw Error('verified_line_changed');
    if(!enabled()||await store.complete(a.attemptId,i,exact,login.username)!==true)return state('completion_pending');
-   return status({...a,state:'credentials_ready'},now());
+   return status({...a,state:'credentials_ready'},now(),live);
   }catch{return state('completion_pending');}
  };
  return async function start({accessToken}={}){
@@ -57,11 +60,11 @@ export function createSelfServiceTrialCandidate({env={},auth,store,provider,emai
   if(typeof accessToken!=='string'||accessToken.length<8||accessToken.length>8192||/\s/.test(accessToken))return state('sign_in_required');
   let i,a;
   try{
-   i=identity(await auth.getUser(accessToken),emailKey);if(!i)return state('verified_email_required');
+   i=identity(await auth.getUser(accessToken),emailKey);if(!i||(live&&!uuid(i.sessionId)))return state('verified_email_required');
    const prior=await store.inspect(i);
    if(prior?.state==='existing'){
     if(!owned(prior.attempt,i))return state('not_eligible');
-    return prior.attempt.state==='provider_verified'?complete(prior.attempt,i):status(prior.attempt,now());
+    return prior.attempt.state==='provider_verified'?complete(prior.attempt,i):status(prior.attempt,now(),live);
    }
    if(prior?.state!=='eligible')return state('not_eligible');
    const r=review(await provider.snapshot(),expectedResellerId,now());
@@ -75,6 +78,7 @@ export function createSelfServiceTrialCandidate({env={},auth,store,provider,emai
     if(!enabled()||now()-a.dispatchAt>30000||now()<a.dispatchAt||await store.checkDispatch(a.attemptId,i)!==true)throw Error('dispatch_locked');
     const current=review(await provider.snapshot(),expectedResellerId,now());
     if(JSON.stringify(current)!==JSON.stringify(r)||!enabled()||now()-a.dispatchAt>30000||await store.checkDispatch(a.attemptId,i)!==true||!enabled())throw Error('dispatch_changed');
+    if(live&&(await store.authorizeDispatch(a.attemptId,i)!==true||!enabled()||now()-a.dispatchAt>30000))throw Error('dispatch_permit_denied');
     const created=lineCheck(await provider.create(r,login),a,login,now());
     const verified=lineCheck(await provider.line(created.lineId,login),a,login,now());
     if(verified.lineId!==created.lineId||verified.expiresAt!==created.expiresAt)throw Error('provider_result_changed');
@@ -89,11 +93,13 @@ export function createSelfServiceTrialCandidate({env={},auth,store,provider,emai
 
 // Fixture-only owner credential read. A future HTTP route must separately verify
 // the session, owner, recent authentication and response cache policy. No route here.
-export function createSelfServiceTrialCredentialReader({env={},auth,store,emailKey,loginKey,now=Date.now}={}){
+export function createSelfServiceTrialCredentialReader(options={}){return createTrialCredentialReader(options,()=>fixtureEnabled(options.env||{}),false);}
+export function createSelfServiceTrialPilotCredentialReader(options={}){return createTrialCredentialReader(options,()=>trialPilotEnabled(options.env||{}),true);}
+function createTrialCredentialReader({auth,store,emailKey,loginKey,now=Date.now}={},enabled,live){
  return async function read({accessToken,attemptId}={}){
-  if(env.VERCEL_ENV!=='preview'||env.KS_SELF_SERVICE_TRIAL_MODE!=='fixture'||!Buffer.isBuffer(emailKey)||!Buffer.isBuffer(loginKey)||emailKey.length!==32||loginKey.length!==32||emailKey.equals(loginKey)||!uuid(attemptId)||typeof accessToken!=='string'||accessToken.length<8||accessToken.length>8192||/\s/.test(accessToken))return state('locked');
+  if(!enabled()||!Buffer.isBuffer(emailKey)||!Buffer.isBuffer(loginKey)||emailKey.length!==32||loginKey.length!==32||emailKey.equals(loginKey)||!uuid(attemptId)||typeof accessToken!=='string'||accessToken.length<8||accessToken.length>8192||/\s/.test(accessToken))return state('locked');
   try{
-   const i=identity(await auth.getUser(accessToken),emailKey);if(!i)return state('verified_email_required');
+   const i=identity(await auth.getUser(accessToken),emailKey);if(!i||(live&&!uuid(i.sessionId)))return state('verified_email_required');
    const a=await store.readLogin(attemptId,i);if(!owned(a,i)||a.attemptId!==attemptId||a.state!=='credentials_ready'||!(Date.parse(a.expiresAt)>now()))return state('unavailable');
    const login=open(loginKey,a);if(createHash('sha256').update(login.username).digest('hex')!==a.usernameHash)return state('unavailable');
    return state('credentials_ready',{expiresAt:a.expiresAt,connections:1,login});

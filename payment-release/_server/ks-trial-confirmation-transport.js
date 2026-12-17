@@ -9,7 +9,7 @@ export function createTrialConfirmationTransport({env={},request=globalThis.fetc
   const {attemptId,recipient,expiresAt,firstAttemptAt,state}=record||{};
   const current=now(),exp=Date.parse(expiresAt),first=Date.parse(firstAttemptAt);
   if(state!=='prepared' || !UUID.test(attemptId||'') || typeof recipient!=='string'||recipient.length>254||!MAIL.test(recipient)||!Number.isFinite(exp)||exp<=current||exp>current+37*3600000||!Number.isFinite(first)||first>current||current-first>=23*3600000)throw Error('trial_email_invalid_or_expired');
-  const body={from:'Kristal Streams <noreply@kristalstream.com>',to:[recipient],subject:'Your Kristal Streams trial is ready',text:'Your 36-hour trial is ready. Sign in at https://www.kristalstream.com/dashboard for your streaming login and device setup instructions. Trial expires: '+new Date(exp).toISOString()+'.'};
+  const body={from:'Kristal Streams <noreply@kristalstream.com>',to:[recipient],subject:'Your Kristal Streams trial is ready',text:'Your 36-hour trial is ready. Sign in at https://www.kristalstream.com/trial-pilot for your streaming login and device setup instructions. Trial expires: '+new Date(exp).toISOString()+'.'};
   try {
    const res=await request('https://api.resend.com/emails',{method:'POST',redirect:'error',signal:AbortSignal.timeout(8000),headers:{Authorization:'Bearer '+env.KS_LIVE_RESEND_API_KEY,'Content-Type':'application/json','Idempotency-Key':'ks-trial-confirmation/v1/'+attemptId},body:JSON.stringify(body)});
    if(!res.ok)throw Error('pending');
