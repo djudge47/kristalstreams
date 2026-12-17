@@ -227,6 +227,52 @@ try{
  assert.equal(await count(p+'.attempts'),1);assert.equal(await count(p+'.outbox'),1);
  assert.equal(await count('public.ks_trial_self_service_reseller_slots'),0);
  pass('public admission rehearsal never creates a provider attempt, CRM account or email');
+ // Reconstitute the original locked state using disposable fixture records
+ // only, then install the exact new named test migration. No live data.
+ await db.exec('delete from '+p+'.public_admissions; update '+p+".public_control set enabled=false,email_enabled=false,starts_at=null,ends_at=null,actor=null,reseller_id=null; alter table "+p+".public_control add constraint ks_trial_public_foundation_locked check((not enabled and not email_enabled and starts_at is null and ends_at is null and actor is null and reseller_id is null) is true)");
+ await db.exec(await read(new URL('ks-trial-public-named-test-gate.sql',dir)));
+ assert.equal(await call('named_test_window_open'),false);
+ await assert.rejects(db.exec('update '+p+'.public_control set enabled=true'),/ks_trial_named_test_only/);
+ assert.equal(await admit(ordinary),null);
+ const selected=await user('isolated-test@example.invalid'),outsider=await user('outsider@example.invalid');
+ const emailKey=await call('named_test_email_key',selected.email);
+ const configure=async(i,emailKey)=>q('update '+p+".public_control set enabled=true,email_enabled=true,starts_at=now()-interval '1 minute',ends_at=now()+interval '20 minutes',actor=$1,reseller_id='123',test_owner=$2,test_email_key=$3,test_confirmed_at=$4",[actor.ownerId,i.ownerId,emailKey,i.confirmedAt]);
+ await configure(selected,emailKey);
+ assert.equal(await call('named_test_window_open'),true);
+ assert.equal(await admit(outsider),null);
+ assert.equal(await admit({...selected,email:outsider.email}),null);
+ assert.equal(await admit({...selected,confirmedAt:new Date(Date.now()-600000).toISOString()}),null);
+ assert.equal(await admit(actor),null);
+ await assert.rejects(db.exec("update "+p+".public_control set ends_at=now()+interval '31 minutes'"),/ks_trial_named_test_only/);
+ assert.equal(await call('public_trial_window_open',selected),true);
+ assert.equal(await call('public_trial_window_open',outsider),false);
+ pass('named test locks out everyone except exact verified identity, with a 30-minute maximum');
+ // Invalidated confirmation/session stops the selected identity.
+ await q("update auth.users set banned_until=now()+interval '1 hour' where id=$1",[selected.ownerId]);
+ assert.equal(await call('named_test_window_open'),false);assert.equal(await admit(selected),null);
+ await q("update auth.users set banned_until=null where id=$1",[selected.ownerId]);
+ const ticketNamed=await admit(selected);assert.ok(ticketNamed);
+ const username='NamedFixture2026',attemptId=randomUUID(),dispatchAt=Date.now(),nameKey=hash('ks-streaming-username/v1:'+username.toLowerCase());
+ const d={attemptId,ownerId:selected.ownerId,emailHash:selected.emailHash,usernameHash:hash(username),usernameKey:nameKey,resellerId:'123',bouquetIds:[1,3],balanceBefore:'1000000',loginEnvelope:{v:1,iv:'a'.repeat(16),tag:'b'.repeat(22),ciphertext:'c'.repeat(50)},dispatchAt,packageId:'1',connections:1,hours:36,creditCostUnits:'0'};
+ assert.equal(await call('public_claim',d,selected,ticketNamed),true);
+ assert.equal(await call('public_authorize_dispatch',attemptId,selected),true);
+ const ver={lineId:'1234',expiresAt:new Date(dispatchAt+36*3600000).toISOString(),connections:1};
+ assert.equal(await call('verified',attemptId,selected,ver),true);
+ assert.equal(await call('public_complete',attemptId,selected,ver,username),true);
+ assert.equal(await admit(selected),null);
+ assert.equal(await admit(outsider),null);
+ await configure(outsider,await call('named_test_email_key',outsider.email));
+ assert.equal(await call('named_test_window_open'),false);
+ assert.equal(await admit(outsider),null);
+ await configure(selected,emailKey);
+ await db.exec("update "+p+".public_control set enabled=false");
+ assert.equal(await admit(selected),null);assert.equal(await admit(outsider),null);
+ assert.equal((await call('public_read_login',selected,attemptId)).state,'credentials_ready');
+ assert.equal((await call('read_login',pilot,prior)).state,'credentials_ready');
+ assert.equal((await call('public_prepare_email',attemptId,selected)).recipient,selected.email);
+ pass('one named activation only; changing owner cannot reopen after a committed reservation; closing preserves login and email');
+ for(const role of ['anon','authenticated','service_role','ks_trial_execution_worker'])assert.equal(await scalar('select has_function_privilege($1,$2,\'EXECUTE\')',[role,p+'.named_test_window_open()']),false);
+ pass('named test control and helper remain private');
  console.log('PUBLIC TRIAL ADMISSION FIXTURE PASS '+passes+'/'+passes);
 }catch(e){console.error('PUBLIC TRIAL ADMISSION FIXTURE FAILED:',e.message, 'SQLSTATE:',e.code??'none');process.exitCode=1;}finally{await db.close()}
 
