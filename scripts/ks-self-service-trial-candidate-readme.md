@@ -29,3 +29,26 @@ node --test scripts/test-ks-self-service-trial-candidate.mjs
 6. With explicit approval of one limited live test, verify actual line creation, owner-only credentials, device login and CRM state, email delivery and zero credit usage. Reconcile any uncertain provider result before proceeding. Only then review production rollout and rollback, keeping the published APK, paid checkout and current customers intact.
 
 This branch does not activate the live trial button. Production remains on the approved website release.
+
+## Phase 2 — isolated native PostgreSQL integration (December 16, 2026)
+
+The database integration candidate is in `db-fixture/`. The three SQL scripts explicitly refuse any database except `ks_trial_fixture`; none is a Supabase migration. The PostgreSQL 15.14 rehearsal uses only fabricated accounts, a loopback-bound disposable database, and a simulated provider. No production DB changes, live emails, provider accounts, or paid credits were made. The local fixture adapter also refuses production mode, non-fixture database identity, or a role other than the fixture service role.
+
+The live metadata inspection identified an **existing** common reseller exclusion trigger on seven reservation tables (live paid provisioning, preview provisioning, setup review, CRM renewal, CRM live renewal, CRM order renewal, paid renewal send). `ks-trial-shared-reseller-guard.sql` rehearses adding the trial slot to the same advisory transaction lock and all seven checks, retaining a durable slot across provider timeouts. The candidate also rehearses an owner-level checkout fence because the live checkout reservation RPCs lock the request after insertion rather than locking the profile first. It fences new/bound checkout requests while a same-owner trial's provider outcome is unresolved; it does not suppress actual settled-payment receipt recording. A late paid receipt blocks trial completion for review. The legacy admin-only Preview trial prototype and all other operator/provider-write routes must still be individually verified against the common guard before enabling production trials.
+
+The durable fixture transaction persists an immutable owner/email dedup identity, encrypted login, username hash, provider expiry, and zero-credit trial evidence. Only after provider verification and final eligibility checks does one transaction insert CRM customer, owner portal link, legacy trial receipt, activity, profile activation, and one password-free email outbox row; it then releases the shared reservation. A separate fixture credential reader confirms server-verified auth identity, CRM/portal/profile/receipt binding, trial expiration, and decrypts only the matching owner's login. It is **not** an exposed endpoint. The outbox is not an email sender. The ledger's unique HMAC identity persists across auth deletion in ambiguous cases. The production design still needs retention policy, anti-abuse rules, stronger dedicated gateway grants, and reconciliation/expiry handling, including verified trial-to-paid conversion.
+
+### Verified tests
+
+- 44/44 orchestration simulation tests after introducing authenticated email confirmation binding, username hash, and credential-reader support.
+- 25/25 native PostgreSQL checks, including transactional rollback on a forced outbox constraint error, safe verified-line completion retry, all seven reseller reservation paths in both directions, pending payment/checkout exclusion, same-owner checkout race, concurrent signups, daily cap, duplicate email after auth identity removal, owner-only credential read and denied public grants. The paid checkout fence allows other users' checkout and requests following successful trial completion; the paid conversion itself is **not** validated.
+- Native test fixtures reproduce relevant table fields, constraints and the common reservation trigger, not the entire production schema, existing production triggers, production roles, actual provider, SMTP, or hosted runtime. SQL fixture schema must be reconciled with all current database permissions, constraints, triggers, and existing paid/renewal regression suites in an isolated Supabase environment before a production migration is considered.
+
+Rerun from a repository with `pg` installed and local PostgreSQL binaries available:
+
+```sh
+node --test scripts/test-ks-self-service-trial-candidate.mjs
+KS_TRIAL_PG_BIN=/path/to/postgres/bin bash scripts/run-ks-self-service-trial-native.sh
+```
+
+The native runner creates a fresh, password-protected loopback PostgreSQL instance, runs tests, then shuts down and removes only its own temporary cluster. No hosted dev database or commercial account is required. Next development step: implement the scoped provider/auth/runtime adapters, fully verify production-compatible database grants and all provider-write gates, wire the original trial form and dashboard in a protected preview, then test live activation only after explicit approval of one limited trial.

@@ -1,6 +1,6 @@
 // Fixture-only orchestration for self-service 36-hour trials. No network,
 // production store, HTTP route, scheduler or live provider adapter is wired.
-import {createCipheriv,createDecipheriv,createHmac,randomBytes,randomUUID} from 'node:crypto';
+import {createCipheriv,createDecipheriv,createHash,createHmac,randomBytes,randomUUID} from 'node:crypto';
 const HOUR=3600000;
 const uuid=s=>typeof s==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(s);
 const id=s=>typeof s==='string'&&/^[1-9]\d{0,14}$/.test(s);
@@ -12,7 +12,7 @@ function identity(user,key){
  if(!uuid(user?.id)||user.is_anonymous!==false||!Number.isFinite(Date.parse(user.email_confirmed_at))||typeof user.email!=='string')return null;
  const email=user.email.trim().toLowerCase();
  if(email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return null;
- return {ownerId:user.id,emailHash:createHmac('sha256',key).update('ks-trial-email-v1\0'+email).digest('hex')};
+ return {ownerId:user.id,email,confirmedAt:user.email_confirmed_at,emailHash:createHmac('sha256',key).update('ks-trial-email-v1\0'+email).digest('hex')};
 }
 const aad=a=>Buffer.from(JSON.stringify(['ks-trial-login-v1',a.attemptId,a.ownerId,a.emailHash,a.resellerId]));
 function seal(key,a,login){const iv=randomBytes(12),c=createCipheriv('aes-256-gcm',key,iv);c.setAAD(aad(a));const ciphertext=Buffer.concat([c.update(JSON.stringify(login),'utf8'),c.final()]);return {v:1,iv:iv.toString('base64url'),tag:c.getAuthTag().toString('base64url'),ciphertext:ciphertext.toString('base64url')};}
@@ -48,7 +48,7 @@ export function createSelfServiceTrialCandidate({env={},auth,store,provider,emai
   try{
    const login=open(loginKey,a);const exact=lineCheck(await provider.line(a.lineId,login),a,login,now());
    if(exact.lineId!==a.lineId||exact.expiresAt!==a.expiresAt)throw Error('verified_line_changed');
-   if(!enabled()||await store.complete(a.attemptId,i,exact)!==true)return state('completion_pending');
+   if(!enabled()||await store.complete(a.attemptId,i,exact,login.username)!==true)return state('completion_pending');
    return status({...a,state:'credentials_ready'},now());
   }catch{return state('completion_pending');}
  };
@@ -66,10 +66,10 @@ export function createSelfServiceTrialCandidate({env={},auth,store,provider,emai
    if(prior?.state!=='eligible')return state('not_eligible');
    const r=review(await provider.snapshot(),expectedResellerId,now());
    const login={username:'kst_'+randomBytes(12).toString('hex'),password:randomBytes(32).toString('base64url')};
-   a={...r,...i,attemptId:randomUUID(),dispatchAt:now()};a.loginEnvelope=seal(loginKey,a,login);
+   a={...r,ownerId:i.ownerId,emailHash:i.emailHash,usernameHash:createHash('sha256').update(login.username).digest('hex'),attemptId:randomUUID(),dispatchAt:now()};a.loginEnvelope=seal(loginKey,a,login);
    if(!enabled())return state('locked');
    // A failed/lost claim response never authorizes POST, even if DB committed.
-   let claimed;try{claimed=await store.claim(a);}catch{return state('reconciliation_required');}
+   let claimed;try{claimed=await store.claim(a,i);}catch{return state('reconciliation_required');}
    if(claimed!==true)return state('not_eligible_or_busy');
    try{
     if(!enabled()||now()-a.dispatchAt>30000||now()<a.dispatchAt||await store.checkDispatch(a.attemptId,i)!==true)throw Error('dispatch_locked');
@@ -83,6 +83,20 @@ export function createSelfServiceTrialCandidate({env={},auth,store,provider,emai
     if(await store.markVerified(a.attemptId,i,verified)!==true)throw Error('provider_result_not_saved');
     return complete({...a,...verified,state:'provider_verified'},i);
    }catch{try{await store.markUncertain(a.attemptId,i);}catch{/* durable claim stays locked */}return state('reconciliation_required');}
+  }catch{return state('unavailable');}
+ };
+}
+
+// Fixture-only owner credential read. A future HTTP route must separately verify
+// the session, owner, recent authentication and response cache policy. No route here.
+export function createSelfServiceTrialCredentialReader({env={},auth,store,emailKey,loginKey,now=Date.now}={}){
+ return async function read({accessToken,attemptId}={}){
+  if(env.VERCEL_ENV!=='preview'||env.KS_SELF_SERVICE_TRIAL_MODE!=='fixture'||!Buffer.isBuffer(emailKey)||!Buffer.isBuffer(loginKey)||emailKey.length!==32||loginKey.length!==32||emailKey.equals(loginKey)||!uuid(attemptId)||typeof accessToken!=='string'||accessToken.length<8||accessToken.length>8192||/\s/.test(accessToken))return state('locked');
+  try{
+   const i=identity(await auth.getUser(accessToken),emailKey);if(!i)return state('verified_email_required');
+   const a=await store.readLogin(attemptId,i);if(!owned(a,i)||a.attemptId!==attemptId||a.state!=='credentials_ready'||!(Date.parse(a.expiresAt)>now()))return state('unavailable');
+   const login=open(loginKey,a);if(createHash('sha256').update(login.username).digest('hex')!==a.usernameHash)return state('unavailable');
+   return state('credentials_ready',{expiresAt:a.expiresAt,connections:1,login});
   }catch{return state('unavailable');}
  };
 }
