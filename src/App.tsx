@@ -1,5 +1,6 @@
 import { lazy, Suspense, type ComponentType } from 'react';
-import { BrowserRouter as Router, Link, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter as Router, Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { suppressInstallPrompt } from '../_shared/ks-existing-customer-navigation.js';
 import InstallPrompt from './components/InstallPrompt';
 import Layout from './components/Layout';
 import NotFound from './pages/NotFound';
@@ -45,6 +46,7 @@ const pages = {
   TrialPilot: lazyRetry(() => import('./pages/TrialPilot')),
   TrialPublic: lazyRetry(() => import('./pages/TrialPublic')),
   StreamingCredentialPreview: lazyRetry(() => import('./pages/StreamingCredentialPreview')),
+  ExistingCustomers: lazyRetry(() => import('./pages/ExistingCustomers')),
   Login: lazyRetry(() => import('./pages/Login')),
   Register: lazyRetry(() => import('./pages/Register')),
   VerifyEmail: lazyRetry(() => import('./pages/VerifyEmail')),
@@ -146,6 +148,11 @@ const adminPages = {
 
 const LoadingFallback = () => <div className="flex min-h-screen items-center justify-center bg-gray-900 text-gray-300">Loading...</div>;
 
+function AccountAwareInstallPrompt() {
+  const { pathname, search } = useLocation();
+  return suppressInstallPrompt(pathname, search) ? null : <InstallPrompt />;
+}
+
 function App() {
   const P = pages;
   const S = supportPages;
@@ -154,7 +161,7 @@ function App() {
 
   return (
     <Router>
-      <InstallPrompt />
+      <AccountAwareInstallPrompt />
       <Suspense fallback={<LoadingFallback />}>
         <Routes>
           <Route path="/" element={<Layout />}>
@@ -178,6 +185,7 @@ function App() {
             <Route path="free-trial" element={import.meta.env.VITE_KS_TRIAL_PREVIEW==='1' ? <P.TrialConnectedPreview /> : import.meta.env.VITE_KS_PUBLIC_TRIAL_UI==='1' ? <P.TrialPublic /> : <TrialAvailability />} />
             <Route path="trial-pilot" element={<P.TrialPilot />} />
             {import.meta.env.VITE_KS_STREAMING_CREDENTIALS_PREVIEW==='1'&&<Route path="streaming-credentials-preview" element={<P.StreamingCredentialPreview />} />}
+            <Route path="existing-customers" element={<P.ExistingCustomers />} />
             <Route path="login" element={<P.Login />} />
             <Route path="register" element={<P.Register />} />
             <Route path="verify-email" element={<P.VerifyEmail />} />

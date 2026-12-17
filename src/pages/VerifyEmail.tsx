@@ -1,8 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
+import { clearTrialReturn } from '../lib/trialReturn';
+import { EXISTING_CUSTOMER_LOGIN_PATH, existingCustomerIntent, rememberExistingCustomerReturn } from '../../_shared/ks-existing-customer-navigation.js';
 import { hasSupabaseConfig, supabase } from '../lib/supabase';
 
 const VerifyEmail: React.FC = () => {
+  const {search} = useLocation();
+  const existingFlow=existingCustomerIntent(search);
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [cooldown, setCooldown] = useState(0);
@@ -27,6 +31,7 @@ const VerifyEmail: React.FC = () => {
     setLoading(true);
     setFeedback(null);
     setCooldown(60);
+    if(existingFlow)try{clearTrialReturn(window.localStorage);rememberExistingCustomerReturn(window.localStorage);}catch{/* optional navigation hint */}
     try {
       const { error } = await supabase.auth.resend({
         type: 'signup',
@@ -61,7 +66,7 @@ const VerifyEmail: React.FC = () => {
             </div>
             {feedback && <div role={feedback.error ? 'alert' : 'status'} className={feedback.error ? 'rounded-lg border border-red-500/40 bg-red-900/20 p-4 text-sm text-red-300' : 'rounded-lg border border-green-500/40 bg-green-900/20 p-4 text-sm text-green-300'}>{feedback.message}</div>}
             <button type="submit" disabled={loading || cooldown > 0} className="w-full btn-primary">{loading ? 'Sending request…' : cooldown > 0 ? `Try again in ${cooldown}s` : 'Resend verification email'}</button>
-            <p className="text-center text-sm text-gray-400"><Link to="/login" className="text-primary hover:underline">Back to sign in</Link></p>
+            <p className="text-center text-sm text-gray-400"><Link to={existingFlow ? EXISTING_CUSTOMER_LOGIN_PATH : "/login"} className="text-primary hover:underline">Back to sign in</Link></p>
           </form>
         </div>
       </div>

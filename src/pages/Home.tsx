@@ -2,6 +2,7 @@ import React, { lazy, Suspense, useEffect, useState } from 'react';
 import { ArrowUpRight, Trophy } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import Hero from '../components/Hero';
+import { EXISTING_CUSTOMERS_PATH } from '../../_shared/ks-existing-customer-navigation.js';
 
 const TrendingSlider = lazy(() => import('../components/TrendingSlider'));
 const Features = lazy(() => import('../components/Features'));
@@ -19,6 +20,12 @@ const Home: React.FC = () => {
   return (
     <>
       <Hero />
+      <section aria-labelledby="returning-customer-title" className="bg-black px-4 py-5 sm:px-6">
+        <div className="mx-auto flex max-w-6xl flex-col gap-4 rounded-2xl border border-gray-700 bg-dark-100 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+          <div><h2 id="returning-customer-title" className="text-xl font-bold text-white">Already a Kristal Streams customer?</h2><p className="mt-1 text-base text-gray-300">Connect your current subscription to the website. Keep your existing app and login.</p></div>
+          <Link to={EXISTING_CUSTOMERS_PATH} className="inline-flex min-h-14 shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3 text-base font-semibold text-white hover:bg-red-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Existing Customers <ArrowUpRight aria-hidden="true" className="h-5 w-5" /></Link>
+        </div>
+      </section>
       {showDeferred && (
         <Suspense fallback={<div className="h-20" />}>
           <TrendingSlider />

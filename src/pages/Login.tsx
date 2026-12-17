@@ -3,10 +3,13 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { hasSupabaseConfig, supabase } from '../lib/supabase';
 import {pendingTrialReturn,clearTrialReturn} from '../lib/trialReturn';
 import { loginDestination } from '../lib/loginDestination';
+import { EXISTING_CUSTOMERS_PATH, EXISTING_CUSTOMER_REGISTER_PATH, EXISTING_CUSTOMER_VERIFY_PATH, existingCustomerIntent, pendingExistingCustomerReturn, clearExistingCustomerReturn, loginContinuation } from '../../_shared/ks-existing-customer-navigation.js';
 
 const Login: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
+  const from = (location.state as { from?: unknown } | null)?.from;
+  const existingFlow = existingCustomerIntent(location.search, from);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -52,10 +55,14 @@ const Login: React.FC = () => {
         const created = await supabase.from('profiles').insert({id:owner.id,email:owner.email});
         if (created.error) { setError('Website profile could not be created. Please contact support.'); return; }
       }
-      const from=(location.state as { from?: unknown } | null)?.from;
-      let trialReturn=false;
-      if(import.meta.env.VITE_KS_PUBLIC_TRIAL_UI==='1')try{trialReturn=pendingTrialReturn(window.localStorage);clearTrialReturn(window.localStorage);}catch{/* optional navigation hint */}
-      navigate(loginDestination(from??(trialReturn?'/free-trial':undefined)), { replace: true });
+      let trialReturn=false, existingReturn=false;
+      try {
+        existingReturn=pendingExistingCustomerReturn(window.localStorage);
+        if(import.meta.env.VITE_KS_PUBLIC_TRIAL_UI==='1')trialReturn=pendingTrialReturn(window.localStorage);
+        clearExistingCustomerReturn(window.localStorage);
+        if(import.meta.env.VITE_KS_PUBLIC_TRIAL_UI==='1')clearTrialReturn(window.localStorage);
+      } catch { /* optional navigation hints */ }
+      navigate(loginDestination(loginContinuation(from,location.search,existingReturn,trialReturn)), { replace: true });
     } catch {
       setError('Could not connect to account sign-in. Check your connection and try again.');
     } finally {
@@ -66,9 +73,10 @@ const Login: React.FC = () => {
   return (
     <div className="min-h-screen py-12 container-padding">
       <div className="mx-auto max-w-md">
-        <h1 className="mb-6 text-3xl font-bold text-white">Welcome Back</h1>
+        <h1 className="mb-6 text-3xl font-bold text-white">{existingFlow ? "Sign in to your website account" : "Welcome Back"}</h1>
         <div className="rounded-xl border border-gray-800 bg-dark-100 p-8">
           <form onSubmit={handleSubmit} className="space-y-6">
+            {existingFlow && <p className="text-base leading-relaxed text-gray-300">Use your website email and password. After signing in, enter your existing streaming username to request your account link. No app download required.</p>}
             <div>
               <label htmlFor="email" className="mb-2 block text-sm font-medium text-gray-300">Email Address</label>
               <input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" className="w-full rounded-lg border border-gray-700 bg-dark-200 px-4 py-2 text-white focus:border-primary focus:outline-none" required />
@@ -80,8 +88,9 @@ const Login: React.FC = () => {
             {notice && <div className="rounded-lg border border-green-500/40 bg-green-900/20 p-4 text-sm text-green-300">{notice}</div>}
             {error && <div className="rounded-lg border border-red-500/40 bg-red-900/20 p-4 text-sm text-red-300">{error}</div>}
             <button type="submit" disabled={loading} className="w-full btn-primary">{loading ? 'Signing in...' : 'Sign In'}</button>
-            <div className="flex flex-wrap items-center justify-between gap-2"><Link to="/forgot-password" className="inline-flex min-h-12 items-center text-sm text-primary hover:underline">Forgot your password?</Link><Link to="/verify-email" className="inline-flex min-h-12 items-center text-sm text-primary hover:underline">Resend verification email</Link></div>
-            <p className="text-center text-sm text-gray-400">Don't have an account? <Link to="/register" state={(location.state as {from?:unknown}|null)?.from==='/free-trial'?{from:'/free-trial'}:undefined} className="text-primary hover:underline">Sign up here</Link></p>
+            <div className="flex flex-wrap items-center justify-between gap-2"><Link to="/forgot-password" className="inline-flex min-h-12 items-center text-sm text-primary hover:underline">Forgot your password?</Link><Link to={existingFlow ? EXISTING_CUSTOMER_VERIFY_PATH : "/verify-email"} className="inline-flex min-h-12 items-center text-sm text-primary hover:underline">Resend verification email</Link></div>
+            <p className="text-center text-sm text-gray-400">Don't have an account? <Link to={existingFlow ? EXISTING_CUSTOMER_REGISTER_PATH : "/register"} state={from==='/free-trial'?{from:'/free-trial'}:undefined} className="text-primary hover:underline">Sign up here</Link></p>
+            {!existingFlow && <Link to={EXISTING_CUSTOMERS_PATH} className="flex min-h-12 items-center justify-center rounded-xl border border-gray-600 px-4 text-center font-semibold text-white hover:border-primary">Existing streaming customer? Connect your service</Link>}
           </form>
         </div>
       </div>

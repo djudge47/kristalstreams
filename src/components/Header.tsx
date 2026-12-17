@@ -3,6 +3,7 @@ import { Menu, X, User, Home, ChevronDown, Facebook, Twitter, Instagram, Youtube
 import { Link, useNavigate } from 'react-router-dom';
 import type { User as AuthUser } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
+import { EXISTING_CUSTOMERS_PATH } from '../../_shared/ks-existing-customer-navigation.js';
 
 const Header: React.FC<{ inFlow?: boolean }> = memo(({ inFlow = false }) => {
   const [isOpen, setIsOpen] = useState(false);
@@ -73,6 +74,7 @@ const Header: React.FC<{ inFlow?: boolean }> = memo(({ inFlow = false }) => {
             <Link to="/pricing" className="text-gray-300 hover:text-white font-medium transition-colors duration-200">Pricing</Link>
             <Link to="/ppv" className="text-red-300 hover:text-white font-medium transition-colors duration-200 flex items-center"><Trophy size={18} aria-hidden="true" className="mr-1" />Sports &amp; PPV</Link>
             <Link to="/support" className="text-gray-300 hover:text-white font-medium transition-colors duration-200">Support</Link>
+            <Link to={EXISTING_CUSTOMERS_PATH} className="hidden 2xl:inline-flex items-center rounded-md border border-red-400/50 px-3 py-2 text-sm font-semibold text-white hover:border-red-300">Existing Customers</Link>
             <Link to="/download-app" className="text-gray-300 hover:text-white font-medium transition-colors duration-200 flex items-center"><Smartphone size={18} className="mr-1" />Get App</Link>
             <div className="hidden 2xl:block">{socialLinks}</div>
           </nav>
@@ -136,6 +138,7 @@ const Header: React.FC<{ inFlow?: boolean }> = memo(({ inFlow = false }) => {
               <Link to="/ppv" className="text-red-300 hover:text-white font-semibold transition-colors duration-200 min-h-12 px-4 py-3 rounded-xl bg-primary/10 hover:bg-primary/20 flex items-center" onClick={closeMenu}><Trophy size={18} className="mr-2" />Sports &amp; PPV</Link>
               <Link to="/pricing" className="text-gray-300 hover:text-white font-medium transition-colors duration-200 min-h-12 px-4 py-3 rounded-xl hover:bg-dark-100" onClick={closeMenu}>Pricing</Link>
               <Link to="/support" className="text-gray-300 hover:text-white font-medium transition-colors duration-200 min-h-12 px-4 py-3 rounded-xl hover:bg-dark-100" onClick={closeMenu}>Support</Link>
+              <Link to={EXISTING_CUSTOMERS_PATH} onClick={closeMenu} className="flex min-h-12 items-center rounded-xl border border-red-400/50 px-4 py-3 font-semibold text-white hover:border-red-300">Existing Customers</Link>
               <Link to="/download-app" className="text-gray-300 hover:text-white font-medium transition-colors duration-200 min-h-12 px-4 py-3 rounded-xl hover:bg-dark-100 flex items-center" onClick={closeMenu}><Smartphone size={18} className="mr-2" />Get App</Link>
               <Link to="/free-trial" className="bg-primary hover:bg-red-700 text-white px-4 py-3 rounded-xl min-h-12 font-semibold transition-colors duration-200 text-center" onClick={closeMenu}>Free Trial</Link>
 
