@@ -70,6 +70,7 @@ try{
  assert.equal(await scalar('select has_function_privilege(\'ks_trial_execution_worker\',$1,\'EXECUTE\')',[g+'.invoke(text,jsonb,jsonb)']),true);
  for(const role of ['anon','authenticated','service_role','ks_trial_execution_worker']){
   assert.equal(await scalar('select has_function_privilege($1,$2,\'EXECUTE\')',[role,g+'.public_invoke(text,jsonb,jsonb)']),role==='ks_trial_execution_worker');
+  assert.equal(await scalar('select has_function_privilege($1,$2,\'EXECUTE\')',[role,g+'.public_readiness()']),role==='ks_trial_execution_worker');
   for(const signature of ['public_claim(jsonb,jsonb,uuid)','public_complete(uuid,jsonb,jsonb,text)','public_authorize_dispatch(uuid,jsonb)','public_read_login(jsonb,uuid)'])assert.equal(await scalar('select has_function_privilege($1,$2,\'EXECUTE\')',[role,p+'.'+signature]),false);
  }
  await assert.rejects(q('select '+g+'.public_invoke($1,$2::jsonb)', ['inspect',JSON.stringify(ordinary)]),/trial_worker_required/);
@@ -228,3 +229,4 @@ try{
  pass('public admission rehearsal never creates a provider attempt, CRM account or email');
  console.log('PUBLIC TRIAL ADMISSION FIXTURE PASS '+passes+'/'+passes);
 }catch(e){console.error('PUBLIC TRIAL ADMISSION FIXTURE FAILED:',e.message, 'SQLSTATE:',e.code??'none');process.exitCode=1;}finally{await db.close()}
+

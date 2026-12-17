@@ -43,6 +43,7 @@ const pages = {
   FreeTrial: lazyRetry(() => import('./pages/FreeTrial')),
   TrialConnectedPreview: lazyRetry(() => import('./pages/TrialConnectedPreview')),
   TrialPilot: lazyRetry(() => import('./pages/TrialPilot')),
+  TrialPublic: lazyRetry(() => import('./pages/TrialPublic')),
   StreamingCredentialPreview: lazyRetry(() => import('./pages/StreamingCredentialPreview')),
   Login: lazyRetry(() => import('./pages/Login')),
   Register: lazyRetry(() => import('./pages/Register')),
@@ -173,7 +174,7 @@ function App() {
             <Route path="payment-success" element={checkoutReviewEnabled||paymentStatusUiEnabled?<P.LivePaymentReturn />:<PaymentUnavailable />} />
             <Route path="support" element={<P.Support />} />
             <Route path="knowledge-base" element={<P.KnowledgeBase />} />
-            <Route path="free-trial" element={import.meta.env.VITE_KS_TRIAL_PREVIEW==='1' ? <P.TrialConnectedPreview /> : <TrialAvailability />} />
+            <Route path="free-trial" element={import.meta.env.VITE_KS_TRIAL_PREVIEW==='1' ? <P.TrialConnectedPreview /> : import.meta.env.VITE_KS_PUBLIC_TRIAL_UI==='1' ? <P.TrialPublic /> : <TrialAvailability />} />
             <Route path="trial-pilot" element={<P.TrialPilot />} />
             {import.meta.env.VITE_KS_STREAMING_CREDENTIALS_PREVIEW==='1'&&<Route path="streaming-credentials-preview" element={<P.StreamingCredentialPreview />} />}
             <Route path="login" element={<P.Login />} />
@@ -286,3 +287,4 @@ export default App;
 function PaymentUnavailable(){return <main className="min-h-screen bg-dark-300 px-6 py-16 text-white"><section className="mx-auto max-w-xl rounded-xl border border-gray-700 p-8"><h1 className="text-2xl font-bold">Online payments temporarily unavailable</h1><p className="mt-4 text-gray-300">Existing streaming subscriptions are unchanged. For a new subscription, renewal, or help with a previous payment, please contact support. Do not submit another payment if you already paid.</p><a className="mt-6 inline-block rounded-lg bg-primary px-5 py-3 font-semibold" href="/support">Contact support</a><a className="mt-4 block underline" href="/login">Sign in to your website account</a></section></main>;}
 
 function TrialAvailability(){return <div className="min-h-screen bg-dark-300 px-6 py-16 text-white"><section className="mx-auto max-w-2xl rounded-xl border border-gray-700 bg-dark-100 p-8"><h1 className="text-3xl font-bold">Free trial availability</h1><p className="mt-4 leading-relaxed text-gray-300">Automatic online trial activation is currently unavailable. Contact Kristal Streams support to confirm whether a trial is available for your device. No payment or account change is made on this page.</p><div className="mt-6 flex flex-wrap gap-3"><Link to="/support#contact-section" className="rounded-lg bg-primary px-5 py-3 font-semibold">Ask support about a trial</Link><Link to="/pricing" className="rounded-lg border border-gray-600 px-5 py-3 font-semibold">View plans</Link><Link to="/support/devices" className="rounded-lg border border-gray-600 px-5 py-3 font-semibold">Device setup guides</Link></div></section></div>;}
+

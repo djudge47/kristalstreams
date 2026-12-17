@@ -109,7 +109,7 @@ begin
  select * into p from public.profiles where id=(i->>'ownerId')::uuid for update;
  if not found then return false;end if;
  select * into a from ks_trial_execution_private.attempts where attempt_id=p_attempt for update;
- if not found or a.state<>'provider_verified' or not ks_trial_execution_private.bound(a,i) or not ks_trial_execution_private.public_attempt_eligible(p_attempt,i) or a.expires_at<=clock_timestamp() or a.line_id is distinct from v->>'lineId' or a.expires_at is distinct from (v->>'expiresAt')::timestamptz or v->>'connections' is distinct from '1' or p_username is null or not (p_username ~ '^kst_[a-f0-9]{24}$' or (p_username ~ '^[A-Za-z0-9_]{8,32}$' and lower(p_username) not like 'kst\_%' escape '\')) or not exists(select 1 from ks_trial_execution_private.public_admissions t where t.attempt_id=p_attempt and t.username_key=encode(sha256(convert_to('ks-streaming-username/v1:'||lower(p_username),'UTF8')),'hex')) or encode(sha256(convert_to(p_username,'UTF8')),'hex') is distinct from a.username_hash then return false;end if;
+ if not found or a.state<>'provider_verified' or not ks_trial_execution_private.bound(a,i) or not ks_trial_execution_private.public_attempt_eligible(p_attempt,i) or a.expires_at<=clock_timestamp() or a.line_id is distinct from v->>'lineId' or a.expires_at is distinct from (v->>'expiresAt')::timestamptz or v->>'connections' is distinct from '1' or p_username is null or not (p_username ~ '^kst_[a-f0-9]{24}$' or (p_username ~ '^[A-Za-z0-9][A-Za-z0-9_]{7,31}$' and lower(p_username) not like 'kst\_%' escape '\')) or not exists(select 1 from ks_trial_execution_private.public_admissions t where t.attempt_id=p_attempt and t.username_key=encode(sha256(convert_to('ks-streaming-username/v1:'||lower(p_username),'UTF8')),'hex')) or encode(sha256(convert_to(p_username,'UTF8')),'hex') is distinct from a.username_hash then return false;end if;
  select * into ctl from ks_trial_execution_private.public_control where singleton for share;
  if not ks_trial_execution_private.public_trial_window_open(i) or not ctl.enabled or ctl.actor is null or ctl.reseller_id is distinct from a.reseller_id or not exists(select 1 from auth.users where id=ctl.actor and is_anonymous=false and email_confirmed_at is not null) then return false;end if;
  perform 1 from public.ks_trial_self_service_reseller_slots where attempt_id=p_attempt and reseller_id=a.reseller_id;
@@ -197,6 +197,7 @@ begin
  when 'uncertain' then return to_jsonb(ks_trial_execution_private.uncertain(a,i));
  when 'complete' then return to_jsonb(ks_trial_execution_private.public_complete(a,i,p->'verification',p->>'username'));
  when 'read_login' then return ks_trial_execution_private.public_read_login(i,a);
+ when 'notification_status' then return (select to_jsonb(case when o.sent_at is not null then 'accepted' else 'pending' end) from ks_trial_execution_private.outbox o where o.attempt_id=a and o.owner_id=(i->>'ownerId')::uuid and o.recipient=i->>'email' and ks_trial_execution_private.public_read_login(i,a) is not null);
  when 'prepare_email' then return ks_trial_execution_private.public_prepare_email(a,i);
  when 'finish_email' then return to_jsonb(ks_trial_execution_private.finish_email(a,i,(p->>'messageId')::uuid));
  else raise exception 'unknown_trial_operation';
@@ -205,4 +206,19 @@ end$$;
 revoke all on all functions in schema ks_trial_execution_private from public,anon,authenticated,service_role,ks_trial_execution_worker;
 revoke all on function ks_trial_execution_gateway.public_invoke(text,jsonb,jsonb) from public,anon,authenticated,service_role,ks_trial_execution_worker;
 grant execute on function ks_trial_execution_gateway.public_invoke(text,jsonb,jsonb) to ks_trial_execution_worker;
+-- Readiness reports no customer records or account identifiers.
+create function ks_trial_execution_gateway.public_readiness() returns jsonb
+language plpgsql stable security definer set search_path='' as $$
+declare c ks_trial_execution_private.public_control%rowtype; opened boolean;
+begin
+ if session_user<>'ks_trial_execution_worker' then raise exception 'trial_worker_required' using errcode='42501';end if;
+ select * into c from ks_trial_execution_private.public_control where singleton;
+ -- No customer is authorized by readiness. Actual per-account operations
+ -- still verify session, identity, window, reservations and provider fences.
+ opened:=coalesce(ks_trial_execution_private.public_trial_window_open(jsonb_build_object('ownerId','00000000-0000-0000-0000-000000000000')),false);
+ return jsonb_build_object('controlPresent',c.singleton is true,'guardInstalled',ks_trial_execution_private.guards_ready(),'activationEnabled',opened,'emailEnabled',coalesce(c.email_enabled,false));
+end$$;
+revoke all on function ks_trial_execution_gateway.public_readiness() from public,anon,authenticated,service_role,ks_trial_execution_worker;
+grant execute on function ks_trial_execution_gateway.public_readiness() to ks_trial_execution_worker;
 commit;
+
