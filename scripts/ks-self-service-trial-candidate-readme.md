@@ -62,3 +62,10 @@ The original `/free-trial` entry now shows `TrialConnectedPreview` only when the
 - Preview signup, sample email verification, activation and sample dashboard offer a full rehearsal, with optional interrupted-provider/duplicate/completion/email-pending scenarios. Real email key remains production-only; no secrets are copied. A live sender, real Supabase session/account creation, durable production schema/gateway, provider write adapter, trial conversion, and public activation still require controlled integration and verification.
 
 Tests: 19/19 preview tests, 44/44 orchestration tests, 25/25 previously verified native PostgreSQL tests. Build admission adds both fixture suites, and the exact API allowlist regression test checks that the new routes cannot be accessed with suffixes. Hosted preview verification is separate from local tests.
+
+### Locked production foundation — 2026-12-16
+- Production Supabase migration `ks_trial_locked_foundation` applied successfully. Source: `scripts/ks-trial-production-foundation.sql`. Do not reapply to the same database.
+- Four new RLS-enabled tables (including one ungranted public reservation table); execution role cannot log in or read/write them. Worker gateway exposes only locked readiness. No public/client/service role access. Both activation and email are constrained off; no pilot owner, guard revision or reseller assigned.
+- Native disposable PostgreSQL validation: 35/35. Read-only production postcheck: four RLS tables, zero unexpected grants, zero trial attempts/outbox/reservations; original public trigger and shared guard fingerprints unchanged.
+- Trial email transport candidate: 14/14 isolated tests using injected mocked requests. Not imported into a hosted route or enabled; no real email has been sent. Resend API acceptance is not inbox delivery evidence.
+- Next: independently gated transactional worker/gateway, shared guard and authenticated session checks, controlled pilot using a new verified owner, actual zero-credit 36-hour provider activation, verified CRM record and real inbox confirmation. Do not enable public trial until all pass. Preserve paid checkout and customer records.
