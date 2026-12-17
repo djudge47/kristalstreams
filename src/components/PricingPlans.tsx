@@ -2,6 +2,8 @@ import { ArrowRight, Check } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { planPresentation, pricingThemes } from '../lib/pricingPresentation';
 
+import {RENEW_SERVICE_PATH,UPGRADE_TRIAL_PATH} from '../../_shared/ks-service-order-request.js';
+
 const features = [
   '21,000+ Channels',
   'Movies & Series',
@@ -68,6 +70,7 @@ export default function PricingPlans() {
             );
           })}
         </div>
+        <div className="mt-8 rounded-xl border border-amber-400/25 bg-black/60 p-5 text-center"><h3 className="font-semibold text-white">Already have Kristal Streams?</h3><p className="mt-2 text-sm text-gray-300">Request a renewal or trial upgrade to keep your existing login. Support reviews eligibility before payment.</p><div className="mt-4 flex flex-wrap justify-center gap-3"><Link to={RENEW_SERVICE_PATH} className="inline-flex min-h-12 items-center rounded-xl border border-amber-400/50 px-4 text-sm font-semibold text-amber-300">Request service renewal</Link><Link to={UPGRADE_TRIAL_PATH} className="inline-flex min-h-12 items-center rounded-xl border border-amber-400/50 px-4 text-sm font-semibold text-amber-300">Request trial upgrade</Link></div></div>
         <p className="mt-6 text-center text-xs text-gray-400">Savings compared with paying monthly for the same number of streaming connections.</p>
       </div>
     </section>

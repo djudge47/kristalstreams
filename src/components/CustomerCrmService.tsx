@@ -5,6 +5,8 @@ import {readCustomerCrm,savedServiceLabel,type CustomerCrmSnapshot,type PaymentC
 import {paymentMethodLabel} from '../../_shared/ks-crm-renewal-payment.js';
 import {EXISTING_SERVICE_LINK_PATH} from '../../_shared/ks-existing-service-link.js';
 
+import {RENEW_SERVICE_PATH,UPGRADE_TRIAL_PATH} from '../../_shared/ks-service-order-request.js';
+
 const date=(value:string|null)=>value?new Date(value).toLocaleString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'}):'Not recorded';
 const money=(cents:number)=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(cents/100);
 
@@ -67,6 +69,7 @@ export default function CustomerCrmService({accountId,onServiceStateChange,view=
           <dl className="mt-5 grid gap-4 text-sm sm:grid-cols-3"><div><dt className="text-gray-400">Package</dt><dd className="mt-1 break-words text-white">{service.packageName||'Contact support'}</dd></div><div><dt className="text-gray-400">Connections allowed</dt><dd className="mt-1 text-white">{service.connections}</dd></div><div><dt className="text-gray-400">Saved service expiration</dt><dd className="mt-1 text-white">{date(service.expiresAt)}</dd></div></dl>
           <p className="mt-4 text-xs text-gray-500">Service record updated {date(service.updatedAt)}.</p>
           {!connectionsOnly&&<>
+          <div className="mt-4 flex flex-wrap items-center gap-2"><Link to={/^trial\b/i.test(service.packageName?.trim()||'')?UPGRADE_TRIAL_PATH:RENEW_SERVICE_PATH} className="inline-flex min-h-11 items-center rounded-xl border border-amber-400/40 px-4 text-sm font-semibold text-amber-300">{/^trial\b/i.test(service.packageName?.trim()||'')?'Request trial upgrade':'Request service renewal'}</Link><span className="text-xs text-gray-400">Keep your current login · Support review before payment</span></div>
           <h4 className="mt-6 border-t border-gray-700 pt-5 font-semibold text-white">Payment history</h4>
           {service.legacyPaid&&<p className="mt-2 text-sm text-cyan-200">Your earlier service term was confirmed as paid under old pricing. Only recorded amounts and received dates are listed below.</p>}
           <div className="mt-3 space-y-3">{snapshot.payments.filter(p=>p.customerId===service.customerId).map(payment=><div key={payment.id} className="rounded-xl border border-gray-700 p-4">

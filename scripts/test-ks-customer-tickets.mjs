@@ -159,4 +159,32 @@ try {
   for(const status of ['loading','unavailable','signed_out','unconfirmed','ready']){reset();globalThis.__newTicketLocation=linkLocation;globalThis.__ticketAccount={status,accountId:status==='ready'?accountId:null,retry(){}};tree=render(Creation.default);assert.equal(tree.type===Form,status==='ready');if(status==='ready')assert.equal(tree.key,accountId+':link-service');else if(status==='signed_out'){assert(nodes(tree).some(n=>n.props.to==='/login'&&n.props.state?.from==='/client/support/new?request=link-service'));assert(nodes(tree).some(n=>n.props.to==='/register'));}assert.equal(requests.length,0);}
   console.log('PASS: existing-service requests are verified-owner support tickets only, capture only a valid username, deny stale-account and invalid input, preserve login return, and never duplicate uncertain writes.');
 
+  // Actual service renewal/upgrade form, verified ticket creation, all published prices.
+  const {serviceOrderKind,serviceOrderTicket} = await import('../_shared/ks-service-order-request.js');
+  const {retailPlans}=await import('../_shared/ks-retail-pricing.js');
+  for(const kind of ['renew-service','upgrade-trial']) {
+    const loc={search:'?request='+kind,state:null};
+    assert.equal(serviceOrderKind(loc.search),kind);
+    for(const plan of Object.values(retailPlans))for(const count of [1,2,3,4,5]){
+      const result=serviceOrderTicket(kind,'Fictional_User',plan.months,count);
+      assert.match(result.description,new RegExp('\\$'+(plan.prices[count-1]/100).toFixed(2).replace('.','\\.')));
+      assert.match(result.description,/not proof of ownership, payment/);
+      assert.equal(result.category,'Billing');
+    }
+    for(const params of [['',1,1],['user:secret',1,1],['Fictional_User',24,1],['Fictional_User',1,6],['Fictional_User','1',1]])assert.equal(serviceOrderTicket(kind,...params),null);
+    const fillOrder=(username='Fictional_User',term='6',count='3')=>{
+      globalThis.__newTicketLocation=loc;let t=render(Form);
+      for(const [field,value] of [['existing-streaming-username',username],['service-order-term',term],['service-order-connections',count]]){
+        nodes(t).find(n=>n.props.id===field).props.onChange({target:{value}});t=render(Form);
+      }return t;
+    };
+    reset();globalThis.__newTicketLocation=loc;tree=render(Form);assert.match(html(tree),/Online payments for renewals and trial upgrades are not available yet/);assert.equal(nodes(tree).filter(n=>n.type==='input').length,1);assert.equal(nodes(tree).filter(n=>n.type==='textarea').length,0);await submit(tree);assert.equal(requests.length,0);
+    reset();tree=fillOrder();assert.match(html(tree),/150\.00/);mode='writePending';submit(tree);submit(tree);await drain();assert.equal(requests.length,1);assert.equal(requests[0].body.user_id,accountId);assert.equal(requests[0].body.subject,kind==='upgrade-trial'?'Trial upgrade request':'Existing service renewal request');assert.match(requests[0].body.description,/Gold · 6 months · 3 connections/);assert.match(requests[0].body.description,/No payment has been made/);release();await drain();assert.deepEqual(navigations,[['/client/support',{replace:true}]]);
+    reset();tree=fillOrder();auth=async()=>verified(user({id:other}));await submit(tree);assert.equal(requests.length,0);
+    reset();tree=fillOrder();mode='lost';await submit(tree);tree=render(Form);assert.match(html(tree),/may already have been created/);assert.equal(button(tree,'Send plan request').props.disabled,true);await submit(tree);assert.equal(requests.length,1);
+    for(const status of ['signed_out','unconfirmed','ready']){reset();globalThis.__newTicketLocation=loc;globalThis.__ticketAccount={status,accountId:status==='ready'?accountId:null,retry(){}};tree=render(Creation.default);assert.equal(tree.type===Form,status==='ready');if(status==='signed_out')assert(nodes(tree).some(n=>n.props.to==='/login'&&n.props.state?.from==='/client/support/new?request='+kind));assert.equal(requests.length,0);}
+  }
+  assert.equal(serviceOrderKind('?request=renew-service&request=upgrade-trial'),null);assert.equal(serviceOrderKind('?request=renew-service&price=1'),null);
+  console.log('PASS: actual renewal and trial upgrade forms use all 20 published plan prices, explicit username and selection, verified owner, no payment/provider calls, and safe duplicate/uncertain handling.');
+
 } finally { unmount(); await drain(); globalThis.fetch = originalFetch; if (originalWindow === undefined) delete globalThis.window; else globalThis.window = originalWindow; for (const key of ['__ticketHooks', '__ticketClient', '__ticketAccount', '__newTicketLocation', '__newTicketNavigate']) delete globalThis[key]; await rm(dir, { recursive: true, force: true }); }

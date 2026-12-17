@@ -5,6 +5,7 @@ import {supabase} from '../lib/supabase';
 import {checkoutAttemptKey,savedCheckoutAttempt,saveCheckoutReference,resetExpiredCheckoutAttempt} from '../lib/checkoutAttempt';
 import {checkoutUiEnabled,pilotCheckoutUiEnabled} from '../lib/liveCheckoutFlags';
 import {pilotOrder} from '../../_shared/ks-pilot-ui.js';
+import {RENEW_SERVICE_PATH,UPGRADE_TRIAL_PATH} from '../../_shared/ks-service-order-request.js';
 export default function LiveCheckoutReview({pilot=false}:{pilot?:boolean}){
  const {state}=useLocation(),order=checkedNewOrder(pilot?pilotOrder:state),enabled=pilot?pilotCheckoutUiEnabled:checkoutUiEnabled;
  const [confirmed,setConfirmed]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
@@ -20,7 +21,7 @@ export default function LiveCheckoutReview({pilot=false}:{pilot?:boolean}){
  {!enabled&&<p className="mt-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-amber-200">Online purchasing is temporarily unavailable. This page cannot take payment. Contact support for help arranging service.</p>}
  {order?<><div className="mt-6 space-y-3 rounded-xl border border-white/10 p-5"><p className="text-xl font-semibold capitalize">{order.plan} plan</p><p>Billing: {order.interval}</p><p>Connections: {order.connections}</p><p className="border-t border-white/10 pt-4 text-2xl font-bold">Total: USD ${order.price.toFixed(2)}</p></div>
  {enabled&&<label className="mt-6 flex gap-3"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)} disabled={busy}/><span>This is a new streaming service. I do not have an existing subscription or trial to renew or upgrade.</span></label>}
- <p className="mt-4 text-sm text-gray-300">Existing customers: <Link to="/support" className="underline">contact support for renewal or upgrade.</Link> Sign in with a confirmed website account before checkout.</p>
+ <p className="mt-4 text-sm text-gray-300">Existing customers: <Link to={RENEW_SERVICE_PATH} className="underline">request renewal</Link> or <Link to={UPGRADE_TRIAL_PATH} className="underline">request a trial upgrade</Link> before paying. Support must check eligibility. Sign in with a confirmed website account before checkout.</p>
  {error&&<p role="alert" className="mt-4 text-red-300">{error}</p>}
  {enabled?<button type="button" disabled={!enabled||!confirmed||busy} onClick={pay} className="mt-6 w-full rounded-xl bg-primary p-4 font-semibold disabled:cursor-not-allowed disabled:opacity-50">{busy?'Opening checkout…':enabled?'Continue to secure Stripe payment':'Secure checkout unavailable'}</button>:<Link to="/support" state={{scrollToContact:true}} className="mt-6 block w-full rounded-xl bg-primary p-4 text-center font-semibold">Contact support about this plan</Link>}
  <p className="mt-4 text-sm text-gray-400">{enabled?"Payment is handled by Stripe. Service setup occurs only after verification. ":"No payment can be submitted here. "}Do not pay again for an existing order.</p></>:<p className="mt-6">Choose a valid plan and connection count on the pricing page.</p>}

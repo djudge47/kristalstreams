@@ -9,6 +9,9 @@ import { isNewsletterRequest, NEWSLETTER_SUBJECT, NEWSLETTER_DESCRIPTION, NEWSLE
 import type { SetupHelpOrder } from '../../../_shared/ks-setup-help.js';
 import { EXISTING_SERVICE_LINK_PATH, isExistingServiceLinkRequest, existingServiceLinkTicket } from '../../../_shared/ks-existing-service-link.js';
 
+import {serviceOrderKind,serviceOrderPath,serviceOrderTitle,serviceOrderTicket} from '../../../_shared/ks-service-order-request.js';
+import {getRetailPrice,retailPlans} from '../../../_shared/ks-retail-pricing.js';
+
 const categories = SUPPORT_CATEGORIES;
 
 const priorities = [
@@ -25,8 +28,12 @@ export const NewTicketForm = ({ accountId }: { accountId: string }) => {
   const location = useLocation();
   const newsletter = isNewsletterRequest(location.search);
   const serviceLink = !newsletter && isExistingServiceLinkRequest(location.search);
-  const setupHelp = !newsletter && !serviceLink && location.state?.setupHelp === true;
+  const serviceOrder = !newsletter && !serviceLink ? serviceOrderKind(location.search) : null;
+  const setupHelp = !newsletter && !serviceLink && !serviceOrder && location.state?.setupHelp === true;
   const [streamingUsername, setStreamingUsername] = useState('');
+  const [term, setTerm] = useState('');
+  const [connections, setConnections] = useState('');
+  const orderPrice = getRetailPrice(Number(term),Number(connections));
   const [subject, setSubject] = useState(newsletter ? NEWSLETTER_SUBJECT : setupHelp ? 'Streaming setup help' : '');
   const [description, setDescription] = useState(newsletter ? NEWSLETTER_DESCRIPTION : setupHelp ? 'I need help with the streaming setup for my order.' : '');
   const [category, setCategory] = useState<string>(newsletter ? 'Other' : setupHelp ? 'Streaming' : categories[0]);
@@ -97,8 +104,10 @@ export const NewTicketForm = ({ accountId }: { accountId: string }) => {
     if (!active.current || blocked.current || submitting.current || orderContext.kind === 'loading' || needsOrderSelection) return;
     if (orderContext.kind === 'signed_out') { setError('Sign in again before creating a ticket.'); return; }
     const linkTicket = serviceLink ? existingServiceLinkTicket(streamingUsername) : null;
+    const renewalTicket = serviceOrder ? serviceOrderTicket(serviceOrder,streamingUsername,Number(term),Number(connections)) : null;
+    if (serviceOrder && !renewalTicket) { setError('Enter your existing streaming username and choose a valid plan and connection count. Never enter your password.'); return; }
     if (serviceLink && !linkTicket) { setError('Enter your existing streaming username only, not your password.'); return; }
-    if (!serviceLink && (!subject.trim() || !description.trim() || subject.trim().length > 200 || description.trim().length > 10000)) { setError('Enter a subject and describe how we can help.'); return; }
+    if (!serviceLink && !serviceOrder && (!subject.trim() || !description.trim() || subject.trim().length > 200 || description.trim().length > 10000)) { setError('Enter a subject and describe how we can help.'); return; }
     const controller = new AbortController(); saveRequest.current = controller;
     const isCurrent = () => active.current && saveRequest.current === controller;
     submitting.current = true; setLoading(true); setError(null);
@@ -107,7 +116,7 @@ export const NewTicketForm = ({ accountId }: { accountId: string }) => {
     try {
       const ticketDescription = selectedOrder && orderContext.kind === 'ready'
         ? `${description.trim()}\n\n${setupHelpDetails(selectedOrder, orderContext.checkedAt)}` : description.trim();
-      await createSupportTicket(supabase, accountId, linkTicket ?? { subject, description: ticketDescription, category, priority }, { signal: controller.signal, isCurrent });
+      await createSupportTicket(supabase, accountId, linkTicket ?? renewalTicket ?? { subject, description: ticketDescription, category, priority }, { signal: controller.signal, isCurrent });
       if (isCurrent()) navigate('/client/support', { replace: true });
     } catch (err) {
       if (!isCurrent()) return;
@@ -124,7 +133,7 @@ export const NewTicketForm = ({ accountId }: { accountId: string }) => {
     <div>
       <div className="flex items-center mb-8">
         <MessageSquare className="text-primary w-8 h-8 mr-4 shrink-0" />
-        <h1 className="min-w-0 text-2xl sm:text-3xl font-bold text-white">{newsletter ? 'Request Newsletter Updates' : serviceLink ? 'Link your existing streaming service' : setupHelp ? 'Get setup help' : 'New Support Ticket'}</h1>
+        <h1 className="min-w-0 text-2xl sm:text-3xl font-bold text-white">{newsletter ? 'Request Newsletter Updates' : serviceLink ? 'Link your existing streaming service' : serviceOrder ? serviceOrderTitle(serviceOrder) : setupHelp ? 'Get setup help' : 'New Support Ticket'}</h1>
       </div>
 
       <div className="max-w-2xl">
@@ -133,6 +142,12 @@ export const NewTicketForm = ({ accountId }: { accountId: string }) => {
           <h2 id="link-service-info" className="font-semibold text-white">Keep your current streaming login</h2>
           <p className="mt-2">Request a link to this verified website account so you can see your existing package, saved expiration, connections and recorded payments.</p>
           <p className="mt-2">Support will verify ownership before linking. A request alone does not grant access. You do not need to buy again or reinstall your app. Never enter passwords, payment card details or verification codes in a support request.</p>
+        </section>}
+        {serviceOrder && <section className="mb-6 rounded-xl border border-amber-500/30 bg-dark-200 p-5 text-sm leading-6 text-gray-300">
+          <h2 className="font-semibold text-white">Keep your current streaming login</h2>
+          <p className="mt-2">Choose your preferred paid plan and connection count. Support must verify ownership, provider eligibility and your final price before confirming any change.</p>
+          <p className="mt-2 text-amber-200">Online payments for renewals and trial upgrades are not available yet. This request does not charge you, extend service or change your login.</p>
+          <p className="mt-2">If the service is not linked to your website account, <Link to={EXISTING_SERVICE_LINK_PATH} className="text-primary underline">request account linking first</Link>. Never include your password or card details.</p>
         </section>}
         {setupHelp && <section className="mb-6 min-w-0 rounded-xl border border-amber-400/20 bg-amber-500/5 p-4 sm:p-5" aria-labelledby="setup-help-order-title">
           <h2 id="setup-help-order-title" className="font-semibold text-white">Order details for your ticket</h2>
@@ -160,10 +175,15 @@ export const NewTicketForm = ({ accountId }: { accountId: string }) => {
 
           {uncertain && <Link to="/client/support" className="inline-flex min-h-12 items-center rounded-xl border border-gray-600 px-4 font-semibold text-white">Check my support tickets</Link>}
           <fieldset disabled={loading || blocked.current} className="space-y-6"><legend className="sr-only">New support ticket details</legend>
-          {serviceLink ? <div>
+          {serviceLink || serviceOrder ? <div>
             <label htmlFor="existing-streaming-username" className="mb-2 block text-sm font-medium text-gray-300">Existing streaming username</label>
             <input id="existing-streaming-username" type="text" required maxLength={128} autoComplete="off" autoCapitalize="none" spellCheck={false} value={streamingUsername} onChange={event => setStreamingUsername(event.target.value)} className="min-h-12 w-full rounded-lg border border-gray-700 bg-dark-200 px-4 py-2 text-white focus:outline-none focus:border-primary" />
             <p className="mt-2 text-xs text-gray-400">Use the username shown in your streaming app, not your display name or password.</p>
+            {serviceOrder && <div className="mt-5 space-y-4">
+              <div><label htmlFor="service-order-term" className="mb-2 block text-sm font-medium text-gray-300">Choose your plan</label><select id="service-order-term" required value={term} onChange={event=>setTerm(event.target.value)} className="min-h-12 w-full rounded-lg border border-gray-700 bg-dark-200 px-3 text-white"><option value="">Select a plan</option>{Object.entries(retailPlans).map(([tier,plan])=><option key={tier} value={String(plan.months)}>{tier.charAt(0).toUpperCase()+tier.slice(1)} · {plan.months} month{plan.months===1?'':'s'}</option>)}</select></div>
+              <div><label htmlFor="service-order-connections" className="mb-2 block text-sm font-medium text-gray-300">Streaming connections</label><select id="service-order-connections" required value={connections} onChange={event=>setConnections(event.target.value)} className="min-h-12 w-full rounded-lg border border-gray-700 bg-dark-200 px-3 text-white"><option value="">Select connections</option>{[1,2,3,4,5].map(count=><option key={count} value={String(count)}>{count} connection{count===1?'':'s'}</option>)}</select></div>
+              {orderPrice && <div role="status" className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4"><p className="text-xs text-gray-300">Published full-term price · USD</p><p className="mt-1 text-2xl font-semibold text-amber-300">${(orderPrice.totalCents/100).toFixed(2)}</p><p className="mt-1 text-xs text-gray-400">Request only. No payment is being collected. Support will confirm eligibility and the final price.</p></div>}
+            </div>}
           </div> : <>
           <div>
             <label htmlFor="ticket-subject" className="block text-sm font-medium text-gray-300 mb-2">
@@ -229,12 +249,12 @@ export const NewTicketForm = ({ accountId }: { accountId: string }) => {
 
           </>}
           </fieldset>
-          <p className="text-sm text-gray-400">{serviceLink ? 'This sends an ownership-review request to support. It does not link or change the service automatically.' : 'Creates a ticket in your website account. This does not confirm email delivery.'}</p>
+          <p className="text-sm text-gray-400">{serviceLink ? 'This sends an ownership-review request to support. It does not link or change the service automatically.' : serviceOrder ? 'This sends a plan request to support. It does not create a payment or provider order.' : 'Creates a ticket in your website account. This does not confirm email delivery.'}</p>
           <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
             <button
               type="button"
               disabled={loading}
-              onClick={() => navigate(setupHelp || serviceLink ? '/dashboard' : '/client/support')}
+              onClick={() => navigate(setupHelp || serviceLink || serviceOrder ? '/dashboard' : '/client/support')}
               className="min-h-12 px-6 py-3 border border-gray-800 rounded-lg text-gray-300 hover:bg-dark-200 transition-colors duration-200"
             >
               Cancel
@@ -244,7 +264,7 @@ export const NewTicketForm = ({ accountId }: { accountId: string }) => {
               disabled={loading || blocked.current || orderContext.kind === 'loading' || orderContext.kind === 'signed_out' || needsOrderSelection}
               className="min-h-12 bg-primary hover:bg-red-700 text-white px-6 py-3 rounded-lg transition-colors duration-200 disabled:bg-gray-700 disabled:cursor-not-allowed"
             >
-              {loading ? 'Creating...' : serviceLink ? 'Request account link' : newsletter ? 'Send Request' : 'Create Ticket'}
+              {loading ? 'Creating...' : serviceLink ? 'Request account link' : serviceOrder ? 'Send plan request' : newsletter ? 'Send Request' : 'Create Ticket'}
             </button>
           </div>
         </form>
@@ -258,11 +278,12 @@ export default function NewTicket() {
   const location = useLocation();
   const newsletter = isNewsletterRequest(location.search);
   const serviceLink = !newsletter && isExistingServiceLinkRequest(location.search);
-  const setupHelp = !newsletter && !serviceLink && location.state?.setupHelp === true;
-  if (account.status === 'ready' && account.accountId) return <NewTicketForm key={`${account.accountId}:${newsletter ? 'newsletter' : serviceLink ? 'link-service' : setupHelp ? 'setup' : 'general'}`} accountId={account.accountId} />;
-  return <section className="min-w-0 space-y-4"><h1 className="text-2xl font-bold text-white">{serviceLink ? 'Link your existing streaming service' : 'New Support Ticket'}</h1>
-    {account.status === 'loading' ? <p role="status" className="text-gray-400">Checking your website account…</p> : account.status === 'unavailable' ? <><p role="alert" className="text-amber-200">Your account could not be checked.</p><button type="button" onClick={() => void account.retry()} className="min-h-12 rounded-xl border border-gray-600 px-4 font-semibold text-white">Try account check again</button></> : account.status === 'unconfirmed' ? <p className="text-gray-300">Confirm your website email before creating a support ticket.</p> : <Link to="/login" state={{ from: newsletter ? NEWSLETTER_REQUEST_PATH : serviceLink ? EXISTING_SERVICE_LINK_PATH : '/client/support/new' }} className="inline-flex min-h-12 items-center text-primary underline">Sign in to your website account</Link>}
-    {serviceLink && account.status === 'signed_out' && <p className="text-gray-300">Don't have a website account yet? <Link to="/register" className="text-primary underline">Create one and confirm your email</Link>, then return here. Keep your existing streaming login.</p>}
+  const serviceOrder = !newsletter && !serviceLink ? serviceOrderKind(location.search) : null;
+  const setupHelp = !newsletter && !serviceLink && !serviceOrder && location.state?.setupHelp === true;
+  if (account.status === 'ready' && account.accountId) return <NewTicketForm key={`${account.accountId}:${newsletter ? 'newsletter' : serviceLink ? 'link-service' : serviceOrder ?? (setupHelp ? 'setup' : 'general')}`} accountId={account.accountId} />;
+  return <section className="min-w-0 space-y-4"><h1 className="text-2xl font-bold text-white">{serviceLink ? 'Link your existing streaming service' : serviceOrder ? serviceOrderTitle(serviceOrder) : 'New Support Ticket'}</h1>
+    {account.status === 'loading' ? <p role="status" className="text-gray-400">Checking your website account…</p> : account.status === 'unavailable' ? <><p role="alert" className="text-amber-200">Your account could not be checked.</p><button type="button" onClick={() => void account.retry()} className="min-h-12 rounded-xl border border-gray-600 px-4 font-semibold text-white">Try account check again</button></> : account.status === 'unconfirmed' ? <p className="text-gray-300">Confirm your website email before creating a support ticket.</p> : <Link to="/login" state={{ from: newsletter ? NEWSLETTER_REQUEST_PATH : serviceLink ? EXISTING_SERVICE_LINK_PATH : serviceOrder ? serviceOrderPath(serviceOrder) : '/client/support/new' }} className="inline-flex min-h-12 items-center text-primary underline">Sign in to your website account</Link>}
+    {(serviceLink || serviceOrder) && account.status === 'signed_out' && <p className="text-gray-300">Don't have a website account yet? <Link to="/register" className="text-primary underline">Create one and confirm your email</Link>, then return here. Keep your existing streaming login.</p>}
     <p><Link to="/support" className="inline-flex min-h-12 items-center text-primary underline">Other ways to get support</Link></p>
   </section>;
 }

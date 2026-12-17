@@ -7,6 +7,8 @@ import {apkPath} from '../lib/device-install-guides';
 import StreamingCredentialChoiceForm from '../components/StreamingCredentialChoiceForm';
 import type {StreamingCredentialChoice} from '../../_shared/ks-streaming-credential-choice.js';
 
+import {UPGRADE_TRIAL_PATH} from '../../_shared/ks-service-order-request.js';
+
 type TrialStatus={state:string;attemptId?:string;expiresAt?:string;email?:string;login?:{displayName:string;username:string;password:string}};
 export default function TrialPublic(){
  const [session,setSession]=useState<Session|null>(null),[checking,setChecking]=useState(true),[result,setResult]=useState<TrialStatus|null>(null),[busy,setBusy]=useState(false),[login,setLogin]=useState<TrialStatus['login']>(),[show,setShow]=useState(false),[error,setError]=useState('');
@@ -51,11 +53,11 @@ export default function TrialPublic(){
    <button disabled={busy} onClick={()=>void run('credentials',{attemptId:result.attemptId})} className="w-full rounded-lg border border-amber-400 p-3 text-amber-300">Load streaming login</button>
    {login&&<div className="space-y-3 rounded-lg border border-zinc-700 p-4"><p className="break-all"><span className="text-zinc-400">User:</span> {login.displayName}</p><p className="break-all"><span className="text-zinc-400">Username:</span> {login.username}</p><p className="break-all"><span className="text-zinc-400">Password:</span> {show?login.password:'••••••••••••'}</p><button type="button" className="text-amber-300 underline" onClick={()=>setShow(v=>!v)}>{show?'Hide password':'Show password'}</button></div>}
    {result.email!=='accepted'&&<button disabled={busy} onClick={()=>void run('notify',{attemptId:result.attemptId})} className="text-sm text-amber-300 underline">Check / retry confirmation email</button>}
-   <Link to="/dashboard" className="block text-amber-300 underline">Account dashboard</Link></>}
+   <Link to={UPGRADE_TRIAL_PATH} className="block rounded-xl border border-amber-400/50 px-4 py-3 text-center font-semibold text-amber-300">Request upgrade to a paid plan</Link><p className="text-xs text-zinc-400">Request to keep your current streaming login. Support review is required before payment.</p><Link to="/dashboard" className="block text-amber-300 underline">Account dashboard</Link></>}
   {result?.state==='completion_pending'&&<><p role="status">Your provider line was verified. Account completion is pending; do not create another trial.</p><button disabled={busy} onClick={()=>void run('resume')} className="w-full rounded-lg border border-amber-400 p-3 text-amber-300">Resume verified activation</button></>}
   {result?.state==='reconciliation_required'&&<p role="alert" className="text-amber-200">Activation needs review. No second trial will be submitted. <Link to="/support#contact-section" className="underline">Contact support</Link>.</p>}
   {result?.state==='not_eligible_or_busy'&&<p role="status">Activation could not be completed. Check status before making another attempt.</p>}
-  {result?.state==='trial_expired'&&<><p>Your trial period has ended.</p><Link to="/pricing" className="text-amber-300 underline">View subscriptions</Link></>}
+  {result?.state==='trial_expired'&&<><p>Your trial period has ended.</p><Link to={UPGRADE_TRIAL_PATH} className="block rounded-xl border border-amber-400/50 px-4 py-3 text-center font-semibold text-amber-300">Request upgrade to a paid plan</Link><p className="text-sm text-zinc-300">Support will review whether the existing login can be retained before taking payment.</p></>}
   {result&& !['eligible','credentials_ready','completion_pending','reconciliation_required','not_eligible_or_busy','trial_expired'].includes(result.state)&&<p className="text-zinc-300">This trial is not currently available for your account.</p>}
   {error&&<div role="alert" className="text-amber-200"><p>{error}</p>{error.startsWith('For your security')&&<Link to="/login" state={{from:'/free-trial'}} className="mt-2 inline-block underline">Sign in again</Link>}</div>}
   <button disabled={busy} onClick={()=>void run('status')} className="text-sm text-zinc-300 underline">Check status</button>
