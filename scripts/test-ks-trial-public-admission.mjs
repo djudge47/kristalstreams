@@ -53,11 +53,13 @@ try{
  console.log('Synthetic production-shaped gateway loaded'); const prior=await makePrior(pilot,actor); console.log('Synthetic pilot completed');
  await db.exec(await read(new URL('ks-trial-public-admission-foundation.sql',dir)));
  await db.exec(await read(new URL('ks-trial-public-credential-reservation.sql',dir)));
+ await db.exec(await read(new URL('ks-trial-public-gateway-candidate.sql',dir)));
  assert.equal(await scalar('select '+p+'.guards_ready()'),true);
  assert.equal((await call('read_login',pilot,prior)).state,'credentials_ready');
  assert.equal(await count(p+'.attempts'),1);assert.equal(await count(p+'.outbox'),1);
  const ordinary=await user('ordinary@example.invalid');
  assert.equal(await admit(ordinary),null);assert.equal(await count(p+'.public_admissions'),0);
+ assert.equal((await call('public_inspect',ordinary)).state,'ineligible');
  await assert.rejects(db.exec('update '+p+'.public_control set enabled=true'),/ks_trial_public_foundation_locked/);
  pass('locked additive migration preserves existing pilot login, email, provider record and fences');
  for(const role of ['anon','authenticated','service_role','ks_trial_execution_worker']){
@@ -66,7 +68,12 @@ try{
  }
  assert.equal(await scalar('select count(*)::int from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname=$1 and c.relname in (\'public_control\',\'public_admissions\') and c.relrowsecurity',[p]),2);
  assert.equal(await scalar('select has_function_privilege(\'ks_trial_execution_worker\',$1,\'EXECUTE\')',[g+'.invoke(text,jsonb,jsonb)']),true);
- pass('no new worker, anon, authenticated or service-role access to admission controls');
+ for(const role of ['anon','authenticated','service_role','ks_trial_execution_worker']){
+  assert.equal(await scalar('select has_function_privilege($1,$2,\'EXECUTE\')',[role,g+'.public_invoke(text,jsonb,jsonb)']),role==='ks_trial_execution_worker');
+  for(const signature of ['public_claim(jsonb,jsonb,uuid)','public_complete(uuid,jsonb,jsonb,text)','public_authorize_dispatch(uuid,jsonb)','public_read_login(jsonb,uuid)'])assert.equal(await scalar('select has_function_privilege($1,$2,\'EXECUTE\')',[role,p+'.'+signature]),false);
+ }
+ await assert.rejects(q('select '+g+'.public_invoke($1,$2::jsonb)', ['inspect',JSON.stringify(ordinary)]),/trial_worker_required/);
+ pass('restricted worker operation only; direct admission, completion and login remain private');
  const key=e=>call('canonical_trial_mailbox',e);
  assert.equal(await key('D.o.n.a.l.d.Test+alias@googlemail.com'),'donaldtest@gmail.com');
  assert.equal(await key('Donald.Test@gmail.com'),'donaldtest@gmail.com');
@@ -108,6 +115,73 @@ try{
   assert.equal(await count(p+'.attempts'),1);
  }finally{await db.exec('rollback')}
  pass('case-insensitive username reservation and CRM collision roll back without consuming an activation');
+ // Isolated gateway rehearsal. No provider calls or email sends: recorded
+ // provider receipts and acceptance are synthetic, and all writes roll back.
+ await db.exec('begin');
+ try{
+  const usernameKey=name=>hash('ks-streaming-username/v1:'+name.toLowerCase());
+  const customer=await user('gateway-customer@example.invalid');
+  const other=await user('gateway-other@example.invalid');
+  const uncertain=await user('gateway-uncertain@example.invalid');
+  const draft=(i,username)=>({attemptId:randomUUID(),ownerId:i.ownerId,emailHash:i.emailHash,usernameHash:hash(username),usernameKey:usernameKey(username),resellerId:'123',bouquetIds:[1,3],balanceBefore:'1000000',loginEnvelope:{v:1,iv:'a'.repeat(16),tag:'b'.repeat(22),ciphertext:'c'.repeat(50)},dispatchAt:Date.now(),packageId:'1',connections:1,hours:36,creditCostUnits:'0'});
+  const t=await admit(customer),otherT=await admit(other),unknownT=await admit(uncertain);
+  assert.ok(t&&otherT&&unknownT);
+  const username='FixtureSelected2026',a=draft(customer,username);
+  assert.equal(await call('public_claim',a,other,t),false);
+  assert.equal(await call('public_claim',{...a,packageId:'2'},customer,t),false);
+  // The shared provider fence forces the entire reservation to roll back.
+  await q("insert into ks_preview_reseller_dispatches(reseller_id,attempt_id) values('123',$1)",[randomUUID()]);
+  assert.equal(await call('public_claim',a,customer,t),false);
+  assert.equal(await scalar('select reserved_at is null from '+p+'.public_admissions where admission_id=$1',[t]),true);
+  assert.equal(await count(p+'.attempts'),1);
+  await q("delete from ks_preview_reseller_dispatches where reseller_id='123'");
+  assert.equal(await call('public_claim',a,customer,t),true);
+  assert.equal(await call('public_claim',a,customer,t),false);
+  assert.equal(Number(await call('public_trial_budget_used')),2);
+  assert.equal(await count('public.ks_trial_self_service_reseller_slots'),1);
+  assert.equal(await call('public_attempt_bound',a.attemptId,other),false);
+  assert.equal((await call('public_inspect',customer)).attempt.usernameKey,a.usernameKey);
+  assert.equal((await call('public_inspect',pilot)).state,'ineligible');
+  assert.equal(await call('public_read_login',customer,a.attemptId),null);
+  assert.equal(await call('public_claim',draft(other,'fixtureselected2026'),other,otherT),false);
+  assert.equal(await scalar('select reserved_at is null from '+p+'.public_admissions where admission_id=$1',[otherT]),true);
+  await db.exec('savepoint checkout_test');
+  await assert.rejects(q('insert into ks_live_checkout_requests values($1,true,null,$2)',[customer.ownerId,Math.floor(Date.now()/1000)+1800]),/trial_in_progress_checkout_requires_review/);
+  await db.exec('rollback to savepoint checkout_test');
+  const v={lineId:'1111',expiresAt:new Date(a.dispatchAt+36*3600000).toISOString(),connections:1};
+  assert.equal(await call('verified',a.attemptId,customer,v),false);
+  assert.equal(await call('public_authorize_dispatch',a.attemptId,other),false);
+  assert.equal(await call('public_authorize_dispatch',a.attemptId,customer),true);
+  assert.equal(await call('public_authorize_dispatch',a.attemptId,customer),false);
+  assert.equal(await call('verified',a.attemptId,customer,v),true);
+  assert.equal(await call('public_complete',a.attemptId,customer,v,'fixtureselected2026'),false);
+  assert.equal(await call('public_complete',a.attemptId,customer,v,username),true);
+  assert.equal(await call('public_complete',a.attemptId,customer,v,username),false);
+  assert.equal(await count('public.ks_trial_self_service_reseller_slots'),0);
+  assert.equal(await scalar('select username from iptv_customers where external_id=1111'),username);
+  assert.equal(await scalar('select subscription_tier from profiles where id=$1',[customer.ownerId]),'demo');
+  const newSession=randomUUID();
+  await q("insert into auth.sessions values($1,$2,now()+interval '1 hour')",[newSession,customer.ownerId]);
+  const returning={...customer,sessionId:newSession};
+  assert.equal((await call('public_read_login',returning,a.attemptId)).usernameKey,a.usernameKey);
+  assert.equal(await call('public_read_login',other,a.attemptId),null);
+  const o=await call('public_prepare_email',a.attemptId,returning);assert.equal(o.recipient,customer.email);
+  const receipt=randomUUID();assert.equal(await call('finish_email',a.attemptId,returning,receipt),true);
+  assert.equal(await call('public_prepare_email',a.attemptId,returning),null);
+  pass('atomic claim, one-use provider permit, exact username, CRM/profile/outbox, owner-only login and confirmation receipt');
+  const u=draft(uncertain,'FixtureUncertain2026');
+  assert.equal(await call('public_claim',u,uncertain,unknownT),true);
+  assert.equal(await call('public_authorize_dispatch',u.attemptId,uncertain),true);
+  assert.equal(await call('uncertain',u.attemptId,uncertain),true);
+  assert.equal(await call('public_authorize_dispatch',u.attemptId,uncertain),false);
+  assert.equal(await call('public_claim',draft(other,'FixtureOther2026'),other,otherT),false);
+  await db.exec("update "+p+".public_control set ends_at=now()-interval '1 second'");
+  assert.equal((await call('public_read_login',returning,a.attemptId)).state,'credentials_ready');
+  assert.equal((await call('read_login',pilot,prior)).state,'credentials_ready');
+  assert.equal(await count('public.ks_trial_self_service_reseller_slots'),1);
+  assert.equal(await call('public_read_login',uncertain,u.attemptId),null);
+  pass('uncertain provider outcome retains reseller and username reservation; closing rollout preserves verified logins');
+ }finally{await db.exec('rollback')}
  assert.equal(await admit(await user('unconfirmed@example.invalid',false)),null);
  const denied=await user('banned@example.invalid');
  await q("update auth.users set banned_until=now()+interval '1 hour' where id=$1",[denied.ownerId]);assert.equal(await admit(denied),null);
