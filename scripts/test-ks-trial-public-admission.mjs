@@ -8,7 +8,7 @@ const p='ks_trial_execution_private',g='ks_trial_execution_gateway';
 const q=(sql,args=[])=>db.query(sql,args);
 const scalar=async(sql,args=[])=>Object.values((await q(sql,args)).rows[0])[0];
 const count=async(name)=>Number(await scalar('select count(*) from '+name));
-const call=(name,...args)=>scalar('select '+p+'.'+name+'('+args.map((_,i)=>'$'+(i+1)+(typeof args[i]==='object'?'::jsonb':'')).join(',')+')',args.map(a=>a!==null&&typeof a==='object'?JSON.stringify(a):a));
+const call=(name,...args)=>scalar('select '+p+'.'+name+'('+args.map((_,i)=>'$'+(i+1)+(typeof args[i]==='object'?'::text::jsonb':'')).join(',')+')',args.map(a=>a!==null&&typeof a==='object'?JSON.stringify(a):a));
 const hash=x=>createHash('sha256').update(x).digest('hex');
 let passes=0;
 const pass=name=>{passes++;console.log('PASS '+name)};
@@ -44,13 +44,13 @@ try{
  const base=await read(new URL('ks-trial-fixture-baseline.sql',fixture));
  await db.exec(base.replace("do $$begin if current_database()<>'ks_trial_fixture' then raise exception 'fixture_database_required';end if;end$$;",""));
  await db.exec("alter table auth.users add column deleted_at timestamptz,add column banned_until timestamptz; create table auth.sessions(id uuid primary key,user_id uuid not null,not_after timestamptz);");
- const original=(await read(new URL('ks-trial-shared-reseller-guard.sql',fixture))).replace("do $begin if current_database()<>'ks_trial_fixture' then raise exception 'fixture_database_required';end if;end$;",'')
+ const original=(await read(new URL('ks-trial-shared-reseller-guard.sql',fixture))).replace("do $$begin if current_database()<>'ks_trial_fixture' then raise exception 'fixture_database_required';end if;end$$;",'')
  .replaceAll(",'ks_trial_self_service_reseller_slots'","").replace(" or (tg_table_name<>'ks_trial_self_service_reseller_slots' and exists(select 1 from public.ks_trial_self_service_reseller_slots where reseller_id=new.reseller_id))","");
- await db.exec(original);
+ await db.exec(original); console.log('Synthetic shared guard fixture loaded');
  await db.exec(await read(new URL('ks-trial-production-foundation.sql',dir)));
  await db.exec(await read(new URL('ks-trial-production-gateway.sql',dir)));
  const actor=await user('operator@example.invalid'),pilot=await user('Donald.Test+pilot@gmail.com'.toLowerCase());
- const prior=await makePrior(pilot,actor);
+ console.log('Synthetic production-shaped gateway loaded'); const prior=await makePrior(pilot,actor); console.log('Synthetic pilot completed');
  await db.exec(await read(new URL('ks-trial-public-admission-foundation.sql',dir)));
  assert.equal(await scalar('select '+p+'.guards_ready()'),true);
  assert.equal((await call('read_login',pilot,prior)).state,'credentials_ready');
