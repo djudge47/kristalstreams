@@ -1,7 +1,7 @@
 // Fixture-only orchestration for self-service 36-hour trials. No network,
 // production store, HTTP route, scheduler or live provider adapter is wired.
 import {createCipheriv,createDecipheriv,createHash,createHmac,randomBytes,randomUUID} from 'node:crypto';
-import {parseStreamingCredentialChoice,validStreamingLogin} from '../../_shared/ks-streaming-credential-choice.js';
+import {parseStreamingCredentialChoice,validStreamingLogin,validStreamingProfile} from '../../_shared/ks-streaming-credential-choice.js';
 const HOUR=3600000;
 const uuid=s=>typeof s==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(s);
 const id=s=>typeof s==='string'&&/^[1-9]\d{0,14}$/.test(s);
@@ -18,7 +18,7 @@ function identity(user,key){
 const aad=a=>Buffer.from(JSON.stringify(['ks-trial-login-v1',a.attemptId,a.ownerId,a.emailHash,a.resellerId]));
 function seal(key,a,login){const iv=randomBytes(12),c=createCipheriv('aes-256-gcm',key,iv);c.setAAD(aad(a));const ciphertext=Buffer.concat([c.update(JSON.stringify(login),'utf8'),c.final()]);return {v:1,iv:iv.toString('base64url'),tag:c.getAuthTag().toString('base64url'),ciphertext:ciphertext.toString('base64url')};}
 const usernameReservationKey=username=>createHash('sha256').update('ks-streaming-username/v1:'+username.toLowerCase()).digest('hex');
-function open(key,a,allowCustom=false){const e=a.loginEnvelope;if(e?.v!==1||typeof e.iv!=='string'||typeof e.tag!=='string'||typeof e.ciphertext!=='string'||e.ciphertext.length>512)throw Error('invalid_envelope');const iv=Buffer.from(e.iv,'base64url'),tag=Buffer.from(e.tag,'base64url');if(iv.length!==12||tag.length!==16)throw Error('invalid_envelope');const d=createDecipheriv('aes-256-gcm',key,iv);d.setAAD(aad(a));d.setAuthTag(tag);const login=JSON.parse(Buffer.concat([d.update(Buffer.from(e.ciphertext,'base64url')),d.final()]).toString('utf8'));if(!validStreamingLogin(login,{allowCustom})||allowCustom&&a.usernameKey!==usernameReservationKey(login.username))throw Error('invalid_login');return login;}
+function open(key,a,publicFixture=false){const e=a.loginEnvelope;if(e?.v!==1||typeof e.iv!=='string'||typeof e.tag!=='string'||typeof e.ciphertext!=='string'||e.ciphertext.length>512)throw Error('invalid_envelope');const iv=Buffer.from(e.iv,'base64url'),tag=Buffer.from(e.tag,'base64url');if(iv.length!==12||tag.length!==16)throw Error('invalid_envelope');const d=createDecipheriv('aes-256-gcm',key,iv);d.setAAD(aad(a));d.setAuthTag(tag);const login=JSON.parse(Buffer.concat([d.update(Buffer.from(e.ciphertext,'base64url')),d.final()]).toString('utf8'));if(publicFixture?(!validStreamingProfile(login)||a.usernameKey!==usernameReservationKey(login.username)):!validStreamingLogin(login))throw Error('invalid_login');return login;}
 function review(snapshot,expectedResellerId,now){
  const p=snapshot?.packages?.filter(x=>x.id==='1');
  if(!id(expectedResellerId)||snapshot?.account?.id!==expectedResellerId||!Number.isSafeInteger(snapshot.checkedAt)||snapshot.checkedAt>now||now-snapshot.checkedAt>30000||p?.length!==1||p[0].issues?.length!==0||p[0].maxConnections!==1||p[0].trial?.count!==36||p[0].trial?.unit!=='hours'||p[0].trial?.credits!==0)throw Error('package_unverified');
@@ -56,7 +56,7 @@ function createTrialFlow({auth,store,provider,emailKey,loginKey,expectedReseller
  const complete=async(a,i)=>{
   if(!enabled()||!owned(a,i)||a.state!=='provider_verified')return state('completion_pending');
   try{
-   const login=open(loginKey,a,publicFixture);const exact=lineCheck(await provider.line(a.lineId,login),a,login,now());
+   const profile=open(loginKey,a,publicFixture);const login={username:profile.username,password:profile.password};const exact=lineCheck(await provider.line(a.lineId,login),a,login,now());
    if(exact.lineId!==a.lineId||exact.expiresAt!==a.expiresAt)throw Error('verified_line_changed');
    if(!enabled()||await store.complete(a.attemptId,i,exact,login.username)!==true)return state('completion_pending');
    return status({...a,state:'credentials_ready'},now(),live);
@@ -85,7 +85,7 @@ function createTrialFlow({auth,store,provider,emailKey,loginKey,expectedReseller
    }
    const r=review(await provider.snapshot(),expectedResellerId,now());
    const login=choice.mode==='custom'?{username:choice.username,password:choice.password}:{username:'kst_'+randomBytes(12).toString('hex'),password:randomBytes(32).toString('base64url')};
-   a={...r,ownerId:i.ownerId,emailHash:i.emailHash,usernameHash:createHash('sha256').update(login.username).digest('hex'),attemptId:randomUUID(),dispatchAt:now()};a.loginEnvelope=seal(loginKey,a,login);
+   a={...r,ownerId:i.ownerId,emailHash:i.emailHash,usernameHash:createHash('sha256').update(login.username).digest('hex'),attemptId:randomUUID(),dispatchAt:now()};a.loginEnvelope=seal(loginKey,a,publicFixture?{...login,displayName:choice.displayName}:login);
    if(publicFixture)a.usernameKey=usernameReservationKey(login.username);
    if(!enabled())return state('locked');
    // A failed/lost claim response never authorizes POST, even if DB committed.
