@@ -30,7 +30,7 @@ export default function TrialPublic(){
   if(running.current)return;running.current=true;const version=generation.current;setBusy(true);setError('');
   try{
    const next=await request(action,fields);if(version!==generation.current)return;
-   if(next.state==='reauth_required'){setLogin(undefined);setShow(false);setError('For your security, sign out and sign back into your website account, then return here.');return;}
+   if(next.state==='reauth_required'){setLogin(undefined);setShow(false);setError('For your security, sign back into your website account, then return here.');return;}
    if(action==='credentials'){setLogin(next.state==='credentials_ready'?next.login:undefined);setShow(false);if(!next.login)setError('Streaming login is unavailable. Check your trial status.');}
    else if(action==='notify'){setResult(r=>r?{...r,email:next.email}:r);}
    else if(action==='start'&&next.state==='invalid_credentials'){setError('Check your streaming username and password and try again.');}
@@ -57,7 +57,7 @@ export default function TrialPublic(){
   {result?.state==='not_eligible_or_busy'&&<p role="status">Activation could not be completed. Check status before making another attempt.</p>}
   {result?.state==='trial_expired'&&<><p>Your trial period has ended.</p><Link to="/pricing" className="text-amber-300 underline">View subscriptions</Link></>}
   {result&& !['eligible','credentials_ready','completion_pending','reconciliation_required','not_eligible_or_busy','trial_expired'].includes(result.state)&&<p className="text-zinc-300">This trial is not currently available for your account.</p>}
-  {error&&<p role="alert" className="text-amber-200">{error}</p>}
+  {error&&<div role="alert" className="text-amber-200"><p>{error}</p>{error.startsWith('For your security')&&<Link to="/login" state={{from:'/free-trial'}} className="mt-2 inline-block underline">Sign in again</Link>}</div>}
   <button disabled={busy} onClick={()=>void run('status')} className="text-sm text-zinc-300 underline">Check status</button>
   </div>}
  </section></main>;
