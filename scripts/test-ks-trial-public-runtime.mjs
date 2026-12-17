@@ -1,0 +1,62 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {createTrialPublicHandler} from '../payment-release/_server/ks-trial-public-runtime.js';
+import {createPublicTrialLiveProvider,createTrialLiveProvider} from '../payment-release/_server/ks-trial-live-provider.js';
+import {createPublicTrialConfirmationTransport} from '../payment-release/_server/ks-trial-confirmation-transport.js';
+import {verifyPublicTrialSession} from '../payment-release/_server/ks-trial-worker-connection.js';
+const now=Date.now(),uid=randomUUID(),sid=randomUUID(),recipient='customer@example.invalid';
+const env={VERCEL_ENV:'production',KS_PUBLIC_TRIAL_RUNTIME_ENABLED:'true',KS_PUBLIC_TRIAL_ACTIVATION_ENABLED:'true',KS_PUBLIC_TRIAL_EMAIL_ENABLED:'true',KS_TRIAL_PROVIDER_WRITE_ENABLED:'true',KS_TRIAL_RESELLER_ID:'123',KS_TRIAL_EMAIL_HMAC_KEY:'01'.repeat(32),KS_TRIAL_LOGIN_KEY:'02'.repeat(32),KS_TRIAL_WORKER_DB_PASSWORD:'fixture-not-a-secret-'.repeat(3),KS_LIVE_WORKER_DB_CA_B64:Buffer.from('-----BEGIN CERTIFICATE-----').toString('base64'),KS_LIVE_ROOMBA_API_URL:'https://cdn.rooomba.tv/WDXTMHmN/',KS_LIVE_ROOMBA_API_KEY:'fixture-key',FIXIE_URL:'http://fixture:fixture@fixture.usefixie.com:80/',KS_LIVE_RESEND_API_KEY:'fixture-email-key'};
+const user={id:uid,email:recipient,email_confirmed_at:new Date(now-10000).toISOString(),is_anonymous:false};
+const token=(recent=true,patch={})=>'header.'+Buffer.from(JSON.stringify({sub:uid,iss:'https://jvmaliylbifeboxavrox.supabase.co/auth/v1',aud:'authenticated',role:'authenticated',session_id:sid,exp:Math.floor(now/1000)+3600,amr:[{method:'password',timestamp:Math.floor(now/1000)-(recent?60:3600)}],...patch})).toString('base64url')+'.signature';
+const auth={getUser:async()=>({data:{user},error:null})},choice={mode:'custom',displayName:'Family Room',username:'ChoiceUser2026',password:'ChosenPass12'};
+const invoke=async(handler,body={action:'status'},options={})=>{let code,data;const headers={};await handler({method:'POST',headers:{origin:'https://www.kristalstream.com','content-type':'application/json',authorization:'Bearer '+token()},body,...options},{setHeader(k,v){headers[k]=v;},status(c){code=c;return this;},json(x){data=x;}});return {code,body:data,headers};};
+function fixture({permit=true,dbOpen=true,providerError=false,mismatch=false,notifyError=false,environment=env}={}){
+ let attempt,admission,authorized=false,accepted=false,posts=0,emails=0,readCalls=0,line,recipientSent,ended=0;
+ const operations=[],recorded=[];
+ const connect=async(o)=>{assert.equal(o.ssl.rejectUnauthorized,true);assert.equal(o.application_name,'ks-trial-public');return {connection:{stream:{encrypted:true,authorized:true}},end:async()=>{ended++},query:async(sql,args)=>{
+  if(sql.includes('current_user'))return {rows:[{role:'ks_trial_execution_worker',session_role:'ks_trial_execution_worker',db:'postgres'}]};
+  if(sql.includes('public_readiness'))return {rows:[{result:{controlPresent:true,guardInstalled:true,activationEnabled:dbOpen,emailEnabled:true}}]};
+  assert.match(sql,/public_invoke\(\$1::text,\$2::jsonb,\$3::jsonb\)/);
+  const [op,identity,payload]=args;const i=JSON.parse(identity),p=JSON.parse(payload);assert.equal(i.ownerId,uid);assert.equal(i.sessionId,sid);assert.equal(i.email,recipient);operations.push(op);
+  let r;
+  switch(op){
+   case 'inspect':r=attempt?{state:'existing',attempt}:{state:dbOpen?'eligible':'ineligible'};break;
+   case 'admit':admission=randomUUID();r=admission;break;
+   case 'claim':assert.equal(p.admissionId,admission);assert.equal(p.attempt.ownerId,uid);assert.equal(p.attempt.loginEnvelope.v,1);assert.ok(!JSON.stringify(p).includes(choice.password));assert.ok(!JSON.stringify(p).includes(choice.displayName));attempt={...p.attempt,state:'dispatching'};r=true;break;
+   case 'dispatch_ok':r=!authorized;break;
+   case 'authorize_dispatch':authorized=permit;r=permit;break;
+   case 'verified':attempt={...attempt,...p.verification,state:'provider_verified'};r=true;break;
+   case 'uncertain':attempt.state='reconciliation_required';r=true;break;
+   case 'complete':assert.equal(p.username,line.username);attempt.state='credentials_ready';r=true;break;
+   case 'read_login':r=p.attemptId===attempt?.attemptId&&attempt.state==='credentials_ready'?attempt:null;break;
+   case 'notification_status':r=p.attemptId===attempt?.attemptId&&attempt.state==='credentials_ready'?(accepted?'accepted':'pending'):null;break;
+   case 'prepare_email':r=p.attemptId===attempt?.attemptId&&!accepted?{state:'prepared',attemptId:p.attemptId,recipient,expiresAt:attempt.expiresAt,firstAttemptAt:new Date(now-1000).toISOString()}:null;break;
+   case 'finish_email':accepted=true;r=true;break;
+   default:assert.fail('unexpected operation '+op);
+  }return {rows:[{result:r}]};
+ }}};
+ const payload=data=>new Response(JSON.stringify({status:'STATUS_SUCCESS',data}),{status:200,headers:{'Content-Type':'application/json'}});
+ const fetchImpl=async(url,o)=>{
+  assert.equal(url.origin,'https://cdn.rooomba.tv');assert.equal(url.searchParams.get('api_key'),'fixture-key');assert.equal(o.redirect,'manual');const action=url.searchParams.get('action');recorded.push(action);
+  if(action==='user_info'){readCalls++;return payload({id:'123',username:'fixture_reseller',credits:'10'});}
+  if(action==='packages'){readCalls++;return payload([{id:'1',package_name:'Trial',is_trial:1,is_official:0,trial_credits:0,trial_duration:36,trial_duration_in:'hours',max_connections:1,bouquets:'[1,3]'}]);}
+  if(action==='create_line'){assert.equal(authorized,true);assert.equal(o.method,'POST');posts++;assert.equal(o.body.has('displayName'),false);assert.equal(o.body.get('trial'),'1');assert.equal(o.body.get('package_duration'),'36 hours');line={id:'1001',username:o.body.get('username'),password:o.body.get('password'),member_id:'123',package_id:'1',exp_date:Math.floor((now+36*3600000)/1000),max_connections:1,is_trial:1,enabled:1,admin_enabled:1,bouquet:'[1,3]'};if(providerError)throw Error('ambiguous transport');return payload(line);}
+  if(action==='get_line'){readCalls++;return payload(mismatch?{...line,password:'DifferentPass12'}:line);}
+  assert.fail('unexpected provider action');
+ };
+ const request=async(url,o)=>{emails++;assert.equal(url,'https://api.resend.com/emails');assert.equal(o.headers['Idempotency-Key'],'ks-trial-confirmation/v1/'+attempt.attemptId);const b=JSON.parse(o.body);recipientSent=b.to[0];assert.match(b.text,/https:\/\/www\.kristalstream\.com\/free-trial/);assert.ok(!b.text.includes(choice.password)&&!b.text.includes(choice.displayName));if(notifyError)throw Error('unavailable');return {ok:true,json:async()=>({id:randomUUID()})};};
+ const handler=createTrialPublicHandler({env:environment,now:()=>now,authFactory:()=>auth,connect,providerFactory:opts=>createPublicTrialLiveProvider({...opts,fetchImpl,dispatcherFactory:()=>({dispatch(){},close(){}})}),emailFactory:opts=>createPublicTrialConfirmationTransport({...opts,request})});
+ return {handler,operations,recorded,get posts(){return posts},get emails(){return emails},get readCalls(){return readCalls},get line(){return line},get recipientSent(){return recipientSent},get ended(){return ended}};
+}
+test('public endpoint completely locked by default and in preview',async()=>{for(const e of [{...env,KS_PUBLIC_TRIAL_RUNTIME_ENABLED:'false'},{...env,VERCEL_ENV:'preview'}]){const h=createTrialPublicHandler({env:e,authFactory:()=>assert.fail('auth')});assert.equal((await invoke(h)).code,404);}});
+test('malformed or cross-origin requests cannot reach auth',async()=>{const h=createTrialPublicHandler({env,authFactory:()=>assert.fail('auth')});assert.equal((await invoke(h,{action:'start',credentialChoice:{...choice,password:'too-short'}})).code,400);assert.equal((await invoke(h,{action:'start',credentialChoice:choice,ownerId:uid})).code,400);assert.equal((await invoke(h,{action:'status'},{headers:{origin:'https://untrusted.invalid'}})).code,403);});
+test('live-shaped route, real provider request builder and response parser, custom short password, CRM receipt and secure email',async()=>{const f=fixture();assert.equal((await invoke(f.handler)).body.state,'eligible');const r=await invoke(f.handler,{action:'start',credentialChoice:choice});assert.equal(r.body.state,'credentials_ready');assert.equal(r.body.email,'accepted');assert.ok(!r.body.login);assert.equal(f.posts,1);assert.equal(f.emails,1);assert.equal(f.line.username,choice.username);assert.equal(f.line.password,choice.password);assert.equal(f.recipientSent,recipient);assert.ok(f.operations.indexOf('authorize_dispatch')<f.operations.indexOf('verified'));assert.ok(f.ended>=2);
+ const login=await invoke(f.handler,{action:'credentials',attemptId:r.body.attemptId});assert.deepEqual(login.body.login,{username:choice.username,password:choice.password,displayName:choice.displayName});assert.match(login.headers['Cache-Control'],/no-store/);assert.equal((await invoke(f.handler)).body.email,'accepted');await invoke(f.handler,{action:'notify',attemptId:r.body.attemptId});await invoke(f.handler,{action:'start',credentialChoice:choice});assert.equal(f.posts,1);assert.equal(f.emails,1);});
+test('generated profile still verifies exact provider login',async()=>{const f=fixture();const r=await invoke(f.handler,{action:'start',credentialChoice:{mode:'generated',displayName:'TV'}});assert.equal(r.body.state,'credentials_ready');assert.match(f.line.username,/^kst_[a-f0-9]{24}$/);const read=await invoke(f.handler,{action:'credentials',attemptId:r.body.attemptId});assert.equal(read.body.login.displayName,'TV');assert.equal(read.body.login.password,f.line.password);});
+test('provider and email gates stop all I/O when DB or activation is locked',async()=>{for(const opts of [{dbOpen:false},{environment:{...env,KS_PUBLIC_TRIAL_ACTIVATION_ENABLED:'false'}},{environment:{...env,KS_PUBLIC_TRIAL_EMAIL_ENABLED:'false'}}]){const f=fixture(opts);assert.equal((await invoke(f.handler,{action:'start',credentialChoice:choice})).code,503);assert.equal(f.posts+f.emails+f.readCalls,0);}});
+test('permit denial, unknown response and password mismatch never send a second create or email',async()=>{for(const opts of [{permit:false},{providerError:true},{mismatch:true}]){const f=fixture(opts);const r=await invoke(f.handler,{action:'start',credentialChoice:choice});assert.equal(r.body.state,'reconciliation_required');assert.equal(f.posts,opts.permit===false?0:1);await invoke(f.handler,{action:'start',credentialChoice:choice});assert.equal(f.posts,opts.permit===false?0:1);assert.equal(f.emails,0);}});
+test('notification pending does not undo successful activation or reveal login',async()=>{const f=fixture({notifyError:true});const r=await invoke(f.handler,{action:'start',credentialChoice:choice});assert.equal(r.body.state,'credentials_ready');assert.equal(r.body.email,'pending');assert.equal(f.posts,1);assert.equal((await invoke(f.handler)).body.email,'pending');});
+test('stale authentication denies activation and credential reveal; resume never creates a new trial',async()=>{const f=fixture();const headers={origin:'https://www.kristalstream.com','content-type':'application/json',authorization:'Bearer '+token(false)};assert.equal((await invoke(f.handler,{action:'start',credentialChoice:choice},{headers})).body.state,'reauth_required');assert.equal((await invoke(f.handler,{action:'credentials',attemptId:randomUUID()},{headers})).body.state,'reauth_required');assert.equal((await invoke(f.handler,{action:'resume'})).body.state,'unavailable');assert.equal(f.posts+f.emails+f.readCalls,0);});
+test('public session verifies authentic identity and exact claims, not pilot owner',async()=>{assert.equal((await verifyPublicTrialSession({env,auth,token:token(),now:()=>now})).recentAuth,true);await assert.rejects(verifyPublicTrialSession({env,auth,token:token(true,{sub:randomUUID()}),now:()=>now}),/trial_session_denied/);});
+test('pilot adapter still rejects custom logins; public adapter disabled by default',async()=>{const pilot=createTrialLiveProvider({env:{...env,KS_SELF_SERVICE_TRIAL_ENABLED:'true',KS_TRIAL_PILOT_ONLY:'true'},readFactory:()=>({snapshot:async()=>({packages:[]})})});await pilot.snapshot();await assert.rejects(pilot.create({packageId:'1',hours:36,connections:1,creditCostUnits:'0'},{username:choice.username,password:choice.password}),/trial_provider_locked/);assert.throws(()=>createPublicTrialLiveProvider({env:{...env,KS_PUBLIC_TRIAL_ACTIVATION_ENABLED:'false'}}),/trial_provider_locked/);});

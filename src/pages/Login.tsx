@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { hasSupabaseConfig, supabase } from '../lib/supabase';
+import {pendingTrialReturn,clearTrialReturn} from '../lib/trialReturn';
 import { loginDestination } from '../lib/loginDestination';
 
 const Login: React.FC = () => {
@@ -51,7 +52,10 @@ const Login: React.FC = () => {
         const created = await supabase.from('profiles').insert({id:owner.id,email:owner.email});
         if (created.error) { setError('Website profile could not be created. Please contact support.'); return; }
       }
-      navigate(loginDestination((location.state as { from?: unknown } | null)?.from), { replace: true });
+      const from=(location.state as { from?: unknown } | null)?.from;
+      let trialReturn=false;
+      if(import.meta.env.VITE_KS_PUBLIC_TRIAL_UI==='1')try{trialReturn=pendingTrialReturn(window.localStorage);clearTrialReturn(window.localStorage);}catch{/* optional navigation hint */}
+      navigate(loginDestination(from??(trialReturn?'/free-trial':undefined)), { replace: true });
     } catch {
       setError('Could not connect to account sign-in. Check your connection and try again.');
     } finally {
@@ -77,7 +81,7 @@ const Login: React.FC = () => {
             {error && <div className="rounded-lg border border-red-500/40 bg-red-900/20 p-4 text-sm text-red-300">{error}</div>}
             <button type="submit" disabled={loading} className="w-full btn-primary">{loading ? 'Signing in...' : 'Sign In'}</button>
             <div className="flex flex-wrap items-center justify-between gap-2"><Link to="/forgot-password" className="inline-flex min-h-12 items-center text-sm text-primary hover:underline">Forgot your password?</Link><Link to="/verify-email" className="inline-flex min-h-12 items-center text-sm text-primary hover:underline">Resend verification email</Link></div>
-            <p className="text-center text-sm text-gray-400">Don't have an account? <Link to="/register" className="text-primary hover:underline">Sign up here</Link></p>
+            <p className="text-center text-sm text-gray-400">Don't have an account? <Link to="/register" state={(location.state as {from?:unknown}|null)?.from==='/free-trial'?{from:'/free-trial'}:undefined} className="text-primary hover:underline">Sign up here</Link></p>
           </form>
         </div>
       </div>
@@ -86,3 +90,4 @@ const Login: React.FC = () => {
 };
 
 export default Login;
+

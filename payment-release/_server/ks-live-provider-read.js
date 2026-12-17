@@ -4,9 +4,10 @@ import { normalizePackages } from '../../_shared/ks-roomba-setup.js';
 import { readAccountJson, readPackageJson, readLineJson } from '../../_server/ks-roomba-account-reader.js';
 import { normalizeProviderLine } from '../../_server/ks-roomba-line-snapshot.js';
 
+import {validStreamingLogin} from '../../_shared/ks-streaming-credential-choice.js';
 const endpoint = 'https://cdn.rooomba.tv/WDXTMHmN/';
 // Read-only adapter. No write action, form builder, Stripe key or execution store.
-export function createLiveProviderReadAdapter({ env = process.env, fetchImpl = fetch, dispatcherFactory = createFixieDispatcher, now = Date.now } = {}) {
+export function createLiveProviderReadAdapter({ env = process.env, fetchImpl = fetch, dispatcherFactory = createFixieDispatcher, now = Date.now, allowCustomTrialLogin = false } = {}) {
   if (env.VERCEL_ENV !== 'production' || env.KS_LIVE_PROVIDER_READ_ENABLED !== 'true' || env.KS_LIVE_PROVIDER_WRITE_ENABLED !== 'false' || env.KS_LIVE_ROOMBA_API_URL !== endpoint || typeof env.KS_LIVE_ROOMBA_API_KEY !== 'string'
     || !env.KS_LIVE_ROOMBA_API_KEY || /\s/.test(env.KS_LIVE_ROOMBA_API_KEY)) throw new Error('paid_provider_unavailable');
   const proxy = fixieProxyUrl(env.FIXIE_URL).href;
@@ -22,7 +23,7 @@ export function createLiveProviderReadAdapter({ env = process.env, fetchImpl = f
       if (!response.ok) { await response.body?.cancel().catch(() => {}); throw new Error('paid_provider_read_failed'); }
       const secrets = [env.KS_LIVE_ROOMBA_API_KEY, env.FIXIE_URL];
       if (action === 'get_line') {
-        const line = normalizeProviderLine(await readLineJson(response, { expectedLinePassword }), secrets);
+        const line = normalizeProviderLine(await readLineJson(response, { expectedLinePassword, allowCustomTrialPassword: allowCustomTrialLogin }), secrets);
         if (line.id !== lineId) throw new Error('wrong_paid_line');
         return { line };
       }
@@ -50,10 +51,11 @@ export function createLiveProviderReadAdapter({ env = process.env, fetchImpl = f
     async account() { return (await read('user_info')).account; },
     async line(id, login) {
       const expectedPassword = login?.password;
-      if (typeof expectedPassword !== 'string' || !/^[A-Za-z0-9_-]{24,64}$/.test(expectedPassword)) throw new Error('login_verification_required');
+      if (allowCustomTrialLogin===true ? !validStreamingLogin(login,{allowCustom:true}) : typeof expectedPassword !== 'string' || !/^[A-Za-z0-9_-]{24,64}$/.test(expectedPassword)) throw new Error('login_verification_required');
       const line = (await read('get_line', id, expectedPassword)).line;
       if (line.username !== login.username) throw new Error('paid_provider_read_failed');
       return {...line, passwordVerified:true};
     },
   };
 }
+

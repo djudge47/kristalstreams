@@ -5,8 +5,8 @@ import { timingSafeEqual } from 'node:crypto';
 
 // Stream all JSON for validation, retaining bounded account or package fields.
 // Provider permissions, credentials, and other large values are never assembled.
-export async function readAccountJson(response, { maxBytes = 64 * 1024 * 1024, dataMode = 'account', expectedLinePassword } = {}) {
-  if (expectedLinePassword !== undefined && (dataMode !== 'line' || typeof expectedLinePassword !== 'string' || !/^[A-Za-z0-9_-]{24,64}$/.test(expectedLinePassword))) throw new Error('invalid_login_verification');
+export async function readAccountJson(response, { maxBytes = 64 * 1024 * 1024, dataMode = 'account', expectedLinePassword, allowCustomTrialPassword = false } = {}) {
+  if (expectedLinePassword !== undefined && (dataMode !== 'line' || typeof expectedLinePassword !== 'string' || !(/^[A-Za-z0-9_-]{24,64}$/.test(expectedLinePassword)||(allowCustomTrialPassword===true&&/^[A-Za-z0-9]{12,64}$/.test(expectedLinePassword)&&/[A-Za-z]/.test(expectedLinePassword)&&/[0-9]/.test(expectedLinePassword))))) throw new Error('invalid_login_verification');
   const credentialCheck = { password: null };
   const reader = response.body?.getReader();
   if (!reader) throw new Error('empty response');
@@ -138,3 +138,4 @@ export async function readAccountJson(response, { maxBytes = 64 * 1024 * 1024, d
 
 export const readPackageJson = (response, options = {}) => readAccountJson(response, { ...options, dataMode: 'packages' });
 export const readLineJson = (response, options = {}) => readAccountJson(response, { ...options, dataMode: 'line' });
+

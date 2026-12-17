@@ -1,0 +1,10 @@
+export type StreamingCredentialChoice = {mode:'generated';displayName:string} | {mode:'custom';displayName:string;username:string;password:string};
+export type StreamingChoiceResult = {ok:true;choice:StreamingCredentialChoice}|{ok:false;reason:'choice_required'|'choice_invalid'|'display_name_invalid'|'username_invalid'|'password_invalid'};
+export function generatedStreamingUsername(value:unknown):boolean;
+export function generatedStreamingPassword(value:unknown):boolean;
+export function validCustomStreamingUsername(value:unknown):boolean;
+export function validCustomStreamingPassword(value:unknown,username:unknown):boolean;
+export function normalizeStreamingDisplayName(value:unknown):string|null;
+export function parseStreamingCredentialChoice(input:unknown):StreamingChoiceResult;
+export function validStreamingLogin(login:unknown,options?:{allowCustom?:boolean}):boolean;
+export function validStreamingProfile(profile:unknown):boolean;
