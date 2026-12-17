@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 import { notifySavedSupportEvent } from '../../lib/support-notifications';
 import { requestSupportMail } from '../../lib/support-mail';
@@ -314,6 +315,11 @@ const SupportTickets: React.FC = () => {
             </div>
 
             <div className="space-y-5">
+              {selectedTicket.user_id && selectedTicket.subject === 'Link existing streaming service' && <section className="rounded-xl border border-cyan-500/30 bg-gray-900/70 p-4" aria-label="Existing service ownership review">
+                <h3 className="font-semibold text-white">Existing service ownership review</h3>
+                <p className="mt-2 text-sm leading-6 text-gray-300">This request identifies a claimed username, not an authenticated streaming owner. Verify the customer's ownership independently using known prior contact or service/payment records. Open the matching CRM customer, choose Link website account, review their confirmed website email and save only after verification. Do not reset credentials or collect payments to link a service.</p>
+                <Link to="/admin/crm" className="mt-3 inline-flex min-h-11 items-center rounded-lg border border-cyan-500/40 px-4 font-semibold text-cyan-200">Open customer CRM</Link>
+              </section>}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <span className="text-gray-400 text-sm">Status</span>

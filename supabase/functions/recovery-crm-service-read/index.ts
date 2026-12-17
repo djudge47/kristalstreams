@@ -2,10 +2,10 @@ import {portalUuid,portalEmail,portalPaymentId,readCustomerCrm} from "./ks-custo
 const project="https://jvmaliylbifeboxavrox.supabase.co";
 Deno.serve(async (req:Request)=>{
  const origin=req.headers.get("origin")||"";
- const allowed=/^https:\/\/kristalstreams-[a-z0-9]+-djudge47-7683s-projects\.vercel\.app$/.test(origin);
+ const allowed=origin==="https://kristalstream.com"||origin==="https://www.kristalstream.com"||/^https:\/\/kristalstreams-[a-z0-9]+-djudge47-7683s-projects\.vercel\.app$/.test(origin);
  const headers={"Content-Type":"application/json","Cache-Control":"private, no-store","Vary":"Authorization, Origin",...(allowed?{"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Methods":"GET, OPTIONS","Access-Control-Allow-Headers":"authorization, apikey, content-type"}:{})};
  const reply=(status:number,body:unknown)=>new Response(JSON.stringify(body),{status,headers});
- if(!allowed)return reply(403,{error:"Recovery Preview only."});
+ if(!allowed)return reply(403,{error:"Use the Kristal Streams website."});
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers});
  if(req.method!=="GET")return reply(405,{error:"Read-only service."});
  const url=new URL(req.url),q=url.searchParams, names=[...q.keys()].sort().join(",");

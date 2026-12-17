@@ -3,10 +3,10 @@ const project="https://jvmaliylbifeboxavrox.supabase.co";
 const keys=(v:unknown,list:string[])=>!!v&&typeof v==="object"&&!Array.isArray(v)&&Object.keys(v).sort().join(",")===[...list].sort().join(",");
 Deno.serve(async(req:Request)=>{
  const origin=req.headers.get("origin")||"";
- const allowed=/^https:\/\/kristalstreams-[a-z0-9]+-djudge47-7683s-projects\.vercel\.app$/.test(origin);
+ const allowed=origin==="https://kristalstream.com"||origin==="https://www.kristalstream.com"||/^https:\/\/kristalstreams-[a-z0-9]+-djudge47-7683s-projects\.vercel\.app$/.test(origin);
  const headers={"Content-Type":"application/json","Cache-Control":"private, no-store","Vary":"Authorization, Origin",...(allowed?{"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Methods":"POST, OPTIONS","Access-Control-Allow-Headers":"authorization, apikey, content-type"}:{})};
  const reply=(status:number,body:unknown)=>new Response(JSON.stringify(body),{status,headers});
- if(!allowed)return reply(403,{error:"Recovery Preview only."});
+ if(!allowed)return reply(403,{error:"Use the Kristal Streams website."});
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers});
  if(req.method!=="POST"||new URL(req.url).search||!/^application\/json(?:;\s*charset=utf-8)?$/i.test(req.headers.get("content-type")||""))return reply(405,{error:"Use the CRM linking form."});
  const token=/^Bearer ([^\s]+)$/i.exec(req.headers.get("authorization")||"")?.[1];
