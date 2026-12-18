@@ -58,7 +58,7 @@ test('invalid or inaccessible storage restores approved defaults without a write
   assert.ok(loadProgrammingDraft({getItem(){throw Error('denied')}}).error);
   assert.throws(() => saveProgrammingDraft({setItem(){throw Error('denied')}}, approvedProgrammingDraft()));
 });
-test('route is nested under admin, linked in CRM, and page has no network/provider calls', async () => {
+test('route is nested under admin, linked in CRM, and page has no direct network/provider calls', async () => {
   const read = path => readFile(new URL('../'+path, import.meta.url), 'utf8');
   const [app, layout, crm, page, config] = await Promise.all([
     read('src/App.tsx'), read('src/pages/admin/AdminLayout.tsx'), read('src/pages/admin/CRMOperationsCenter.tsx'),
