@@ -36,17 +36,17 @@ export function pendingExistingCustomerReturn(storage, now = Date.now()) {
 }
 
 // Explicit navigation wins. The caller still validates the destination with loginDestination.
-export function loginContinuation(from, search, existingPending, trialPending, automatic = false) {
-  const destination=automatic?EXISTING_CUSTOMER_CONNECT_PATH:EXISTING_SERVICE_LINK_PATH;
+export function loginContinuation(from, search, existingPending, trialPending) {
+  // Old connect and ticket bookmarks now return to the dashboard, not a separate workflow.
+  if (existingCustomerIntent(search, from)) return '/dashboard';
   if (from !== undefined && from !== null) return from;
-  if (existingCustomerIntent(search)) return destination;
   if (trialPending) return '/free-trial';
-  return existingPending ? destination : undefined;
+  return existingPending ? '/dashboard' : undefined;
 }
 
 export function suppressInstallPrompt(pathname, search = '') {
   const path = pathname.replace(/\/+$/, '') || '/';
-  return ['/existing-customers', '/existing-customers/connect', '/login', '/register', '/verify-email', '/forgot-password', '/reset-password'].includes(path)
+  return ['/existing-customers', '/existing-customers/connect', '/dashboard', '/login', '/register', '/verify-email', '/forgot-password', '/reset-password'].includes(path)
     || (path === '/client/support/new' && search === '?request=link-service');
 }
 
