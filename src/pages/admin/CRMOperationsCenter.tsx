@@ -30,6 +30,7 @@ import {
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import RoombaCustomerStatus from './RoombaCustomerStatus';
+import OriginalStreamingLoginRecovery from './OriginalStreamingLoginRecovery';
 import BulkXuiCheck from './BulkXuiCheck';
 import BulkCrmServiceSync from './BulkCrmServiceSync';
 import CustomerPortalLink from './CustomerPortalLink';
@@ -391,6 +392,7 @@ const CRMOperationsCenter: React.FC = () => {
                 <div className="grid grid-cols-2 gap-2 border-t border-gray-800 p-3 sm:grid-cols-3"><button disabled={isPreviewPaidCustomer(c)} onClick={() => openEdit(c)} className="inline-flex min-h-11 items-center justify-center rounded-lg bg-gray-800 px-3 py-2 text-xs font-semibold text-gray-200"><Edit3 className="mr-1.5 h-3.5 w-3.5" />Edit</button><button onClick={() => void openHistory(c)} className="inline-flex min-h-11 items-center justify-center rounded-lg bg-purple-500/10 px-3 py-2 text-xs font-semibold text-purple-300"><History className="mr-1.5 h-3.5 w-3.5" />History</button><button disabled={!c.xui_line_url} onClick={() => c.xui_line_url && window.open(c.xui_line_url, '_blank', 'noopener,noreferrer')} className="inline-flex min-h-11 items-center justify-center rounded-lg bg-cyan-500/10 px-3 py-2 text-xs font-semibold text-cyan-300 disabled:opacity-40"><ExternalLink className="mr-1.5 h-3.5 w-3.5" />XUI</button></div>
                 {!isPreviewPaidCustomer(c) && c.source !== 'roomba_preview_trial' && <div className="border-t border-gray-800 px-4 py-3"><button type="button" onClick={() => setPortalCustomer(c)} className="min-h-11 rounded-xl border border-cyan-500/30 px-4 py-2 text-sm font-semibold text-cyan-200">Link website account</button></div>}
                 <RoombaCustomerStatus customerId={c.id} panelId={c.external_id} username={c.username} savedExpiresAt={c.expiration_at} />
+                {customerId===c.id&&c.source==='roomba_live_paid'&&import.meta.env.VITE_KS_CRM_ORIGINAL_LOGIN_RECOVERY==='1'&&<OriginalStreamingLoginRecovery key={c.id} customerId={c.id} panelId={c.external_id} />}
               </article>
     );
   };
