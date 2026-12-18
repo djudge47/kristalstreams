@@ -1,0 +1,43 @@
+name: Locked paid credential release rehearsal
+
+on:
+  push:
+    branches:
+      - candidate/ks-paid-custom-credentials-20261218
+    paths:
+      - '.github/workflows/ks-paid-choice-locked-release.yml'
+      - 'payment-release/native-validation/assemble-paid-choice-locked-release.mjs'
+      - 'payment-release/native-validation/paid-choice-locked-release-native.mjs'
+      - 'payment-release/native-validation/public-rehearsal.mjs'
+      - 'payment-release/sql/ks-paid-choice-native-candidate.sql'
+      - 'payment-release/sql/ks-paid-choice-activation-native-candidate.sql'
+
+permissions:
+  contents: read
+jobs:
+  postgres-locked-release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install pinned disposable PostgreSQL
+        working-directory: payment-release/native-validation
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          (cd node_modules/@embedded-postgres/linux-x64 && node scripts/hydrate-symlinks.js)
+      - name: Check the candidate SQL is deterministic and matches reviewed sources
+        working-directory: payment-release/native-validation
+        run: |
+          node assemble-paid-choice-locked-release.mjs install > /tmp/ks-install.sql
+          node assemble-paid-choice-locked-release.mjs rollback > /tmp/ks-rollback.sql
+          sha256sum /tmp/ks-install.sql /tmp/ks-rollback.sql
+          ! grep -E '^create role |^grant |^create trigger ks_paid_choice_activation_version |^create or replace function public.ks_guard_live_provisioning_attempt' /tmp/ks-install.sql
+      - name: Rehearse locked installation with completed legacy payment and login
+        working-directory: payment-release/native-validation
+        run: node public-rehearsal.mjs bronze 1 --paid-choice-locked-release

@@ -10,6 +10,7 @@ import {createProductionAutomaticRuntime} from '../_server/ks-auto-production-ru
 import {createLivePaymentStatus} from '../_server/ks-live-payment-status.js';
 import {createVerifiedLiveCredentialReader} from '../_server/ks-verified-live-credential.js';
 import {readFile} from 'node:fs/promises';
+import {lockedReleaseRehearsal} from './paid-choice-locked-release-native.mjs';
 const uid='11111111-1111-4111-8111-111111111111',admin='22222222-2222-4222-8222-222222222222',revision='33333333-3333-4333-8333-333333333333',sid='cs_live_PublicFixture',rid='55555555-5555-4555-8555-555555555555',pi='pi_PublicFixture';
 const costs={bronze:[1,2,3,4,5],silver:[3,5,8,10,12],gold:[6,11,15,19,24],platinum:[12,22,31,38,47]};
 const packages=Object.entries(retailPlans).flatMap(([tier,p])=>Array.from({length:5},(_,j)=>({id:String(p.months*10+j+1),name:p.months+' Months + '+(j+1)+' Connections',maxConnections:j+1,paid:{count:p.months,unit:'months',credits:costs[tier][j]},trial:null,bouquets:[13,14],issues:[]})));
@@ -88,6 +89,13 @@ async function rehearse(tier,connections){
    const version=(await q("select login_envelope->>'version' as v from public.ks_live_provisioning_attempts"))[0].v;
    assert.equal(version,'1');
    console.log('PASS original v1 checkout, billing and credential reader with new extension installed');
+  }
+  if(process.argv.includes('--paid-choice-locked-release')){
+   assert(!process.argv.includes('--paid-choice-extension'));
+   await lockedReleaseRehearsal({native,db,q,
+    verifyLegacy:async()=>{assert.equal((await invoke(status,req({sessionId:sid}))).value.state,'setup_complete');const v=await invoke(credential,req({sessionId:sid}));assert.equal(v.code,200);assert.deepEqual(v.value.login,generatedLogin);assert.equal((await invoke(credential,req({sessionId:sid},'operator'))).code,404);},
+    verifyWorker:async()=>{assert.equal((await run()).state,'no_order');assert.equal(providerCreates,1);assert.equal(emails,1);}
+   });
   }
   session.payment_intent.latest_charge.refunded=true;assert.equal((await invoke(status,req({sessionId:sid}))).code,503);assert.equal((await invoke(credential,req({sessionId:sid}))).code,503);
   await db.exec("update ks_auto_execution_gateway.control set enabled=false;update ks_auto_execution_gateway.dispatch_policy set enabled=false,public_checkout_enabled=false");

@@ -80,3 +80,39 @@ credential route or live provider adapter is registered. Existing TypeScript
 diagnostics remain in older application files, with one declaration corrected
 by this candidate and no newly introduced diagnostics. An isolated web
 bundle is not proof of an approved full installer distribution build.
+
+## Locked-install rehearsal candidate (2026-12-18)
+
+Approved full website build and the real, exact 160058490-byte APK both passed
+GitHub Actions run [50404650424](https://github.com/djudge47/kristalstreams/actions/runs/50404650424).
+An additional aggregate-only checkpoint confirmed the public automatic policy
+is still enabled, direct checkout control is off, and unresolved holds are zero.
+No live control or record was changed.
+
+The deterministic locked-release assembler emits install or pre-activation
+rollback SQL only; it never connects to a database. It pins both reviewed
+disposable source versions and the exact existing production guard fingerprint.
+For review, generate from the checked-out candidate (not from production):
+
+```sh
+node payment-release/native-validation/assemble-paid-choice-locked-release.mjs install > locked-install-review.sql
+node payment-release/native-validation/assemble-paid-choice-locked-release.mjs rollback > locked-rollback-review.sql
+```
+
+The locked stage requires PostgreSQL 15.14, the non-superuser postgres role,
+all admission/worker/manual controls disabled, and no unresolved orders; it
+takes short transaction locks and fails closed on any mismatch. It creates
+only the empty private tables and locked routines: no new role, no changes to
+the existing v1 attempt guard or trigger, no new legacy trigger, no grants to
+any non-owner role, including unexpected Supabase default ACLs. Postgres
+retains ownership, including the existing receipt/worker-identity-checking
+definer; this is a locked-only design, not approval to grant its execution.
+Review least privilege for the separate activation step. The rollback
+requires the original guard and controls, empty sidecars and owner-only
+privileges. It drops the exact candidate objects using RESTRICT, never CASCADE.
+
+The separate branch-only native workflow tests actual PostgreSQL 15.14,
+the restricted role, a completed synthetic v1 order, hostile fixture default
+ACLs, gate refusals, access denials, old reader and worker compatibility,
+unchanged hashes of synthetic historical rows, and rollback. No live call.
+Do not execute the candidate against production based on this document alone.
