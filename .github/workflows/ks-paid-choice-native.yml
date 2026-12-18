@@ -32,6 +32,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          fetch-depth: 15
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
           node-version: '24'
@@ -51,7 +52,7 @@ jobs:
         run: |
           node --test payment-release/scripts/test-ks-paid-choice-form-render.mjs
           node payment-release/scripts/test-ks-live-checkout-screen.mjs
-          npm run typecheck
+          node payment-release/scripts/test-ks-paid-choice-typecheck-baseline.mjs
       - name: Compile the isolated checkout UI
         env:
           VITE_KS_PUBLIC_CATALOG_UI: "1"
