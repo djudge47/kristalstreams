@@ -1,4 +1,5 @@
 import {randomBytes} from 'node:crypto';
+import {createAdminOriginalLoginRecovery} from './ks-admin-original-login-recovery.js';
 import {createServiceSyncHandler} from './ks-crm-service-sync.js';
 import {createCustomerStatusHandler} from './ks-roomba-customer-status.js';
 import {createAdminPaymentHistoryHandler} from './ks-admin-payment-history.js';
@@ -14,8 +15,11 @@ export function createRestoredCrmReadRoute({env=process.env,createClient,readFac
  const comparison=createCustomerStatusHandler({...readSettings,comparePackage:true});
  const serviceSync=createServiceSyncHandler(settings);
  const paymentHistory=createAdminPaymentHistoryHandler({env:internalEnv,createClient});
+ const originalLoginRecovery=createAdminOriginalLoginRecovery({env:internalEnv,createClient,now});
  return async(req,res)=>{
   res.setHeader('Cache-Control','private, no-store');
+  // Target-scoped original login recovery is independent of provider availability.
+  if(req.query?.view==='original-login-recovery')return originalLoginRecovery(req,res);
   // Payment history depends on admin/database authorization, never the XUI write/read switches.
   if(req.query?.view==='admin-website-payments'&&internalEnv.VERCEL_ENV==='production')return paymentHistory(req,res);
   if(internalEnv.VERCEL_ENV!=='production'||internalEnv.KS_LIVE_PROVIDER_READ_ENABLED!=='true'||!['true','false'].includes(internalEnv.KS_LIVE_PROVIDER_WRITE_ENABLED))return res.status(503).json({error:'XUI status checks are unavailable.'});
