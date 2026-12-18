@@ -41,10 +41,11 @@ check('storage denial is safe',()=> {
   clearExistingCustomerReturn(blocked);
   assert.equal(pendingExistingCustomerReturn(blocked,now),false);
 });
-check('existing sign-in returns to link request',()=> {
-  assert.equal(loginContinuation(undefined,'?existing=1',false,false),EXISTING_SERVICE_LINK_PATH);
-  assert.equal(loginContinuation(undefined,'',true,false),EXISTING_SERVICE_LINK_PATH);
-  assert.equal(loginContinuation(EXISTING_SERVICE_LINK_PATH,'',false,true),EXISTING_SERVICE_LINK_PATH);
+check('existing sign-in returns directly to dashboard',()=> {
+  assert.equal(loginContinuation(undefined,'?existing=1',false,false),'/dashboard');
+  assert.equal(loginContinuation(undefined,'',true,false),'/dashboard');
+  assert.equal(loginContinuation(EXISTING_SERVICE_LINK_PATH,'',false,true),'/dashboard');
+  assert.equal(loginContinuation(EXISTING_CUSTOMER_CONNECT_PATH,'',false,true),'/dashboard');
 });
 check('trial return and other explicit destinations are preserved',()=> {
   assert.equal(loginContinuation('/free-trial','?existing=1',true,true),'/free-trial');
@@ -53,16 +54,16 @@ check('trial return and other explicit destinations are preserved',()=> {
   assert.equal(loginContinuation(undefined,'',false,false),undefined);
 });
 check('download prompt hidden only during account entry and link request',()=> {
-  for(const p of [EXISTING_CUSTOMERS_PATH,'/login','/register','/verify-email','/forgot-password','/reset-password'])assert.equal(suppressInstallPrompt(p),true);
+  for(const p of [EXISTING_CUSTOMERS_PATH,'/dashboard','/login','/register','/verify-email','/forgot-password','/reset-password'])assert.equal(suppressInstallPrompt(p),true);
   assert.equal(suppressInstallPrompt('/client/support/new','?request=link-service'),true);
-  for(const p of ['/','/free-trial','/download-app','/pricing','/dashboard','/client/account'])assert.equal(suppressInstallPrompt(p),false);
+  for(const p of ['/','/free-trial','/download-app','/pricing','/client/account'])assert.equal(suppressInstallPrompt(p),false);
   assert.equal(suppressInstallPrompt('/client/support/new','?request=renew-service'),false);
 });
-check('automatic connection respects explicit navigation and trial guard',()=> {
-  assert.equal(loginContinuation(undefined,'?existing=1',false,false,true),EXISTING_CUSTOMER_CONNECT_PATH);
-  assert.equal(loginContinuation(undefined,'',true,false,true),EXISTING_CUSTOMER_CONNECT_PATH);
-  assert.equal(loginContinuation(undefined,'',true,true,true),'/free-trial');
-  assert.equal(loginContinuation(EXISTING_SERVICE_LINK_PATH,'',false,true,true),EXISTING_SERVICE_LINK_PATH);
+check('dashboard return respects explicit navigation and trial guard',()=> {
+  assert.equal(loginContinuation(undefined,'?existing=1',false,false),'/dashboard');
+  assert.equal(loginContinuation(undefined,'',true,false),'/dashboard');
+  assert.equal(loginContinuation(undefined,'',true,true),'/free-trial');
+  assert.equal(loginContinuation(EXISTING_SERVICE_LINK_PATH,'',false,true),'/dashboard');
   assert.equal(existingCustomerIntent('',EXISTING_CUSTOMER_CONNECT_PATH),true);
   assert.equal(suppressInstallPrompt(EXISTING_CUSTOMER_CONNECT_PATH),true);
 });
