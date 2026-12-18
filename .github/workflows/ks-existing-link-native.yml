@@ -1,0 +1,46 @@
+name: Native existing-customer link rehearsal
+
+on:
+  push:
+    branches:
+      - qa/ks-existing-auto-link-native-20261217
+    paths:
+      - '.github/workflows/ks-existing-link-native.yml'
+      - 'scripts/test-ks-existing-link-native.mjs'
+      - 'payment-release/sql/ks-existing-customer-link-candidate.sql'
+
+permissions:
+  contents: read
+
+jobs:
+  isolated-link-rehearsal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:15.14-bookworm
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: fictional-native-fixture
+          POSTGRES_DB: ks_disposable_existing_link_test
+        ports:
+          - '127.0.0.1:5432:5432'
+        options: >-
+          --health-cmd "pg_isready -U postgres -d ks_disposable_existing_link_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Test exact candidate SQL on isolated PostgreSQL
+        env:
+          KS_NATIVE_PG_URL: postgresql://postgres:fictional-native-fixture@127.0.0.1:5432/ks_disposable_existing_link_test
+          KS_NATIVE_DISPOSABLE_ACK: existing-link-fixtures
+        run: node scripts/test-ks-existing-link-native.mjs
