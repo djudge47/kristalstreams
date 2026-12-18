@@ -8,6 +8,8 @@ on:
       - '.github/workflows/ks-paid-choice-native.yml'
       - 'payment-release/sql/ks-paid-choice*-candidate.sql'
       - 'payment-release/native-validation/paid-choice*-native.mjs'
+      - 'payment-release/native-validation/assemble-paid-choice-locked-release.mjs'
+      - 'payment-release/native-validation/public-rehearsal.mjs'
       - 'payment-release/_server/ks-paid-choice-*.js'
       - 'payment-release/_server/ks-paid-credential-reservation.js'
       - 'payment-release/_server/ks-live-worker-contract.js'
@@ -72,3 +74,6 @@ jobs:
       - name: Verify original v1 workflow with extension installed
         working-directory: payment-release/native-validation
         run: node public-rehearsal.mjs bronze 1 --paid-choice-extension
+      - name: Verify locked production-style install and rollback using legacy data
+        working-directory: payment-release/native-validation
+        run: node public-rehearsal.mjs bronze 1 --paid-choice-locked-release
