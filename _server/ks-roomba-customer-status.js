@@ -1,3 +1,4 @@
+import { loadPaidLineStatusBinding } from './ks-paid-line-status-binding.js';
 import { createRoombaPreviewHandler } from './ks-roomba-preview.js';
 import { createFixieDispatcher } from './ks-fixie-proxy.js';
 import { buildRenewalReview } from './ks-roomba-renewal-review.js';
@@ -103,7 +104,7 @@ export function createCustomerStatusHandler({ createClient, env = process.env, n
       || !env.VITE_SUPABASE_ANON_KEY || (!productionRead && !env.SUPABASE_SERVICE_ROLE_KEY) || !env.ROOMBA_PREVIEW_SECRET) {
       return reply(503, { error: 'The Kristal Streams status connection is not configured.' });
     }
-    let customer, actorId;
+    let customer, actorId, paidBinding;
     try {
       const auth = createClient(env.VITE_SUPABASE_URL, env.VITE_SUPABASE_ANON_KEY, productionRead?{...options,global:{headers:{Authorization:'Bearer '+token}}}:options);
       const { data, error } = await auth.auth.getUser(token);
@@ -113,20 +114,27 @@ export function createCustomerStatusHandler({ createClient, env = process.env, n
       if (user.is_anonymous || !user.email_confirmed_at || user.email?.trim().toLowerCase() !== 'djudge47@gmail.com') {
         return reply(403, { error: 'Only the Kristal Streams administrator can check XUI status.' });
       }
-      // The restored production route reads through the existing admin RLS policy using the verified caller; no service-role access.
+      // Read the CRM row through the verified caller's RLS policy. Paid status may additionally verify the restricted billing metadata server-side.
       const admin = productionRead?auth:createClient(env.VITE_SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, options);
+      const paidStatusOnly=productionRead&&!comparePackage&&!reviewRenewal&&!reviewRequestedOrder;
       const { data: row, error: readError } = await admin.from('iptv_customers')
-        .select(reviewRenewal ? 'id,external_id,username,expiration_at' : 'id,external_id,username').eq('id', customerId).maybeSingle();
+        .select(reviewRenewal ? 'id,external_id,username,expiration_at' : paidStatusOnly ? 'id,external_id,username,source' : 'id,external_id,username').eq('id', customerId).maybeSingle();
       if (readError) throw new Error('crm_unavailable');
       if (!row) return reply(404, { error: 'The CRM customer was not found.' });
       if (row.id !== customerId || !lineId(row.external_id) || typeof row.username !== 'string' || !/^[A-Za-z0-9_.-]{3,64}$/.test(row.username)) {
         return reply(409, { error: 'Review the saved Panel ID and IPTV username before checking XUI.' });
       }
       customer = row;
+      if(paidStatusOnly&&row.source==='roomba_live_paid'){
+        if(!env.SUPABASE_SERVICE_ROLE_KEY)return reply(503,{error:'The saved paid line identity cannot be verified. No records have changed.'});
+        const store=createClient(env.VITE_SUPABASE_URL,env.SUPABASE_SERVICE_ROLE_KEY,options);
+        try{paidBinding=await loadPaidLineStatusBinding(store,row);}catch{return reply(409,{error:'The saved paid line identity cannot be verified. No records have changed.'});}
+      }
     } catch { return reply(503, { error: 'Admin access or the saved customer could not be verified.' }); }
 
     // Auth and current CRM identity are checked even for cached results.
     const key = JSON.stringify([customer.id, String(customer.external_id), customer.username,
+      paidBinding?.resellerId??null,
       ...(reviewRequestedOrder ? [requested.months, requested.connections] : [])]);
     const cached = cache.get(key);
     if (cached && now() - Date.parse(cached.checkedAt) < 60000
@@ -143,12 +151,16 @@ export function createCustomerStatusHandler({ createClient, env = process.env, n
         retryAt = now() + 30000;
         const promise = (async () => {
           const startedAt = new Date(now()).toISOString();
-          const account = await read(accountHandler, 'account');
-          if (account.status !== 'connected' || !lineId(account.account?.id)) throw new StatusReadFailure('account', 'verification_failed');
+          // A completed paid line has a verified reseller binding. Read only
+          // that line instead of waiting on the reseller-wide user_info response.
+          // All other paths retain the original live reseller/username checks.
+          const account = paidBinding ? {account:{id:paidBinding.resellerId}} : await read(accountHandler, 'account');
+          if ((!paidBinding&&account.status !== 'connected') || !lineId(account.account?.id)) throw new StatusReadFailure('account', 'verification_failed');
           const result = await read(factory({ readAction: 'get_line', lineId: String(customer.external_id) }), 'line');
           const line = result.line;
           if (result.status !== 'line_ready' || line?.id !== String(customer.external_id)
-            || line.username !== customer.username || line.resellerId !== String(account.account.id)) throw new StatusReadFailure('line', 'identity_mismatch');
+            || typeof line.username !== 'string' || !/^[A-Za-z0-9_.-]{3,64}$/.test(line.username)
+            || (!paidBinding&&line.username !== customer.username) || line.resellerId !== String(account.account.id)) throw new StatusReadFailure('line', 'identity_mismatch');
           if (!Number.isFinite(Date.parse(line.expiresAt)) || !Number.isInteger(line.connections) || line.connections < 1 || line.connections > 32
             || ![line.trial, line.enabled, line.adminEnabled].every(value => typeof value === 'boolean')) throw new StatusReadFailure('line', 'verification_failed');
           let renewalContext;
@@ -180,6 +192,7 @@ export function createCustomerStatusHandler({ createClient, env = process.env, n
           }
           const safe = {
             customerId, lineId: line.id, username: line.username, expiresAt: new Date(line.expiresAt).toISOString(),
+            ...(paidBinding?{identityCheck:'paid-line-binding',savedUsername:customer.username,credentialsOutOfSync:line.username!==customer.username}:{}),
             connectionsAllowed: line.connections, trial: line.trial, enabled: line.enabled, adminEnabled: line.adminEnabled,
             checkedAt: new Date(now()).toISOString(),
             ...(reviewRenewal ? { renewalContext } : {}),
