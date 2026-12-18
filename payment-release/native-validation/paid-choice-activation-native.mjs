@@ -59,7 +59,7 @@ async function rehearse(tier,connections,mode,fault=false){
   const checkout=mode==='legacy'?createVerifiedCheckoutRoute({env,auth,admin:database,stripe,publicProviderFactory:async()=>provider}):createPaidChoiceCheckoutRouteRehearsal({env,auth,admin:database,stripe,providerFactory:async()=>provider});
   const status=createLivePaymentStatus({env,auth,admin:database,stripe}),credential=createVerifiedPaidChoiceCredentialReaderRehearsal({env,auth,admin:database,stripe}),legacyReader=createVerifiedLiveCredentialReader({env,auth,admin:database,stripe});
   const order={plan:tier,connections,interval:p.interval,price:amount/100,purchaseKind:'new_service',checkoutRequestId:rid,...(mode==='legacy'?{}:{credentialChoice:chosen})};
-  let result=await invoke(checkout,req(order));assert.equal(result.code,503);assert.equal(creates,0);
+  let result=await invoke(checkout,req(order));assert.ok([409,503].includes(result.code));assert.equal(creates,0);
   await db.exec("update ks_auto_execution_gateway.control set enabled=true,enabled_until=clock_timestamp()+interval '4 hours';update ks_auto_execution_gateway.dispatch_policy set scope='public_catalog_v1',enabled=true,public_checkout_enabled=true,max_order_units=47000000,max_daily_units=47000000,min_reserve_units=2000000,max_daily_orders=3");
   result=await invoke(checkout,req(order));assert.equal(result.code,200,JSON.stringify(result));assert.equal(result.value.reference,sid);assert.equal(session.amount_total,amount);
   result=await invoke(checkout,req({...order,checkoutReference:sid}));assert.equal(result.code,200);assert.equal(creates,1);

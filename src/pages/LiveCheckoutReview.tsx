@@ -9,7 +9,7 @@ import type {StreamingCredentialChoice} from '../../_shared/ks-streaming-credent
 import {pilotOrder} from '../../_shared/ks-pilot-ui.js';
 import {RENEW_SERVICE_PATH,UPGRADE_TRIAL_PATH} from '../../_shared/ks-service-order-request.js';
 export default function LiveCheckoutReview({pilot=false}:{pilot?:boolean}){
- const {state}=useLocation(),order=checkedNewOrder(pilot?pilotOrder:state),enabled=pilot?pilotCheckoutUiEnabled:checkoutUiEnabled;
+ const {state}=useLocation(),order=checkedNewOrder(pilot?pilotOrder:state),enabled=pilot?pilotCheckoutUiEnabled:(checkoutUiEnabled||paidChoiceCheckoutUiEnabled);
  const [confirmed,setConfirmed]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const inFlight=useRef(false),[canResume,setCanResume]=useState(false);
  const paidChoice=!pilot&&paidChoiceCheckoutUiEnabled;

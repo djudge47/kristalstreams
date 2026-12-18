@@ -1,11 +1,9 @@
 import {livePilotUiEnabled,publicCatalogUiEnabled} from '../../_shared/ks-pilot-ui.js';
-// Locked by default; public and restricted pilot routes are mutually exclusive.
+import {paidChoiceUiActive} from '../../_shared/ks-paid-choice-ui.js';
+// Locked by default; the original public and pilot routes stay production-only.
 export const checkoutUiEnabled=publicCatalogUiEnabled;
-export const checkoutReviewEnabled=import.meta.env.VITE_KS_CHECKOUT_SCREEN_REVIEW==='1';
-
+// The rehearsal can navigate to review and use only the separate fixture API.
+export const paidChoiceCheckoutUiEnabled=paidChoiceUiActive(import.meta.env);
+export const checkoutReviewEnabled=import.meta.env.VITE_KS_CHECKOUT_SCREEN_REVIEW==='1'||paidChoiceCheckoutUiEnabled;
 export const paymentStatusUiEnabled=livePilotUiEnabled||publicCatalogUiEnabled;
 export const pilotCheckoutUiEnabled=livePilotUiEnabled;
-
-
-// Rehearsal builds only: the production UI cannot expose an unregistered API.
-export const paidChoiceCheckoutUiEnabled=checkoutUiEnabled&&import.meta.env.MODE==='ks-paid-choice-rehearsal'&&import.meta.env.VITE_KS_PAID_CHOICE_UI==='1';
