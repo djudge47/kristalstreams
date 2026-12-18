@@ -15,7 +15,7 @@ try{
  for(const cfg of ['tsconfig.app.json','tsconfig.node.json','tsconfig.api.json']){
   const diagnostics=cwd=>{
    const r=command(process.execPath,[compiler,'-p',cfg,'--noEmit','--pretty','false'],cwd);
-   const lines=(r.stdout+'\n'+r.stderr).split(/\r?\n/).filter(l=>/error TS\d+:/.test(l));
+   const lines=(r.stdout+'\n'+r.stderr).split(/\r?\n/).filter(l=>/error TS\d+:/.test(l)).map(l=>l.replaceAll(cwd,'<checkout>').replaceAll(root,'<checkout>'));
    if(r.status!==0&&!lines.length)throw Error('TypeScript failed without diagnostics: '+cfg);
    return lines;
   };
