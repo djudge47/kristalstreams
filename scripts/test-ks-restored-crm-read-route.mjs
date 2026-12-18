@@ -3,12 +3,12 @@ import {createRestoredCrmReadRoute} from '../_server/ks-restored-crm-read-route.
 import {createRoombaPreviewHandler} from '../_server/ks-roomba-preview.js';
 import {compareBulkLine,runBulkXuiCheck} from '../_shared/ks-crm-bulk-check.js';
 const env={VERCEL_ENV:'production',KS_LIVE_PROVIDER_READ_ENABLED:'true',KS_LIVE_PROVIDER_WRITE_ENABLED:'false',VITE_SUPABASE_URL:'https://jvmaliylbifeboxavrox.supabase.co',VITE_SUPABASE_ANON_KEY:'fixture-anon',KS_LIVE_ROOMBA_API_URL:'https://cdn.rooomba.tv/WDXTMHmN/',KS_LIVE_ROOMBA_API_KEY:'fixture-key',FIXIE_URL:'http://test:fixture-password@fixture.usefixie.com:80'};
-const customerId='11111111-1111-4111-8111-111111111111',customer={id:customerId,external_id:1001,username:'fixture_user'};
+const customerId='11111111-1111-4111-8111-111111111111',customer={id:customerId,external_id:1001,username:'fixture_user',source:'panel_screenshot_import'};
 let calls=0,reads=0,wrongIdentity=false;
 const createClient=(url,key,options)=>{
  assert.equal(url,env.VITE_SUPABASE_URL);assert.equal(key,'fixture-anon');
  const authorization=options.global.headers.Authorization;
- return {auth:{getUser:async token=>({data:{user:{id:customerId,email:['admin','anonymous','unconfirmed'].includes(token)?'djudge47@gmail.com':'customer@example.invalid',email_confirmed_at:'2026-01-01',is_anonymous:false}},error:null})},from(table){assert.equal(authorization,'Bearer admin');assert.equal(table,'iptv_customers');reads++;return {select(fields){assert.equal(fields,'id,external_id,username');return {eq(col,value){assert.equal(col,'id');assert.equal(value,customerId);return {maybeSingle:async()=>({data:customer,error:null})}}}}}}};
+ return {auth:{getUser:async token=>({data:{user:{id:customerId,email:['admin','anonymous','unconfirmed'].includes(token)?'djudge47@gmail.com':'customer@example.invalid',email_confirmed_at:'2026-01-01',is_anonymous:false}},error:null})},from(table){assert.equal(authorization,'Bearer admin');assert.equal(table,'iptv_customers');reads++;return {select(fields){assert.ok(['id,external_id,username','id,external_id,username,source'].includes(fields));return {eq(col,value){assert.equal(col,'id');assert.equal(value,customerId);return {maybeSingle:async()=>({data:customer,error:null})}}}}}}};
 };
 const readFactory=({readAction,lineId})=>async(req,res)=>{
  assert.equal(req.method,'GET');calls++;
