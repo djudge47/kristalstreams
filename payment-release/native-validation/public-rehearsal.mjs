@@ -19,6 +19,10 @@ async function rehearse(tier,connections){
  const db={query:(...args)=>native.admin.query(...args),exec:s=>native.admin.query(s)};
  try{
   const {q}=await prepare({db,uid,admin,revision,packages,mapping});
+  if(process.argv.includes('--paid-choice-extension')){
+   await db.exec("create function auth.uid() returns uuid language sql stable as $$select null::uuid$$;set ks.paid_choice_disposable_ack='synthetic-paid-choice-native-v1'");
+   for(const name of ['ks-paid-choice-native-candidate.sql','ks-paid-choice-activation-native-candidate.sql'])await db.exec(await readFile(new URL('../sql/'+name,import.meta.url),'utf8'));
+  }
   const customer=(await q("select to_jsonb(u) as v from auth.users u where id=$1",[uid]))[0].v;
   const operator=(await q("select to_jsonb(u) as v from auth.users u where id=$1",[admin]))[0].v;
   const svc=await native.connect('authenticator');await svc.query('set role service_role');
@@ -79,6 +83,12 @@ async function rehearse(tier,connections){
   const safe=await invoke(credential,req({sessionId:sid},'customer','GET'));assert.equal(safe.value.ready,true);assert(!Object.hasOwn(safe.value,'login'));
   const revealed=await invoke(credential,req({sessionId:sid}));assert.equal(revealed.code,200);assert.deepEqual(revealed.value.login,generatedLogin);
   assert.equal((await invoke(credential,req({sessionId:sid},'operator'))).code,404);
+  if(process.argv.includes('--paid-choice-extension')){
+   assert.equal((await q('select count(*)::int n from ks_paid_choice_private.activation_bindings'))[0].n,0);
+   const version=(await q("select login_envelope->>'version' as v from public.ks_live_provisioning_attempts"))[0].v;
+   assert.equal(version,'1');
+   console.log('PASS original v1 checkout, billing and credential reader with new extension installed');
+  }
   session.payment_intent.latest_charge.refunded=true;assert.equal((await invoke(status,req({sessionId:sid}))).code,503);assert.equal((await invoke(credential,req({sessionId:sid}))).code,503);
   await db.exec("update ks_auto_execution_gateway.control set enabled=false;update ks_auto_execution_gateway.dispatch_policy set enabled=false,public_checkout_enabled=false");
   assert.equal((await run()).state,'locked');
@@ -92,3 +102,4 @@ for(const [tier] of Object.entries(retailPlans))for(let c=1;c<=5;c++){
  await rehearse(tier,c);n++;
 }
 console.log('PASS '+n+' public complete native purchase workflows; real isolated PostgreSQL roles/TLS, simulated Stripe/XUI/mail only.');
+

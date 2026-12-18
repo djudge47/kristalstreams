@@ -52,3 +52,6 @@ jobs:
       - name: Verify native CRM completion and owner dashboard reveal
         working-directory: payment-release/native-validation
         run: node paid-choice-activation-native.mjs
+      - name: Verify original v1 workflow with extension installed
+        working-directory: payment-release/native-validation
+        run: node public-rehearsal.mjs bronze 1 --paid-choice-extension
