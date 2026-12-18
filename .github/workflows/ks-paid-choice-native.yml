@@ -1,0 +1,41 @@
+name: Isolated paid streaming credential storage
+
+on:
+  push:
+    branches:
+      - candidate/ks-paid-custom-credentials-20261218
+    paths:
+      - '.github/workflows/ks-paid-choice-native.yml'
+      - 'payment-release/sql/ks-paid-choice-native-candidate.sql'
+      - 'payment-release/native-validation/paid-choice-native.mjs'
+      - 'payment-release/_server/ks-paid-choice-*.js'
+      - 'payment-release/_server/ks-paid-credential-reservation.js'
+      - 'payment-release/scripts/test-ks-paid-choice-*.mjs'
+
+permissions:
+  contents: read
+
+jobs:
+  native-credential-reservation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Verify simulated checkout and payment handoff
+        run: |
+          node --test payment-release/scripts/test-ks-paid-credential-reservation.mjs payment-release/scripts/test-ks-paid-choice-checkout-rehearsal.mjs
+          node payment-release/scripts/test-ks-public-checkout-admission.mjs
+      - name: Install existing pinned disposable PostgreSQL runtime
+        working-directory: payment-release/native-validation
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          (cd node_modules/@embedded-postgres/linux-x64 && node scripts/hydrate-symlinks.js)
+      - name: Verify independent transaction and worker-role boundaries
+        working-directory: payment-release/native-validation
+        run: node paid-choice-native.mjs
