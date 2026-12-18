@@ -1,11 +1,14 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Download, Plus, RotateCcw, Save, ShieldCheck, Tv } from 'lucide-react';
 import {
   APPROVED_BOUQUETS, approvedProgrammingDraft, exportProgrammingDraft,
-  loadProgrammingDraft, saveProgrammingDraft, validateProgrammingDraft,
+  loadProgrammingDraft, validateProgrammingDraft,
   type ProgrammingDraft,
 } from '../../../_shared/ks-programming-draft.js';
+
+import { loadCrmProgramming, saveCrmProgramming } from '../../lib/crm-programming';
+import type { ProgrammingConfig } from '../../../_shared/ks-programming-config.js';
 
 const initialDraft = () => {
   try { return loadProgrammingDraft(window.localStorage); }
@@ -13,16 +16,56 @@ const initialDraft = () => {
 };
 
 export default function ProgrammingManager() {
-  const [initial] = useState(initialDraft);
-  const [draft, setDraft] = useState<ProgrammingDraft>(initial.draft);
-  const [savedDraft, setSavedDraft] = useState<ProgrammingDraft | null>(initial.saved ? initial.draft : null);
+  const [previousLocal] = useState(initialDraft);
+  const [draft, setDraft] = useState<ProgrammingDraft>(approvedProgrammingDraft);
+  const [central, setCentral] = useState<ProgrammingConfig | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [reloadRequired, setReloadRequired] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+  const requestRef = useRef<AbortController | null>(null);
   const [name, setName] = useState('');
   const [message, setMessage] = useState('');
-  const [error, setError] = useState(initial.error || '');
+  const [error, setError] = useState('');
   const catalog = [...APPROVED_BOUQUETS, ...draft.additional];
-  const saved = savedDraft !== null && JSON.stringify(draft) === JSON.stringify(savedDraft);
+  const saved = central !== null && JSON.stringify(draft) === JSON.stringify(central.draft);
+  const readOnly = loading || saving || central === null || reloadRequired;
+  const hasLocalDraft = previousLocal.saved && central !== null &&
+    previousLocal.draft.selected.length > 0 && JSON.stringify(previousLocal.draft) !== JSON.stringify(central.draft);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    requestRef.current = controller;
+    let active = true;
+    setLoading(true);
+    setError('');
+    setMessage('');
+    void loadCrmProgramming(controller.signal).then(config => {
+      if (!active) return;
+      setCentral(config);
+      setDraft(config.draft);
+      setReloadRequired(false);
+    }).catch((reason: unknown) => {
+      if (!active) return;
+      setError(reason instanceof Error ? reason.message : 'The CRM configuration could not be loaded.');
+      setReloadRequired(true);
+    }).finally(() => {
+      if (active) setLoading(false);
+    });
+    return () => {
+      active = false;
+      controller.abort();
+      requestRef.current?.abort();
+    };
+  }, [reloadKey]);
+
+  function reload() {
+    if (!saved && central && !window.confirm('Reload saved CRM programming and discard unsaved edits?')) return;
+    setReloadKey(value => value + 1);
+  }
 
   function change(next: ProgrammingDraft) {
+    if (readOnly) return;
     try {
       setDraft(validateProgrammingDraft(next));
       setMessage('');
@@ -33,6 +76,7 @@ export default function ProgrammingManager() {
   }
 
   function addBouquet() {
+    if (readOnly) return;
     const label = name.trim();
     if (!label || catalog.some(value => value.toLowerCase() === label.toLowerCase())) {
       setError('Enter a new, unique provider bouquet name.');
@@ -49,16 +93,25 @@ export default function ProgrammingManager() {
     }
   }
 
-  function saveDraft() {
+  async function saveDraft() {
+    if (readOnly || !central || !draft.selected.length) return;
+    const controller = new AbortController();
+    requestRef.current = controller;
+    setSaving(true);
+    setError('');
+    setMessage('');
     try {
-      const value = saveProgrammingDraft(window.localStorage, draft);
-      setDraft(value);
-      setSavedDraft(value);
-      setError('');
-      setMessage('Draft saved in this browser. No customer or XUI changes were made.');
-    } catch {
-      setError('Draft could not be saved. Check that a bouquet is selected and browser storage is available.');
-      setMessage('');
+      const config = await saveCrmProgramming(draft, central.revision, controller.signal);
+      if (controller.signal.aborted) return;
+      setCentral(config);
+      setDraft(config.draft);
+      setMessage('Draft saved centrally in the CRM. No customer or XUI changes were made.');
+    } catch (reason: unknown) {
+      if (controller.signal.aborted) return;
+      setError(reason instanceof Error ? reason.message : 'Save could not be confirmed. Reload the CRM configuration.');
+      setReloadRequired(true);
+    } finally {
+      if (!controller.signal.aborted) setSaving(false);
     }
   }
 
@@ -112,7 +165,7 @@ export default function ProgrammingManager() {
             {catalog.map(bouquet => (
               <div key={bouquet} className="flex items-center gap-2 rounded-xl border border-gray-700 bg-gray-900/70 p-3">
                 <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3">
-                  <input type="checkbox" checked={draft.selected.includes(bouquet)} onChange={event => change({
+                  <input type="checkbox" disabled={readOnly} checked={draft.selected.includes(bouquet)} onChange={event => change({
                     ...draft,
                     selected: event.target.checked ? [...draft.selected, bouquet] : draft.selected.filter(value => value !== bouquet),
                   })} className="h-5 w-5 shrink-0 accent-red-500" />
@@ -121,7 +174,7 @@ export default function ProgrammingManager() {
                     <span className="block text-xs text-gray-400">{APPROVED_BOUQUETS.includes(bouquet) ? 'Approved baseline' : 'Additional draft category'} · Provider ID unverified</span>
                   </span>
                 </label>
-                {!APPROVED_BOUQUETS.includes(bouquet) && <button type="button" onClick={() => change({
+                {!APPROVED_BOUQUETS.includes(bouquet) && <button type="button" disabled={readOnly} onClick={() => change({
                   ...draft, additional: draft.additional.filter(value => value !== bouquet),
                   selected: draft.selected.filter(value => value !== bouquet),
                 })} className="min-h-11 shrink-0 rounded-lg px-2 text-xs font-semibold text-gray-300 hover:bg-gray-700" aria-label={'Remove draft category ' + bouquet}>Remove</button>}
@@ -131,8 +184,8 @@ export default function ProgrammingManager() {
           <div className="mt-5 border-t border-gray-700 pt-4">
             <label htmlFor="programming-bouquet-name" className="block text-sm font-semibold text-white">Add another bouquet for review</label>
             <div className="mt-2 flex flex-col gap-2 sm:flex-row">
-              <input id="programming-bouquet-name" value={name} maxLength={100} onChange={event => setName(event.target.value)} placeholder="Exact provider bouquet name" className="min-h-11 min-w-0 flex-1 rounded-lg border border-gray-600 bg-gray-900 px-3 text-sm text-white" />
-              <button type="button" onClick={addBouquet} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-gray-600 px-4 font-semibold hover:bg-gray-700"><Plus size={16} aria-hidden="true" /> Add</button>
+              <input id="programming-bouquet-name" disabled={readOnly} value={name} maxLength={100} onChange={event => setName(event.target.value)} placeholder="Exact provider bouquet name" className="min-h-11 min-w-0 flex-1 rounded-lg border border-gray-600 bg-gray-900 px-3 text-sm text-white" />
+              <button type="button" disabled={readOnly} onClick={addBouquet} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-gray-600 px-4 font-semibold hover:bg-gray-700"><Plus size={16} aria-hidden="true" /> Add</button>
             </div>
             <p className="mt-2 text-xs text-gray-400">The full provider catalog is not connected. An added name remains unverified.</p>
           </div>
@@ -153,10 +206,12 @@ export default function ProgrammingManager() {
           </section>
           <section className="space-y-3 rounded-2xl border border-gray-700 bg-gray-800/90 p-4 sm:p-5">
             <h2 className="font-semibold text-white">Review configuration</h2>
-            <p className="text-sm text-gray-400">{saved ? 'Saved locally in this browser.' : 'Draft not yet saved.'} Nothing is synchronized to XUI or the CRM database.</p>
-            <button type="button" disabled={!draft.selected.length} onClick={saveDraft} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-red-600 px-4 font-semibold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"><Save size={18} aria-hidden="true" /> Save local draft</button>
+            <p className="text-sm text-gray-400" aria-live="polite">{loading ? 'Loading saved CRM configuration…' : central ? (saved && !reloadRequired ? 'Saved centrally in the CRM · Revision ' + central.revision : 'Unsaved changes or reload required.') : 'Central configuration unavailable.'} XUI assignment remains disabled.</p>
+            {hasLocalDraft && <button type="button" disabled={readOnly} onClick={() => change(previousLocal.draft)} className="inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-gray-600 px-4 font-semibold disabled:opacity-50">Use previous browser draft</button>}
+            <button type="button" disabled={loading || saving} onClick={reload} className="inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-gray-600 px-4 font-semibold disabled:opacity-50">Reload saved CRM configuration</button>
+            <button type="button" disabled={readOnly || saved || !draft.selected.length} onClick={() => void saveDraft()} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-red-600 px-4 font-semibold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"><Save size={18} aria-hidden="true" /> {saving ? 'Saving…' : 'Save CRM draft'}</button>
             <button type="button" disabled={!draft.selected.length} onClick={downloadDraft} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-gray-600 px-4 font-semibold hover:bg-gray-700 disabled:cursor-not-allowed disabled:opacity-50"><Download size={18} aria-hidden="true" /> Export for verification</button>
-            <button type="button" onClick={() => change(approvedProgrammingDraft())} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg text-sm font-semibold text-gray-300 hover:bg-gray-700"><RotateCcw size={16} aria-hidden="true" /> Restore approved defaults</button>
+            <button type="button" disabled={readOnly} onClick={() => change(approvedProgrammingDraft())} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg text-sm font-semibold text-gray-300 hover:bg-gray-700"><RotateCcw size={16} aria-hidden="true" /> Restore approved defaults</button>
           </section>
         </aside>
       </div>
