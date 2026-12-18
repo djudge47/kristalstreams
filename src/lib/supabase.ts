@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { isRecoveryProgrammingPatch } from '../../_shared/ks-programming-config.js';
 
 const configuredUrl = 'https://jvmaliylbifeboxavrox.supabase.co';
 const configuredAnonKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imp2bWFsaXlsYmlmZWJveGF2cm94Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDY4OTI1OTYsImV4cCI6MjA2MjQ2ODU5Nn0._Ovok_k91_J2I4A5juSLfI7wuagGGI4bXuuAKBTsuvc';
@@ -90,7 +91,7 @@ const recoveryFetch: typeof fetch = async (input, init) => {
     (url.pathname === '/auth/v1/user' && method === 'PUT' && await isWebsitePasswordUpdate(request)) ||
     await isSignupVerificationResend(request, url);
   const allowedRead = url.pathname.startsWith('/rest/v1/') && !url.pathname.startsWith('/rest/v1/rpc/') && ['GET','HEAD'].includes(method);
-  if (url.origin !== 'https://jvmaliylbifeboxavrox.supabase.co' || !(allowedAuth || allowedRead || isSlideMutation(method, url) || (url.pathname === '/functions/v1/recovery-support-notifications' && method === 'POST') || (url.pathname === '/functions/v1/resend-email' && ['GET','POST'].includes(method)) || await isRecoverySupportInsert(request,url) || await isRecoveryProfileInsert(request,url) || await isRecoveryCustomerPatch(request,url))) {
+  if (url.origin !== 'https://jvmaliylbifeboxavrox.supabase.co' || !(allowedAuth || allowedRead || isSlideMutation(method, url) || (url.pathname === '/functions/v1/recovery-support-notifications' && method === 'POST') || (url.pathname === '/functions/v1/resend-email' && ['GET','POST'].includes(method)) || await isRecoverySupportInsert(request,url) || await isRecoveryProfileInsert(request,url) || await isRecoveryCustomerPatch(request,url) || await isRecoveryProgrammingPatch(request,url))) {
     return new Response(JSON.stringify({message:'Unavailable in restricted recovery Preview'}), {status:403,headers:{'Content-Type':'application/json'}});
   }
   return fetch(request, {redirect:'error'});
