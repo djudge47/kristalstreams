@@ -1,7 +1,7 @@
 {
   "routes": [
     {
-      "src": "^/api(?:$|/(?!ks-stripe-webhook$|ks-create-checkout$|ks-payment-status$|ks-live-streaming-login$|ks-live-operator$|ks-auto-order$|ks-roomba-crm$|ks-trial-preview$|ks-trial-preview-readiness$|ks-trial-pilot$|ks-trial-public$).*)$",
+      "src": "^/api(?:$|/(?!ks-stripe-webhook$|ks-create-checkout$|ks-payment-status$|ks-live-streaming-login$|ks-live-operator$|ks-auto-order$|ks-roomba-crm$|ks-trial-preview$|ks-trial-preview-readiness$|ks-trial-pilot$|ks-trial-public$|ks-existing-customer-link$).*)$",
       "status": 403,
       "headers": {
         "Cache-Control": "no-store"
@@ -48,4 +48,5 @@
   "installCommand": "npm ci --ignore-scripts --no-audit --no-fund && npm install --save-dev --save-exact --ignore-scripts --no-audit --no-fund @types/node@24.10.1",
   "buildCommand": "node payment-release/scripts/build-storage-candidate.mjs"
 }
+
 

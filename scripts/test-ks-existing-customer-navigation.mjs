@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { EXISTING_SERVICE_LINK_PATH } from '../_shared/ks-existing-service-link.js';
 import { 
-  EXISTING_CUSTOMERS_PATH, EXISTING_CUSTOMER_LOGIN_PATH, EXISTING_CUSTOMER_REGISTER_PATH,
+  EXISTING_CUSTOMERS_PATH, EXISTING_CUSTOMER_CONNECT_PATH, EXISTING_CUSTOMER_LOGIN_PATH, EXISTING_CUSTOMER_REGISTER_PATH,
   EXISTING_CUSTOMER_VERIFY_PATH, existingCustomerIntent, rememberExistingCustomerReturn,
   pendingExistingCustomerReturn, clearExistingCustomerReturn, loginContinuation, suppressInstallPrompt
 } from '../_shared/ks-existing-customer-navigation.js';
@@ -58,4 +58,13 @@ check('download prompt hidden only during account entry and link request',()=> {
   for(const p of ['/','/free-trial','/download-app','/pricing','/dashboard','/client/account'])assert.equal(suppressInstallPrompt(p),false);
   assert.equal(suppressInstallPrompt('/client/support/new','?request=renew-service'),false);
 });
+check('automatic connection respects explicit navigation and trial guard',()=> {
+  assert.equal(loginContinuation(undefined,'?existing=1',false,false,true),EXISTING_CUSTOMER_CONNECT_PATH);
+  assert.equal(loginContinuation(undefined,'',true,false,true),EXISTING_CUSTOMER_CONNECT_PATH);
+  assert.equal(loginContinuation(undefined,'',true,true,true),'/free-trial');
+  assert.equal(loginContinuation(EXISTING_SERVICE_LINK_PATH,'',false,true,true),EXISTING_SERVICE_LINK_PATH);
+  assert.equal(existingCustomerIntent('',EXISTING_CUSTOMER_CONNECT_PATH),true);
+  assert.equal(suppressInstallPrompt(EXISTING_CUSTOMER_CONNECT_PATH),true);
+});
 console.log('PASS:',checks.length,'existing-customer navigation checks');
+

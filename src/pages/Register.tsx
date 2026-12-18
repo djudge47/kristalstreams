@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {rememberTrialReturn,clearTrialReturn} from '../lib/trialReturn';
-import { EXISTING_CUSTOMERS_PATH, EXISTING_CUSTOMER_LOGIN_PATH, EXISTING_CUSTOMER_VERIFY_PATH, existingCustomerIntent, rememberExistingCustomerReturn, clearExistingCustomerReturn } from '../../_shared/ks-existing-customer-navigation.js';
+import { EXISTING_CUSTOMER_CONNECT_PATH, EXISTING_CUSTOMERS_PATH, EXISTING_CUSTOMER_LOGIN_PATH, EXISTING_CUSTOMER_VERIFY_PATH, existingCustomerIntent, rememberExistingCustomerReturn, clearExistingCustomerReturn } from '../../_shared/ks-existing-customer-navigation.js';
 import { EXISTING_SERVICE_LINK_PATH } from '../../_shared/ks-existing-service-link.js';
 import { supabase } from '../lib/supabase';
+
+import {existingLinkAvailable} from '../lib/existingCustomerLinkFlags';
 
 const Register: React.FC = () => {
   const navigate = useNavigate();
@@ -11,7 +13,7 @@ const Register: React.FC = () => {
   const trialSignup=import.meta.env.VITE_KS_PUBLIC_TRIAL_UI==='1'&&(location.state as {from?:unknown}|null)?.from==='/free-trial';
   const existingSignup=existingCustomerIntent(location.search,(location.state as {from?:unknown}|null)?.from);
   const signInPath=existingSignup ? EXISTING_CUSTOMER_LOGIN_PATH : '/login';
-  const returnState=trialSignup ? {from:'/free-trial'} : existingSignup ? {from:EXISTING_SERVICE_LINK_PATH} : {};
+  const returnState=trialSignup ? {from:'/free-trial'} : existingSignup ? {from:existingLinkAvailable?EXISTING_CUSTOMER_CONNECT_PATH:EXISTING_SERVICE_LINK_PATH} : {};
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -56,7 +58,7 @@ const Register: React.FC = () => {
         await supabase.auth.signOut({scope:'local'});
         navigate(signInPath, { state: { ...returnState, message: existingSignup ? 'Check your email, then sign in to connect your existing subscription. Keep your current streaming login.' : 'Check your email and sign in to your website account. Registration does not activate streaming service.' } });
       } else {
-        navigate(signInPath, { state: { ...returnState, message: existingSignup ? 'If registration was accepted, check your email to confirm the account, then sign in to request your existing subscription link.' : 'If registration was accepted, check your email to confirm the account, then sign in. Registration does not activate streaming service.' } });
+        navigate(signInPath, { state: { ...returnState, message: existingSignup ? 'If registration was accepted, check your email to confirm the account, then sign in to connect your existing subscription.' : 'If registration was accepted, check your email to confirm the account, then sign in. Registration does not activate streaming service.' } });
       }
     } catch {
       setError('Registration outcome could not be confirmed. Check your inbox before trying again.');
@@ -69,7 +71,7 @@ const Register: React.FC = () => {
       <div className="mx-auto max-w-md">
         <h1 className="mb-6 text-3xl font-bold text-white">{existingSignup ? "Create your website account" : "Create Account"}</h1>
         <div className="rounded-xl border border-gray-800 bg-dark-100 p-8">
-          <form onSubmit={handleSubmit} className="space-y-6"><p className="text-sm text-gray-300">{trialSignup?'Create your website account and confirm your email. Open the confirmation in this browser, sign in, then choose your streaming username and password. No payment required.':existingSignup?'Create a website account using your email and a new website password. Confirm your email in this same browser, then sign in to request your existing subscription link. No download or payment required.':'Create a website account only. Streaming service and payments are separate. Open your confirmation email in this same browser.'}</p>
+          <form onSubmit={handleSubmit} className="space-y-6"><p className="text-sm text-gray-300">{trialSignup?'Create your website account and confirm your email. Open the confirmation in this browser, sign in, then choose your streaming username and password. No payment required.':existingSignup?'Create a website account using your email and a new website password. Confirm your email in this same browser, then sign in to connect your existing subscription. No download or payment required.':'Create a website account only. Streaming service and payments are separate. Open your confirmation email in this same browser.'}</p>
             <div>
               <label htmlFor="email" className="mb-2 block text-sm font-medium text-gray-300">Email Address</label>
               <input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" className="w-full rounded-lg border border-gray-700 bg-dark-200 px-4 py-2 text-white focus:border-primary focus:outline-none" required />
@@ -95,4 +97,5 @@ const Register: React.FC = () => {
 };
 
 export default Register;
+
 

@@ -7,10 +7,11 @@ export function loginDestination(from: unknown): string {
   try {
     const target = new URL(from, 'https://kristal.invalid');
     if (target.origin !== 'https://kristal.invalid') return '/dashboard';
-    const allowed = target.pathname === '/free-trial' || target.pathname === '/dashboard'
+    const allowed = target.pathname === '/free-trial' || target.pathname === '/dashboard' || target.pathname === '/existing-customers/connect'
       || /^\/(admin|client)(\/|$)/.test(target.pathname);
     return allowed ? `${target.pathname}${target.search}${target.hash}` : '/dashboard';
   } catch {
     return '/dashboard';
   }
 }
+
