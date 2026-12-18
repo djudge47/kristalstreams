@@ -6,6 +6,7 @@ interface LineStatus {
   customerId: string; lineId: string; username: string; checkedAt: string; expiresAt: string;
   connectionsAllowed: number; trial: boolean; enabled: boolean; adminEnabled: boolean;
   access: 'expired' | 'disabled' | 'within_service_period';
+  identityCheck?: 'paid-line-binding'; savedUsername?: string; credentialsOutOfSync?: boolean;
 }
 interface Props { customerId: string; panelId: number; username: string; savedExpiresAt?: string | null }
 const expirationDate = (value?: string | null) => {
@@ -21,12 +22,15 @@ const easternExpiration = (date: Date) => date.toLocaleString('en-US', {
   hour: 'numeric', minute: '2-digit', second: '2-digit', timeZoneName: 'short',
 });
 
+const matchesSavedIdentity=(line:LineStatus,username:string)=>line.username===username ||
+  (line.identityCheck==='paid-line-binding'&&line.savedUsername===username&&line.credentialsOutOfSync===true&&/^[A-Za-z0-9_.-]{3,64}$/.test(line.username));
+
 const RoombaCustomerStatus: React.FC<Props> = ({ customerId, panelId, username, savedExpiresAt }) => {
   const [storedLine, setLine] = useState<LineStatus | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const line = storedLine?.customerId === customerId && storedLine.lineId === String(panelId)
-    && storedLine.username === username ? storedLine : null;
+    && matchesSavedIdentity(storedLine,username) ? storedLine : null;
   const controller = useRef<AbortController | null>(null);
   useEffect(() => {
     setLine(null); setError(null); setBusy(false);
@@ -50,7 +54,7 @@ const RoombaCustomerStatus: React.FC<Props> = ({ customerId, panelId, username, 
       if (!response.ok) throw new Error(payload?.error || 'XUI status could not be checked.');
       const result = payload?.line;
       if (payload?.mode !== 'read-only' || payload.databaseWrites !== false || result?.customerId !== customerId
-        || result.lineId !== String(panelId) || result.username !== username || !Number.isFinite(Date.parse(result.checkedAt))
+        || result.lineId !== String(panelId) || !matchesSavedIdentity(result,username) || !Number.isFinite(Date.parse(result.checkedAt))
         || !Number.isFinite(Date.parse(result.expiresAt)) || !Number.isInteger(result.connectionsAllowed)
         || ![result.trial, result.enabled, result.adminEnabled].every(value => typeof value === 'boolean')
         || !['expired', 'disabled', 'within_service_period'].includes(result.access)) throw new Error('The matching XUI status could not be verified.');
@@ -76,6 +80,7 @@ const RoombaCustomerStatus: React.FC<Props> = ({ customerId, panelId, username, 
     </button></div>
     <div aria-live="polite" role="status">{line && <div className="mt-3 space-y-1 text-xs leading-5 text-gray-300">
       <p className="font-semibold text-cyan-300">{expired ? 'Expired' : line.access === 'disabled' ? 'Disabled' : 'Enabled · within service period'}{line.trial ? ' · Trial' : ''}</p>
+      {line.credentialsOutOfSync&&line.identityCheck==='paid-line-binding'&&<div role="alert" className="my-2 rounded-lg border border-amber-500/40 bg-amber-950/30 p-3 text-amber-200"><p className="font-semibold">XUI username changed</p><p>Current XUI username: <strong className="break-all">{line.username}</strong></p><p>Saved CRM username: <span className="break-all">{username}</span></p><p>The permanent paid line ID and reseller match. The login has not been synchronized; do not renew or purchase a replacement. No CRM or provider records were changed.</p></div>}
       <p>Provider expires: {providerExpiration ? easternExpiration(providerExpiration) : 'Unverified'} (America/New_York)</p>
       <p>Connections allowed: {line.connectionsAllowed} · Line {line.enabled ? 'enabled' : 'disabled'} · Provider {line.adminEnabled ? 'enabled' : 'disabled'}</p>
       {providerExpiration && <details className="rounded-lg border border-gray-700 p-3">
