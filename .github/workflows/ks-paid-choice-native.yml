@@ -57,7 +57,7 @@ jobs:
         env:
           VITE_KS_PUBLIC_CATALOG_UI: "1"
           VITE_KS_PAID_CHOICE_UI: "1"
-        run: npm run build -- --mode ks-paid-choice-rehearsal
+        run: node payment-release/scripts/test-ks-paid-choice-ui-bundle.mjs
       - name: Install existing pinned disposable PostgreSQL runtime
         working-directory: payment-release/native-validation
         run: |
