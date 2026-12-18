@@ -72,7 +72,7 @@ async function compile(entry, page = false) {
     b.onResolve({ filter: /^file:/ }, a => ({ path: a.path, external: true })); b.onResolve({ filter: /^react$/ }, () => ({ path: 'hooks', namespace: 'fixture' }));
     b.onResolve({ filter: /(?:^|\/)lib\/supabase$/ }, () => ({ path: 'client', namespace: 'fixture' }));
     if (page) { b.onResolve({ filter: /\/useVerifiedWebsiteAccount$/ }, () => ({ path: 'account', namespace: 'fixture' })); b.onResolve({ filter: /\/SupportTicketWorkspace$/ }, () => ({ path: 'workspace', namespace: 'fixture' })); }
-    b.onLoad({ filter: /.*/, namespace: 'fixture' }, a => ({ contents: a.path === 'router' ? `import React from ${JSON.stringify(import.meta.resolve('react'))};export const Link=({to,state,...props})=>React.createElement('a',{...props,href:to});export const useLocation=()=>globalThis.__newTicketLocation;export const useNavigate=()=>globalThis.__newTicketNavigate;` : a.path === 'hooks' ? hookSource : a.path === 'client' ? 'export const supabase=globalThis.__ticketClient;' : a.path === 'account' ? 'export const useVerifiedWebsiteAccount=()=>globalThis.__ticketAccount;' : 'export default function WorkspaceFixture(){return null;}' }));
+    b.onLoad({ filter: /.*/, namespace: 'fixture' }, a => ({ contents: a.path === 'router' ? `import React from ${JSON.stringify(import.meta.resolve('react'))};export const Link=({to,state,...props})=>React.createElement('a',{...props,href:to});export const Navigate=({to,replace})=>React.createElement('span',{'data-redirect':to,'data-replace':String(replace)});export const useLocation=()=>globalThis.__newTicketLocation;export const useNavigate=()=>globalThis.__newTicketNavigate;` : a.path === 'hooks' ? hookSource : a.path === 'client' ? 'export const supabase=globalThis.__ticketClient;' : a.path === 'account' ? 'export const useVerifiedWebsiteAccount=()=>globalThis.__ticketAccount;' : 'export default function WorkspaceFixture(){return null;}' }));
   } }] }); const path = join(dir, `${++serial}.mjs`); await writeFile(path, output.outputFiles[0].text); return import(pathToFileURL(path));
 }
 function unmount() { for (const e of hooks?.effects ?? []) e?.cleanup?.(); if (hooks) hooks.dead = true; }
@@ -148,16 +148,18 @@ try {
   render(Form); await drain(); tree = render(Form); assert.match(html(tree), /cs_live_fictionalOrder/); submit(tree); await drain(); assert.match(requests[0].body.description, /Saved paid-order details for support/); assert.match(requests[0].body.description, /Order reference: cs_live_fictionalOrder/); assert.equal(requests[0].body.user_id, accountId); assert.equal(navigations.length, 1); globalThis.fetch = originalFetch;
   for (const status of ['loading', 'unavailable', 'signed_out', 'unconfirmed', 'ready']) { reset(); globalThis.__ticketAccount = { status, accountId: status === 'ready' ? accountId : null, retry() {} }; tree = render(Creation.default); assert.equal(tree.type === Form, status === 'ready'); if (status === 'ready') assert.equal(tree.key, accountId + ':general'); assert.equal(requests.length, 0); }
   console.log('PASS: actual ticket creation uses a verified owner, six-field insert and exact returned row; bounds input, blocks duplicates/uncertain replay, disables editing, bounds deadlines, ignores stale/unmounted saves and binds setup orders to the same owner.');
-  // Existing-service linking: isolated form and actual support-ticket client.
+  // Legacy service-link bookmarks never mount or submit a support-ticket form.
   const linkLocation={search:'?request=link-service',state:null};
-  const fillLink=(value)=>{globalThis.__newTicketLocation=linkLocation;let t=render(Form);nodes(t).find(n=>n.props.id==='existing-streaming-username').props.onChange({target:{value}});return render(Form);};
-  reset(); globalThis.__newTicketLocation=linkLocation;tree=render(Form);assert.match(html(tree),/Link your existing streaming service/);assert.match(html(tree),/ownership before linking/i);assert.equal(nodes(tree).filter(n=>n.type==='input').length,1);assert.equal(nodes(tree).filter(n=>n.type==='textarea').length,0);assert.equal(requests.length,0);
-  for(const value of ['','  ','username:password','customer\nsecret','x'.repeat(129)]){reset();tree=fillLink(value);await submit(tree);assert.equal(requests.length,0);assert.match(html(render(Form)),/Enter your existing streaming username only/);}
-  reset();tree=fillLink('Existing_User.42');mode='writePending';submit(tree);submit(tree);await drain();assert.equal(requests.length,1);assert.equal(requests[0].body.user_id,accountId);assert.equal(requests[0].body.category,'Account');assert.equal(requests[0].body.subject,'Link existing streaming service');assert.match(requests[0].body.description,/Existing streaming username: Existing_User\.42/);assert.match(requests[0].body.description,/not proof of ownership/);release();await drain();assert.deepEqual(navigations,[['/client/support',{replace:true}]]);
-  reset();tree=fillLink('Existing_User.42');mode='lost';await submit(tree);tree=render(Form);assert.match(html(tree),/may already have been created/);assert.equal(button(tree,'Request account link').props.disabled,true);await submit(tree);assert.equal(requests.length,1);
-  reset();tree=fillLink('Existing_User.42');auth=async()=>verified(user({id:other}));await submit(tree);assert.equal(requests.length,0);
-  for(const status of ['loading','unavailable','signed_out','unconfirmed','ready']){reset();globalThis.__newTicketLocation=linkLocation;globalThis.__ticketAccount={status,accountId:status==='ready'?accountId:null,retry(){}};tree=render(Creation.default);assert.equal(tree.type===Form,status==='ready');if(status==='ready')assert.equal(tree.key,accountId+':link-service');else if(status==='signed_out'){assert(nodes(tree).some(n=>n.props.to==='/login'&&n.props.state?.from==='/client/support/new?request=link-service'));assert(nodes(tree).some(n=>n.props.to==='/register'));}assert.equal(requests.length,0);}
-  console.log('PASS: existing-service requests are verified-owner support tickets only, capture only a valid username, deny stale-account and invalid input, preserve login return, and never duplicate uncertain writes.');
+  for(const status of ['loading','unavailable','signed_out','unconfirmed','ready']){
+    reset();globalThis.__newTicketLocation=linkLocation;
+    globalThis.__ticketAccount={status,accountId:status==='ready'?accountId:null,retry(){}};
+    tree=render(Creation.default);assert.equal(tree.props.to,'/dashboard');assert.equal(tree.props.replace,true);
+    assert.equal(tree.type===Form,false);assert.equal(requests.length,0);
+  }
+  reset();globalThis.__newTicketLocation=linkLocation;tree=render(Form);
+  assert.equal(tree.props.to,'/dashboard');assert.equal(tree.props.replace,true);
+  assert.equal(nodes(tree).filter(n=>n.type==='input'||n.type==='form').length,0);assert.equal(requests.length,0);
+  console.log('PASS: legacy service-link URLs redirect directly to the dashboard for every account state without creating a ticket.');
 
   // Actual service renewal/upgrade form, verified ticket creation, all published prices.
   const {serviceOrderKind,serviceOrderTicket} = await import('../_shared/ks-service-order-request.js');
