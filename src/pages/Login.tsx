@@ -5,7 +5,6 @@ import {pendingTrialReturn,clearTrialReturn} from '../lib/trialReturn';
 import { loginDestination } from '../lib/loginDestination';
 import { EXISTING_CUSTOMERS_PATH, EXISTING_CUSTOMER_REGISTER_PATH, EXISTING_CUSTOMER_VERIFY_PATH, existingCustomerIntent, pendingExistingCustomerReturn, clearExistingCustomerReturn, loginContinuation } from '../../_shared/ks-existing-customer-navigation.js';
 
-import {existingLinkAvailable} from '../lib/existingCustomerLinkFlags';
 
 const Login: React.FC = () => {
   const navigate = useNavigate();
@@ -64,7 +63,7 @@ const Login: React.FC = () => {
         clearExistingCustomerReturn(window.localStorage);
         if(import.meta.env.VITE_KS_PUBLIC_TRIAL_UI==='1')clearTrialReturn(window.localStorage);
       } catch { /* optional navigation hints */ }
-      navigate(loginDestination(loginContinuation(from,location.search,existingReturn,trialReturn,existingLinkAvailable)), { replace: true });
+      navigate(loginDestination(loginContinuation(from,location.search,existingReturn,trialReturn)), { replace: true });
     } catch {
       setError('Could not connect to account sign-in. Check your connection and try again.');
     } finally {
@@ -78,7 +77,7 @@ const Login: React.FC = () => {
         <h1 className="mb-6 text-3xl font-bold text-white">{existingFlow ? "Sign in to your website account" : "Welcome Back"}</h1>
         <div className="rounded-xl border border-gray-800 bg-dark-100 p-8">
           <form onSubmit={handleSubmit} className="space-y-6">
-            {existingFlow && <p className="text-base leading-relaxed text-gray-300">{existingLinkAvailable ? "Use your website email and password. After signing in, verify your existing streaming login to connect your subscription automatically. No app download required." : "Use your website email and password. After signing in, enter your existing streaming username to request your account link. No app download required."}</p>}
+            {existingFlow && <p className="text-base leading-relaxed text-gray-300">Use your website email and password to go straight to your dashboard. No app download or new payment is required.</p>}
             <div>
               <label htmlFor="email" className="mb-2 block text-sm font-medium text-gray-300">Email Address</label>
               <input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" className="w-full rounded-lg border border-gray-700 bg-dark-200 px-4 py-2 text-white focus:border-primary focus:outline-none" required />
@@ -92,7 +91,7 @@ const Login: React.FC = () => {
             <button type="submit" disabled={loading} className="w-full btn-primary">{loading ? 'Signing in...' : 'Sign In'}</button>
             <div className="flex flex-wrap items-center justify-between gap-2"><Link to="/forgot-password" className="inline-flex min-h-12 items-center text-sm text-primary hover:underline">Forgot your password?</Link><Link to={existingFlow ? EXISTING_CUSTOMER_VERIFY_PATH : "/verify-email"} className="inline-flex min-h-12 items-center text-sm text-primary hover:underline">Resend verification email</Link></div>
             <p className="text-center text-sm text-gray-400">Don't have an account? <Link to={existingFlow ? EXISTING_CUSTOMER_REGISTER_PATH : "/register"} state={from==='/free-trial'?{from:'/free-trial'}:undefined} className="text-primary hover:underline">Sign up here</Link></p>
-            {!existingFlow && <Link to={EXISTING_CUSTOMERS_PATH} className="flex min-h-12 items-center justify-center rounded-xl border border-gray-600 px-4 text-center font-semibold text-white hover:border-primary">Existing streaming customer? Connect your service</Link>}
+            {!existingFlow && <Link to={EXISTING_CUSTOMERS_PATH} className="flex min-h-12 items-center justify-center rounded-xl border border-gray-600 px-4 text-center font-semibold text-white hover:border-primary">Existing customer without a website account?</Link>}
           </form>
         </div>
       </div>
