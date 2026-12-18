@@ -9,6 +9,7 @@ const chunks=(Array.isArray(outputs)?outputs:[outputs]).flatMap(x=>x.output||[])
 assert(chunks.length>0);
 const combined=chunks.map(x=>x.code).join('\n');
 assert(combined.includes('Choose your streaming login'));
-assert(combined.includes('/api/ks-paid-choice-checkout'));
+assert(combined.includes('/api/ks-create-checkout'));
+assert(combined.includes('X-KS-Paid-Choice'));
 assert(combined.includes('Resume previous checkout without re-entering your login'));
 console.log('PASS React web bundle compiled in memory; no APK or deployment artifact generated');

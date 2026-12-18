@@ -22,7 +22,7 @@ async function requestCheckout({enabled=false,order,confirmed=false,auth,storage
  const key=attemptKey(s.user.id,normalized.plan,normalized.price,normalized.interval,normalized.connections,'new_service',true);
  if(paidChoiceRehearsal&&resume===true&&storage.getItem(key)===null)throw Error('No saved checkout was found. Choose your streaming login first.');
  const a=getAttempt(storage,key);
- const response=await fetchImpl(paidChoiceRehearsal?'/api/ks-paid-choice-checkout':'/api/ks-create-checkout',{method:'POST',cache:'no-store',credentials:'same-origin',redirect:'error',signal:AbortSignal.timeout(20000),headers:{Authorization:'Bearer '+s.access_token,'Content-Type':'application/json'},body:JSON.stringify({...normalized,purchaseKind:'new_service',checkoutRequestId:a.requestId,...(a.reference?{checkoutReference:a.reference}:{}),...(choice?{credentialChoice:choice}:{})})});
+ const response=await fetchImpl('/api/ks-create-checkout',{method:'POST',cache:'no-store',credentials:'same-origin',redirect:'error',signal:AbortSignal.timeout(20000),headers:{Authorization:'Bearer '+s.access_token,'Content-Type':'application/json',...(paidChoiceRehearsal?{'X-KS-Paid-Choice':'1'}:{})},body:JSON.stringify({...normalized,purchaseKind:'new_service',checkoutRequestId:a.requestId,...(a.reference?{checkoutReference:a.reference}:{}),...(choice?{credentialChoice:choice}:{})})});
  if(response.status===409&&typeof resetExpiredAttempt==='function'){
   let expired=null;try{expired=await response.json();}catch{/* Ambiguous result: retain the attempt. */}
   if(expired?.code==='checkout_expired_unpaid'&&expired.requestId===a.requestId&&/^cs_live_[A-Za-z0-9]+$/.test(expired.reference||'')&&(!a.reference||a.reference===expired.reference)){
@@ -46,6 +46,6 @@ async function requestCheckout({enabled=false,order,confirmed=false,auth,storage
 
 // The original route never receives credential data, even if a caller supplies it.
 export function requestVerifiedCheckout(options={}){return requestCheckout({...options,paidChoiceRehearsal:false,credentialChoice:undefined,resume:false});}
-// Distinct endpoint, intentionally unregistered until release review. No
-// fallback to the legacy route if the fixture endpoint is unavailable.
+// Explicit gated choice request on the existing checkout function. No fallback
+// to legacy checkout if the dedicated choice branch is unavailable.
 export function requestPaidChoiceCheckoutRehearsal(options={}){return requestCheckout({...options,paidChoiceRehearsal:true});}

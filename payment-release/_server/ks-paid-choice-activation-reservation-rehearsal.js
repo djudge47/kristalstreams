@@ -1,6 +1,6 @@
-// Rehearsal only. reserveOrLoad must be an atomic, immutable persistence
-// operation keyed by checkout session AND choice ID. Do not wire the legacy
-// production reservation RPC: it accepts only v1 envelopes today.
+// Shared activation reservation core. reserveOrLoad must use the atomic
+// choice-specific transaction; the original v1 reservation is not a fallback.
+import {paidChoiceProductionEnabled} from './ks-paid-choice-production-gates.js';
 import {randomUUID} from 'node:crypto';
 import {getPlan} from '../../_server/ks-payment-validation.js';
 import {liveReviewDigest} from './ks-live-worker-contract.js';
@@ -11,16 +11,16 @@ import {materializePaidChoiceActivation,sealPaidChoiceActivation,openPaidChoiceA
 const fail=()=>new Error('paid_choice_attempt_requires_review');
 const open=env=>env?.KS_PAID_CHOICE_REHEARSAL==='fixture-only'&&env.KS_PAID_CHOICE_ENABLED!=='true';
 const context=a=>({attemptId:a.attemptId,choiceId:a.choiceId,mode:a.credentialMode,orderDigest:a.orderDigest,ownerId:a.ownerId,paymentIntentId:a.paymentIntentId,requestId:a.requestId,reviewDigest:a.reviewDigest,sessionId:a.sessionId});
-export function openPaidChoiceAttemptLogin(a,env){
- if(!open(env)||a?.envelope?.version!==2)throw fail();
+function openCore(a,env,production=false){
+ if(!(production?paidChoiceProductionEnabled(env):open(env))||a?.envelope?.version!==2)throw fail();
  const p=openPaidChoiceActivation(a.envelope,context(a),env);
  if(paidChoiceUsernameHash(p.username)!==a.usernameHash)throw fail();
  return {username:p.username,password:p.password};
 }
 
-export function createPaidChoiceActivationReservationRehearsal({env={},readHandoff,reserveOrLoad}={}){
+function reserveCore({env={},readHandoff,reserveOrLoad}={},production=false){
  return async function reserve(r){
-  if(!open(env)||r?.state!=='eligible_for_review'||r.readOnly!==true||r.mayDispatch!==false||r.approvalIssued!==false||typeof readHandoff!=='function'||typeof reserveOrLoad!=='function')throw fail();
+  if(!(production?paidChoiceProductionEnabled(env):open(env))||r?.state!=='eligible_for_review'||r.readOnly!==true||r.mayDispatch!==false||r.approvalIssued!==false||typeof readHandoff!=='function'||typeof reserveOrLoad!=='function')throw fail();
   const p=getPlan(r.tier,r.connections);if(p.tier!==r.tier||p.connections!==r.connections||p.cents!==r.amountCents)throw fail();
   // The handoff independently re-reads settled Stripe payment and bound receipt.
   const h=await readHandoff(r.sessionId,r.ownerId),parsed=parsePaidCredentialChoice(h?.choice);
@@ -36,3 +36,8 @@ export function createPaidChoiceActivationReservationRehearsal({env={},readHando
   return {attemptId:saved.attemptId,ownerId:saved.ownerId,state:saved.state};
  };
 }
+
+export const openPaidChoiceAttemptLogin=(a,env)=>openCore(a,env,false);
+export const openProductionPaidChoiceAttemptLogin=(a,env)=>openCore(a,env,true);
+export const createPaidChoiceActivationReservationRehearsal=deps=>reserveCore(deps,false);
+export const createProductionPaidChoiceActivationReservation=deps=>reserveCore(deps,true);

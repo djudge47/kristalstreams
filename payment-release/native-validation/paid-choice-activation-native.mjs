@@ -13,16 +13,18 @@ import {liveReviewDigest} from '../_server/ks-live-worker-contract.js';
 import {createLiveProvisioningReview} from '../_server/ks-live-provisioning-review.js';
 import {randomUUID,createHash} from 'node:crypto';
 import {generateStreamingLogin,sealStreamingLogin} from '../_server/ks-live-login-envelope.js';
-import {createReleaseCore} from '../_server/ks-production-webhook.js';
+import {createReleaseCore,wakeAfterVerifiedReceipt} from '../_server/ks-production-webhook.js';
+import {createRuntimeHandler} from '../_server/ks-production-runtime.js';
+import {createProductionAutomaticRuntime} from '../_server/ks-auto-production-runtime.js';
 
 import {createLivePaymentStatus} from '../_server/ks-live-payment-status.js';
 import {createVerifiedLiveCredentialReader,createVerifiedPaidChoiceCredentialReaderRehearsal} from '../_server/ks-verified-live-credential.js';
 import {readFile} from 'node:fs/promises';
 const uid='11111111-1111-4111-8111-111111111111',admin='22222222-2222-4222-8222-222222222222',revision='33333333-3333-4333-8333-333333333333',sid='cs_live_PublicFixture',rid='55555555-5555-4555-8555-555555555555',pi='pi_PublicFixture';
 const costs={bronze:[1,2,3,4,5],silver:[3,5,8,10,12],gold:[6,11,15,19,24],platinum:[12,22,31,38,47]};
-const packages=Object.entries(retailPlans).flatMap(([tier,p])=>Array.from({length:5},(_,j)=>({id:String(p.months*10+j+1),name:p.months+' Months + '+(j+1)+' Connections',maxConnections:j+1,paid:{count:p.months,unit:'months',credits:costs[tier][j]},trial:null,bouquets:[13,14],issues:[]})));
+const packages=Object.entries(retailPlans).flatMap(([tier,p])=>Array.from({length:5},(_,j)=>({id:String(p.months*10+j+1),name:p.months+' Months + '+(j+1)+' Connections',maxConnections:j+1,paid:{count:p.months,unit:'months',credits:costs[tier][j]},trial:null,bouquets:[13,14,15,16],issues:[]})));
 const mapping=buildPaidPlanMapping({schemaVersion:1,readOnly:true,checkedAt:new Date().toISOString(),packages});
-async function rehearse(tier,connections,mode,fault=false){
+async function rehearse(tier,connections,mode,fault=false,production=false){
  const p=retailPlans[tier],amount=p.prices[connections-1],cost=costs[tier][connections-1],native=await isolatedPostgres({tls:true});
  const db={query:(...args)=>native.admin.query(...args),exec:s=>native.admin.query(s)};
  try{
@@ -50,17 +52,29 @@ async function rehearse(tier,connections,mode,fault=false){
     KS_LIVE_PAYMENT_STATUS_ENABLED:'true',KS_LIVE_CREDENTIAL_ENABLED:'true',KS_LIVE_WORKER_ENABLED:'true',KS_LIVE_EXECUTION_STORE_ENABLED:'true',KS_LIVE_PROVIDER_READ_ENABLED:'true',KS_LIVE_PROVIDER_WRITE_ENABLED:'true',KS_LIVE_EMAIL_ENABLED:'true',KS_LIVE_OPERATOR_ROUTE_ENABLED:'false',
     KS_PUBLIC_CATALOG_POLICY_ENABLED:'true',KS_PUBLIC_CHECKOUT_ENABLED:'true',KS_PUBLIC_CATALOG_DAILY_UNITS:'47000000',VITE_KS_PUBLIC_CATALOG_UI:'1',VITE_KS_LIVE_PILOT_UI:'0',
     KS_LIVE_OPERATOR_ID:admin,KS_LIVE_LOGIN_KEY_ID:'fixture-live',KS_LIVE_LOGIN_ENCRYPTION_KEY:Buffer.alloc(32,8).toString('base64'),KS_LIVE_APPROVAL_KEY:Buffer.alloc(32,7).toString('base64'),KS_AUTO_WORKER_DB_PASSWORD:'a'.repeat(96),KS_LIVE_WORKER_DB_PASSWORD:'b'.repeat(96),KS_LIVE_WORKER_DB_CA_B64:Buffer.from(native.ca).toString('base64')};
+  if(production){delete env.KS_PAID_CHOICE_REHEARSAL;Object.assign(env,{KS_PAID_CHOICE_ENABLED:mode==='legacy'?'false':'true',KS_PAID_CHOICE_CHECKOUT_ENABLED:mode==='legacy'?'false':'true',KS_PAID_CHOICE_PROVIDER_VERIFIED:'true',KS_PAID_CHOICE_APPROVED_BOUQUETS:JSON.stringify({'USA Channels':13,'Movies English':14,'Series English':15})});}
   // Synthetic SDK only for signature generation/verification. No request is ever sent.
   const realStripe=new Stripe('sk_test_fixture_only');let session,creates=0,providerCreates=0,emails=0,balance=cost+2,providerLine,generatedLogin;
   const stripe={webhooks:realStripe.webhooks,checkout:{sessions:{async create(params,opts){creates++;assert(opts.idempotencyKey.startsWith('ks_checkout_live_v1_'));session={id:sid,object:'checkout.session',livemode:true,mode:'payment',status:'open',payment_status:'unpaid',payment_intent:null,subscription:null,after_expiration:null,recovered_from:null,payment_link:null,invoice:null,currency:'usd',amount_total:params.line_items[0].price_data.unit_amount,amount_subtotal:params.line_items[0].price_data.unit_amount,metadata:params.metadata,client_reference_id:params.client_reference_id,customer_email:params.customer_email,expires_at:params.expires_at,url:'https://checkout.stripe.com/c/pay/'+sid};return {id:sid};},async retrieve(id){assert.equal(id,sid);return structuredClone(session);}}}};
-  const provider={async snapshot(){return {checkedAt:Date.now(),account:{id:'123',credits:balance},packages};},async account(){return {id:'123',credits:balance};},async create(review,login){providerCreates++;if(fault)throw Error('simulated duplicate username');assert.equal(review.creditCostUnits,String(cost*1000000));assert.equal(review.connections,connections);assert.equal(review.packageMonths,p.months);generatedLogin=login;balance-=Number(review.creditCostUnits)/1000000;assert.equal(balance,2);providerLine={id:'987',username:login.username,passwordVerified:true,resellerId:review.resellerId,packageId:review.packageId,connections:review.connections,trial:false,enabled:true,adminEnabled:true,bouquetIds:review.bouquetIds,expiresAt:new Date(Date.now()+p.months*30*86400000).toISOString()};return providerLine;},async line(id,login){assert.equal(id,providerLine.id);assert.deepEqual(login,generatedLogin);return providerLine;}};
-  const req=(body,token='customer',method='POST')=>({method,headers:{authorization:'Bearer '+token,origin:'https://www.kristalstream.com','content-type':'application/json'},body,query:body});
+  const provider={async snapshot(){return {checkedAt:Date.now(),account:{id:'123',credits:balance},packages};},async account(){return {id:'123',credits:balance};},async create(review,login,credentialMode){providerCreates++;if(production){assert.deepEqual(review.bouquetIds,mode==='legacy'?[13,14,15,16]:[13,14,15]);if(mode!=='legacy')assert.equal(credentialMode,mode);}if(fault)throw Error('simulated duplicate username');assert.equal(review.creditCostUnits,String(cost*1000000));assert.equal(review.connections,connections);assert.equal(review.packageMonths,p.months);generatedLogin=login;balance-=Number(review.creditCostUnits)/1000000;assert.equal(balance,2);providerLine={id:'987',username:login.username,passwordVerified:true,resellerId:review.resellerId,packageId:review.packageId,connections:review.connections,trial:false,enabled:true,adminEnabled:true,bouquetIds:review.bouquetIds,expiresAt:new Date(Date.now()+p.months*30*86400000).toISOString()};return providerLine;},async line(id,login){assert.equal(id,providerLine.id);assert.deepEqual(login,generatedLogin);return providerLine;}};
+  const req=(body,token='customer',method='POST')=>({method,headers:{authorization:'Bearer '+token,origin:'https://www.kristalstream.com','content-type':'application/json',...(production&&mode!=='legacy'?{'x-ks-paid-choice':'1'}:{})},body,query:body});
   const invoke=async(handler,r)=>{const res={setHeader(){},status(s){this.code=s;return this;},json(v){this.value=v;}};await handler(r,res);return res;};
-  const checkout=mode==='legacy'?createVerifiedCheckoutRoute({env,auth,admin:database,stripe,publicProviderFactory:async()=>provider}):createPaidChoiceCheckoutRouteRehearsal({env,auth,admin:database,stripe,providerFactory:async()=>provider});
-  const status=createLivePaymentStatus({env,auth,admin:database,stripe}),credential=createVerifiedPaidChoiceCredentialReaderRehearsal({env,auth,admin:database,stripe}),legacyReader=createVerifiedLiveCredentialReader({env,auth,admin:database,stripe});
+  const connect=async opts=>{assert.equal(opts.user,'ks_auto_order_worker.jvmaliylbifeboxavrox');const c=await native.connect('ks_auto_order_worker',true);assert(c.connection.stream.encrypted&&c.connection.stream.authorized);return c;};
+  const runtimeOptions={env,dependencies:()=>({auth,admin:database,stripe}),connect,publicProviderFactory:async()=>provider};
+  const checkout=production?createRuntimeHandler('checkout',runtimeOptions):mode==='legacy'?createVerifiedCheckoutRoute({env,auth,admin:database,stripe,publicProviderFactory:async()=>provider}):createPaidChoiceCheckoutRouteRehearsal({env,auth,admin:database,stripe,providerFactory:async()=>provider});
+  const status=createLivePaymentStatus({env,auth,admin:database,stripe}),credential=production?createRuntimeHandler('credential',runtimeOptions):createVerifiedPaidChoiceCredentialReaderRehearsal({env,auth,admin:database,stripe}),legacyReader=createVerifiedLiveCredentialReader({env,auth,admin:database,stripe});
   const order={plan:tier,connections,interval:p.interval,price:amount/100,purchaseKind:'new_service',checkoutRequestId:rid,...(mode==='legacy'?{}:{credentialChoice:chosen})};
   let result=await invoke(checkout,req(order));assert.ok([409,503].includes(result.code));assert.equal(creates,0);
   await db.exec("update ks_auto_execution_gateway.control set enabled=true,enabled_until=clock_timestamp()+interval '4 hours';update ks_auto_execution_gateway.dispatch_policy set scope='public_catalog_v1',enabled=true,public_checkout_enabled=true,max_order_units=47000000,max_daily_units=47000000,min_reserve_units=2000000,max_daily_orders=3");
+  if(production&&mode!=='legacy'){
+   env.KS_PAID_CHOICE_CHECKOUT_ENABLED='false';assert.equal((await invoke(checkout,req(order))).code,503);assert.equal(creates,0);env.KS_PAID_CHOICE_CHECKOUT_ENABLED='true';
+   const map=env.KS_PAID_CHOICE_APPROVED_BOUQUETS;env.KS_PAID_CHOICE_APPROVED_BOUQUETS='{}';assert.equal((await invoke(checkout,req(order))).code,503);assert.equal(creates,0);env.KS_PAID_CHOICE_APPROVED_BOUQUETS=map;
+   await db.exec('revoke execute on function ks_paid_choice_private.activation_version_for_claim(uuid) from ks_auto_order_worker');
+   assert.equal((await invoke(checkout,req(order))).code,503);assert.equal(creates,0);
+   await db.exec('grant execute on function ks_paid_choice_private.activation_version_for_claim(uuid) to ks_auto_order_worker');
+   const unmarked=req(order);delete unmarked.headers['x-ks-paid-choice'];assert.equal((await invoke(checkout,unmarked)).code,503);assert.equal(creates,0);
+   const malformed=req(order);malformed.headers['x-ks-paid-choice']='0';assert.equal((await invoke(checkout,malformed)).code,503);assert.equal(creates,0);
+  }
   result=await invoke(checkout,req(order));assert.equal(result.code,200,JSON.stringify(result));assert.equal(result.value.reference,sid);assert.equal(session.amount_total,amount);
   result=await invoke(checkout,req({...order,checkoutReference:sid}));assert.equal(result.code,200);assert.equal(creates,1);
   assert.equal((await invoke(status,req({sessionId:sid}))).value.state,'payment_unconfirmed');assert.equal(providerCreates,0);
@@ -72,6 +86,45 @@ async function rehearse(tier,connections,mode,fault=false){
   const receipt=await deliver();assert.equal(receipt.body.code,'receipt_recorded',JSON.stringify(receipt));assert.equal((await deliver()).body.code,'receipt_recorded');
   assert.equal((await invoke(status,req({sessionId:sid}))).value.state,'awaiting_activation');
   assert.equal((await invoke(credential,req({sessionId:sid}))).code,404);
+  if(production){
+   // Test the registered runtime compositions, including actual TLS identity
+   // and database gateway proof before a claim. Only Stripe/provider/mail
+   // transports and the isolated DB connector are synthetic.
+   let mail=0;
+   const run=createProductionAutomaticRuntime({env,dependencies:()=>({admin:database,stripe}),connect,providerFactory:()=>provider,choiceProviderFactory:()=>provider,sendFactory:()=>async({payload,idempotencyKey})=>{mail++;assert.equal(idempotencyKey,'ks-live-confirmation/v1/'+sid);assert.deepEqual(payload.to,[customer.email]);assert(!payload.text.includes(generatedLogin.password));return {id:'fixture_email_id'};}});
+   env.KS_PAID_CHOICE_ENABLED='true'; // mixed compatibility also processes pre-cutover legacy orders
+   env.KS_PAID_CHOICE_CHECKOUT_ENABLED='false'; // stop new admission; finish paid orders
+   await db.exec('revoke execute on function ks_paid_choice_private.activation_version_for_claim(uuid) from ks_auto_order_worker');
+   assert.equal((await run()).state,'configuration_locked');assert.equal((await q('select count(*)::int n from ks_auto_execution_gateway.claims'))[0].n,0);assert.equal(providerCreates,0);
+   await db.exec('grant execute on function ks_paid_choice_private.activation_version_for_claim(uuid) to ks_auto_order_worker');
+   const unmarkedAfter=req(order);delete unmarkedAfter.headers['x-ks-paid-choice'];assert.equal((await invoke(checkout,unmarkedAfter)).code,503);assert.equal(creates,1);
+   const outcome=await wakeAfterVerifiedReceipt({env,result:receipt,run});
+   assert.equal(outcome.state,fault?'requires_review':'completed',JSON.stringify(outcome));
+   assert.equal((await run()).state,'no_order');assert.equal(providerCreates,1);assert.equal(mail,fault?0:1);
+   assert.equal((await q('select count(*)::int n from ks_auto_execution_gateway.dispatch_ledger'))[0].n,1);
+   await legacyPreserved();
+   if(fault){
+    assert.equal((await q('select count(*)::int n from public.ks_live_reseller_dispatches'))[0].n,1);
+    assert.equal((await q('select count(*)::int n from public.iptv_customers'))[0].n,1);
+    assert.equal((await invoke(credential,req({sessionId:sid}))).code,404);
+    console.log('PASS production composition duplicate/uncertain outcome: one provider attempt, shared lock held, no CRM insertion, no credential reveal');return;
+   }
+   assert.equal(balance,2);
+   const a=(await q("select login_envelope->>'version' version from public.ks_live_provisioning_attempts"))[0];assert.equal(a.version,mode==='legacy'?'1':'2');
+   assert.equal((await q('select count(*)::int n from ks_paid_choice_private.activation_bindings'))[0].n,mode==='legacy'?0:1);
+   assert.equal((await q('select count(*)::int n from public.ks_live_reseller_dispatches'))[0].n,0);
+   assert.equal((await q('select count(*)::int n from public.iptv_payments'))[0].n,1);
+   assert.equal((await q('select count(*)::int n from public.iptv_customers'))[0].n,2);
+   const row=(await q('select username,iptv_password from public.iptv_customers where external_id=987'))[0];assert.equal(row.username,generatedLogin.username);assert.equal(row.iptv_password,null);
+   if(mode==='custom')assert.deepEqual(generatedLogin,{username:chosen.username,password:chosen.password});
+   for(const secret of Object.values(generatedLogin))assert(!JSON.stringify(session.metadata).includes(secret));
+   assert.equal((await invoke(status,req({sessionId:sid}))).value.state,'setup_complete');
+   const safe=await invoke(credential,req({sessionId:sid},'customer','GET'));assert.equal(safe.value.ready,true);assert(!Object.hasOwn(safe.value,'login'));
+   const reveal=await invoke(credential,req({sessionId:sid}));assert.equal(reveal.code,200);assert.deepEqual(reveal.value.login,generatedLogin);
+   assert.equal((await invoke(credential,req({sessionId:sid},'operator'))).code,404);
+   session.payment_intent.latest_charge.refunded=true;assert.equal((await invoke(credential,req({sessionId:sid}))).code,503);
+   console.log('PASS production composition '+mode+': checkout authority, paid receipt wake, durable version routing, exact approved bouquets for v2, CRM and owner dashboard; admission disabled after payment');return;
+  }
   const worker=await native.connect('ks_auto_order_worker',true),second=await native.connect('ks_auto_order_worker',true);
   const invokeSql=(client,sql,values=[])=>client.query(sql,values).then(x=>x.rows[0].v);
   const claim=await invokeSql(worker,'select ks_auto_execution_gateway.claim_next() as v');assert.equal(claim.state,'claimed_no_dispatch');
@@ -134,8 +187,9 @@ async function rehearse(tier,connections,mode,fault=false){
   console.log('PASS native '+mode+' paid credential activation with atomic CRM billing and owner-only dashboard reveal; existing CRM unchanged');
  }finally{await native.close();}
 }
-await rehearse('bronze',1,'custom');
-await rehearse('silver',2,'generated');
-await rehearse('bronze',1,'custom',true);
-await rehearse('bronze',1,'legacy');
-console.log('PASS 4 native mixed-scheduler credential activation scenarios; synthetic records, Stripe and XUI only.');
+const production=process.argv.includes('--production-composition');
+await rehearse('bronze',1,'custom',false,production);
+await rehearse('silver',2,'generated',false,production);
+await rehearse('bronze',1,'custom',true,production);
+await rehearse('bronze',1,'legacy',false,production);
+console.log('PASS 4 native '+(production?'production-composition':'mixed-scheduler')+' credential activation scenarios; synthetic records, Stripe and XUI only.');

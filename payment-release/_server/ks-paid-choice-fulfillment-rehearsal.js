@@ -1,5 +1,6 @@
-// Server-side fixture handoff only. Never mount as an HTTP endpoint or expose
-// its returned choice to a browser. No provider operation or payment mutation.
+// Server-only receipt-gated handoff. Never expose the choice to a browser.
+// No provider operation or payment mutation.
+import {paidChoiceProductionEnabled} from './ks-paid-choice-production-gates.js';
 import {validatePaidSession} from '../../_server/ks-payment-validation.js';
 import {verifiedCheckoutIntent} from '../../_server/ks-checkout-intent.js';
 import {verifySettledPaidIntent} from './ks-paid-settlement.js';
@@ -9,8 +10,8 @@ import {openPaidCredentialChoice} from './ks-paid-credential-reservation.js';
 const uuid=s=>typeof s==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(s);
 const unavailable=()=>new Error('paid_credential_handoff_requires_review');
 
-export async function readPaidChoiceForFulfillmentRehearsal({env={},admin,stripe,ownerId,reference}={}){
- if(env.KS_PAID_CHOICE_REHEARSAL!=='fixture-only'||env.KS_PAID_CHOICE_ENABLED==='true'||!uuid(ownerId)||typeof reference!=='string'||reference.length>200||!/^cs_live_[A-Za-z0-9]+$/.test(reference))throw unavailable();
+async function readCore({env={},admin,stripe,ownerId,reference}={},production=false){
+ if(!(production?paidChoiceProductionEnabled(env):env.KS_PAID_CHOICE_REHEARSAL==='fixture-only'&&env.KS_PAID_CHOICE_ENABLED!=='true')||!uuid(ownerId)||typeof reference!=='string'||reference.length>200||!/^cs_live_[A-Za-z0-9]+$/.test(reference))throw unavailable();
  try{
   // Retrieve the exact settled paid session independently; do not trust a
   // caller's claim of payment, or only an event/metadata supplied by a browser.
@@ -29,3 +30,6 @@ export async function readPaidChoiceForFulfillmentRehearsal({env={},admin,stripe
   return {choiceId:reservation.choice_id,ownerId,requestId:context.requestId,reference,paymentIntentId:p.intentId,orderDigest:context.orderDigest,choice:openPaidCredentialChoice(reservation.envelope,context,env)};
  }catch{throw unavailable();}
 }
+
+export const readPaidChoiceForFulfillmentRehearsal=deps=>readCore(deps,false);
+export const readProductionPaidChoiceForFulfillment=deps=>readCore(deps,true);

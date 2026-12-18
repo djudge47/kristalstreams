@@ -116,3 +116,43 @@ the restricted role, a completed synthetic v1 order, hostile fixture default
 ACLs, gate refusals, access denials, old reader and worker compatibility,
 unchanged hashes of synthetic historical rows, and rollback. No live call.
 Do not execute the candidate against production based on this document alone.
+
+## Gated production runtime composition candidate
+
+The locked-install rehearsal passed in
+[run 50406622893](https://github.com/djudge47/kristalstreams/actions/runs/50406622893)
+under production-like PostgreSQL privileges. Its earlier standalone run stalled
+at GitHub checkout; the established suite ran the same test successfully.
+
+The mixed candidate reuses the one existing checkout function with explicit
+`X-KS-Paid-Choice: 1` routing. The header is not authorization or fulfillment
+version selection. Customer identity, exact price, provider quote and
+immutable reservation still authorize checkout. With all new flags absent,
+the old production route/worker/reader remain unchanged. With compatibility
+enabled, unmarked new checkout is denied; turning off choice admission stops
+new admissions, not completion/reveal of already-paid orders. Do not disable
+mixed compatibility while any v2 order or login exists.
+
+New environment settings (NOT set in production by this candidate):
+
+- `KS_PAID_CHOICE_ENABLED=true`: compatibility runtime, only after reviewed
+  database activation/grants. The worker checks actual private/public grants,
+  existing guard version, trigger and restricted identity before claiming.
+- `KS_PAID_CHOICE_CHECKOUT_ENABLED=true`: separate admission switch; turn on
+  last, alongside the future production UI release.
+- `KS_PAID_CHOICE_PROVIDER_VERIFIED=true` and
+  `KS_PAID_CHOICE_APPROVED_BOUQUETS`: exact independently verified
+  name-to-numeric-ID mapping for USA Channels, Movies English, Series English.
+  No production IDs are guessed or supplied by this candidate. Verify the
+  provider mapping and keep it stable across admitted/unfinished orders.
+  The checkout checks that the approved IDs are present in the live package
+  catalog. Only the v2 review and create form narrow bouquets, retaining the
+  original package fingerprint, price and credit policy. Legacy orders retain
+  their full original package bouquet list.
+
+No new live function deployment, DB activation grant, production flag, real
+Stripe create or XUI line creation. Production UI remains rehearsal-only
+pending final review. The native suite additionally exercises the actual
+production-composition factories against synthetic Stripe, real disposable
+PostgreSQL roles/TLS and simulated provider/mail, including rollback-safe
+admission controls, owner reveal, duplicate uncertainty and legacy compatibility.

@@ -1,9 +1,11 @@
 import Stripe from 'stripe';
+import {paidChoiceProductionEnabled,paidChoiceAdmissionEnabled,verifyPaidChoiceAdmissionReady} from './ks-paid-choice-production-gates.js';
+import {createProductionPaidChoiceCheckoutRoute} from './ks-paid-choice-checkout-route-rehearsal.js';
 import pg from 'pg';
 import {createClient} from '@supabase/supabase-js';
 import {checkoutRouteEnabled,createVerifiedCheckoutRoute} from './ks-verified-checkout-route.js';
 import {paymentStatusEnabled,createLivePaymentStatus} from './ks-live-payment-status.js';
-import {liveCredentialEnabled,createVerifiedLiveCredentialReader} from './ks-verified-live-credential.js';
+import {liveCredentialEnabled,createVerifiedLiveCredentialReader,createProductionPaidChoiceCredentialReader} from './ks-verified-live-credential.js';
 import {liveExecutionEnabled} from './ks-live-worker-contract.js';
 import {runLiveOperatorRequest,withLiveOperatorWorker} from './ks-live-operator-gateway.js';
 import {createProductionConfirmationSender,liveEmailEnabled} from './ks-live-confirmation-sender.js';
@@ -72,14 +74,23 @@ export function createOperatorRoute({env,admin,stripe,connect=connectWorker,run=
 }
 // Fail closed before creating clients or inspecting request. Production master
 // switch is independent of the per-route switches and database execution grants.
-export function createRuntimeHandler(route,{env=process.env,dependencies=runtimeDependencies,webhook=productionWebhook}={}){
+export function createRuntimeHandler(route,{env=process.env,dependencies=runtimeDependencies,webhook=productionWebhook,connect=connectWorker,paidChoiceReady,publicProviderFactory}={}){
  return async(req,res)=>{
   if(!routeEnabled(route,env))return locked(route,res);
   if(route==='webhook')return webhook(req,res);
   try{
+   // The existing function hosts the explicit choice admission branch to avoid
+   // adding another serverless function. The request marker cannot select a
+   // fulfillment version; only immutable DB binding can do that.
+   const requested=route==='checkout'&&req.headers?.['x-ks-paid-choice']!==undefined;
+   if(requested&&(req.headers['x-ks-paid-choice']!=='1'||!paidChoiceAdmissionEnabled(env)))return locked(route,res);
+   if(route==='checkout'&&!requested&&(env.KS_PAID_CHOICE_ENABLED==='true'||env.KS_PAID_CHOICE_CHECKOUT_ENABLED==='true'||Object.hasOwn(req.body||{},'credentialChoice')))return locked(route,res);
+   if(route==='credential'&&env.KS_PAID_CHOICE_ENABLED==='true'&&!paidChoiceProductionEnabled(env))return locked(route,res);
    const deps={env,...dependencies(env)};
-   const handler=route==='checkout'?createVerifiedCheckoutRoute(deps):route==='status'?createLivePaymentStatus(deps):route==='credential'?createVerifiedLiveCredentialReader(deps):createOperatorRoute(deps);
+   const providerFactory=publicProviderFactory|| (async e=>{const {createLiveProviderReadAdapter}=await import('./ks-live-provider-read.js');return createLiveProviderReadAdapter({env:{...e,KS_LIVE_PROVIDER_WRITE_ENABLED:'false'}});});
+   const handler=route==='checkout'?(requested?createProductionPaidChoiceCheckoutRoute({...deps,providerFactory,ready:paidChoiceReady||(()=>verifyPaidChoiceAdmissionReady(env,connect))}):createVerifiedCheckoutRoute({...deps,...(publicProviderFactory?{publicProviderFactory}:{})})):route==='status'?createLivePaymentStatus(deps):route==='credential'?(paidChoiceProductionEnabled(env)?createProductionPaidChoiceCredentialReader(deps):createVerifiedLiveCredentialReader(deps)):createOperatorRoute(deps);
    return await handler(req,res);
   }catch{return locked(route,res);}
  };
 }
+

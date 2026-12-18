@@ -1,6 +1,7 @@
-// Unregistered checkout rehearsal. Existing production endpoints and gates are
-// not modified. The two new RPC names are a fixture contract, not installed SQL.
+// Shared choice checkout core. The production factory requires independent
+// admission, provider-mapping and DB readiness gates. No live RPC grants here.
 import {createHash} from 'node:crypto';
+import {paidChoiceAdmissionEnabled,selectPaidChoiceBouquets} from './ks-paid-choice-production-gates.js';
 import {getPlan,PaymentError} from '../../_server/ks-payment-validation.js';
 import {createCheckoutCandidate} from './ks-checkout-candidate.js';
 import {createPublicCheckoutAdmission,publicCheckoutEnabled} from './ks-public-checkout-admission.js';
@@ -37,9 +38,12 @@ const sameChoice=(a,b)=>a.mode===b.mode&&a.displayName===b.displayName&&(a.mode=
 
 // This facade leaves all provider quote, retailer capacity, expiry and existing
 // checkout validation in the existing public admission implementation.
-function choiceAdmin({admin,env,proposed}){
- let saved;
+function choiceAdmin({admin,env,proposed,enabled,ready,production}){
+ let saved,readyChecked=false;
  return {async rpc(name,args){
+  if(!enabled())throw locked();
+  // The original checkout authenticates the owner before calling any RPC.
+  if(production&&!readyChecked){if(typeof ready!=='function'||await ready()!==true||!enabled())throw locked();readyChecked=true;}
   if(name==='ks_public_checkout_recovery_candidates'||name==='ks_release_expired_public_checkout')return admin.rpc(name,args);
   if(name==='ks_reserve_public_new_checkout'){
    if(saved)throw denial();
@@ -72,9 +76,10 @@ function choiceAdmin({admin,env,proposed}){
 // Only invoke with synthetic adapters in tests. Never expose this as an API.
 // An omitted choice is a resume-only request: the atomic store must reject it
 // if the authenticated owner/request has no previously saved choice.
-export function createPaidChoiceCheckoutRehearsal({env={},auth,admin,stripe,providerFactory,now=Date.now}={}){
+function checkoutCore({env={},auth,admin,stripe,providerFactory,ready,now=Date.now}={},production=false){
  return async function checkout(req){
-  if(env.KS_PAID_CHOICE_REHEARSAL!=='fixture-only'||env.KS_PAID_CHOICE_ENABLED==='true'||!publicCheckoutEnabled(env)||typeof providerFactory!=='function')throw locked();
+  const enabled=()=>production?paidChoiceAdmissionEnabled(env):env.KS_PAID_CHOICE_REHEARSAL==='fixture-only'&&env.KS_PAID_CHOICE_ENABLED!=='true';
+  if(!enabled()||!publicCheckoutEnabled(env)||typeof providerFactory!=='function')throw locked();
   if(!req?.body||typeof req.body!=='object'||Array.isArray(req.body)||JSON.stringify(req.body).length>4096)throw new PaymentError(400,'Invalid checkout request.');
   const {credentialChoice,...body}=req.body;
   let proposed=null;
@@ -83,8 +88,13 @@ export function createPaidChoiceCheckoutRehearsal({env={},auth,admin,stripe,prov
    if(!parsed.ok)throw new PaymentError(400,'Choose valid streaming credentials.');
    proposed=parsed.choice;
   }
-  const privateAdmin=choiceAdmin({admin,env,proposed});
-  const admission=createPublicCheckoutAdmission({env,admin:privateAdmin,stripe,providerFactory,now});
+  const privateAdmin=choiceAdmin({admin,env,proposed,enabled,ready,production});
+  // In production, reject a provider catalog missing any approved bouquet BEFORE
+  // admission or Stripe creation. Do not alter the provider package fingerprint.
+  const checkedFactory=production?async e=>{const provider=await providerFactory(e);return {...provider,async snapshot(){const snap=await provider.snapshot();for(const p of snap.packages)if(!p.trial&&p.paid&&/^(1|3|6|12)\s+months?\s*\+\s*[1-5]\s+connections?$/i.test(p.name))selectPaidChoiceBouquets(p.bouquets,env);if(!enabled())throw locked();return snap;}};}:providerFactory;
+  const admission=createPublicCheckoutAdmission({env,admin:privateAdmin,stripe,providerFactory:checkedFactory,now});
   return createCheckoutCandidate({env,auth,admin:admission,stripe,now})({...req,body});
  };
 }
+export function createPaidChoiceCheckoutRehearsal(deps={}){return checkoutCore(deps,false);}
+export function createProductionPaidChoiceCheckout(deps={}){return checkoutCore(deps,true);}

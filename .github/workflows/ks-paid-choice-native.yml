@@ -13,6 +13,9 @@ on:
       - 'payment-release/_server/ks-paid-choice-*.js'
       - 'payment-release/_server/ks-paid-credential-reservation.js'
       - 'payment-release/_server/ks-live-worker-contract.js'
+      - 'payment-release/_server/ks-live-provider-execution.js'
+      - 'payment-release/_server/ks-auto-production-runtime.js'
+      - 'payment-release/_server/ks-production-runtime.js'
       - 'payment-release/_server/ks-auto-scheduled-candidate.js'
       - 'src/pages/LiveCheckoutReview.tsx'
       - 'src/components/StreamingCredentialChoiceForm.tsx'
@@ -49,7 +52,7 @@ jobs:
       - name: Install pinned provider parser and form dependencies
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Verify actual provider form and decoder with synthetic responses
-        run: node --test payment-release/scripts/test-ks-paid-choice-provider.mjs
+        run: node --test payment-release/scripts/test-ks-paid-choice-provider.mjs payment-release/scripts/test-ks-paid-choice-production-provider.mjs
       - name: Verify React form, checkout regressions and TypeScript
         run: |
           node --test payment-release/scripts/test-ks-paid-choice-form-render.mjs
@@ -77,3 +80,6 @@ jobs:
       - name: Verify locked production-style install and rollback using legacy data
         working-directory: payment-release/native-validation
         run: node public-rehearsal.mjs bronze 1 --paid-choice-locked-release
+      - name: Verify gated production checkout, automatic worker and dashboard composition
+        working-directory: payment-release/native-validation
+        run: node paid-choice-activation-native.mjs --production-composition
