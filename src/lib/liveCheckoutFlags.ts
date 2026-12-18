@@ -5,3 +5,7 @@ export const checkoutReviewEnabled=import.meta.env.VITE_KS_CHECKOUT_SCREEN_REVIE
 
 export const paymentStatusUiEnabled=livePilotUiEnabled||publicCatalogUiEnabled;
 export const pilotCheckoutUiEnabled=livePilotUiEnabled;
+
+
+// Rehearsal builds only: the production UI cannot expose an unregistered API.
+export const paidChoiceCheckoutUiEnabled=checkoutUiEnabled&&import.meta.env.MODE==='ks-paid-choice-rehearsal'&&import.meta.env.VITE_KS_PAID_CHOICE_UI==='1';

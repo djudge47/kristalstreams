@@ -4,14 +4,16 @@ import {isolatedPostgres} from './native-db.mjs';
 import {prepare} from './public-rehearsal-setup.mjs';
 import {retailPlans} from '../../_shared/ks-retail-pricing.js';
 import {buildPaidPlanMapping} from '../../_server/ks-roomba-plan-mapping.js';
-import {createPaidChoiceCheckoutRehearsal} from '../_server/ks-paid-choice-checkout-rehearsal.js';
-import {readPaidChoiceForFulfillmentRehearsal} from '../_server/ks-paid-choice-fulfillment-rehearsal.js';
-import {createPaidChoiceActivationReservationRehearsal,openPaidChoiceAttemptLogin} from '../_server/ks-paid-choice-activation-reservation-rehearsal.js';
-import {createPaidChoiceAutomaticWorkerRehearsal,liveReviewDigest} from '../_server/ks-live-worker-contract.js';
+import {createPaidChoiceCheckoutRouteRehearsal} from '../_server/ks-paid-choice-checkout-route-rehearsal.js';
+import {createVerifiedCheckoutRoute} from '../_server/ks-verified-checkout-route.js';
+import {createPaidChoiceAutomaticScheduledRehearsal} from '../_server/ks-auto-scheduled-candidate.js';
+import {createPaidChoiceClaimScopeRehearsal} from '../_server/ks-paid-choice-claim-scope-rehearsal.js';
+import {openPaidChoiceAttemptLogin} from '../_server/ks-paid-choice-activation-reservation-rehearsal.js';
+import {liveReviewDigest} from '../_server/ks-live-worker-contract.js';
 import {createLiveProvisioningReview} from '../_server/ks-live-provisioning-review.js';
-import {createHmac,randomUUID,createHash} from 'node:crypto';
+import {randomUUID,createHash} from 'node:crypto';
 import {generateStreamingLogin,sealStreamingLogin} from '../_server/ks-live-login-envelope.js';
-import {createReleaseCore,wakeAfterVerifiedReceipt} from '../_server/ks-production-webhook.js';
+import {createReleaseCore} from '../_server/ks-production-webhook.js';
 
 import {createLivePaymentStatus} from '../_server/ks-live-payment-status.js';
 import {createVerifiedLiveCredentialReader,createVerifiedPaidChoiceCredentialReaderRehearsal} from '../_server/ks-verified-live-credential.js';
@@ -54,10 +56,9 @@ async function rehearse(tier,connections,mode,fault=false){
   const provider={async snapshot(){return {checkedAt:Date.now(),account:{id:'123',credits:balance},packages};},async account(){return {id:'123',credits:balance};},async create(review,login){providerCreates++;if(fault)throw Error('simulated duplicate username');assert.equal(review.creditCostUnits,String(cost*1000000));assert.equal(review.connections,connections);assert.equal(review.packageMonths,p.months);generatedLogin=login;balance-=Number(review.creditCostUnits)/1000000;assert.equal(balance,2);providerLine={id:'987',username:login.username,passwordVerified:true,resellerId:review.resellerId,packageId:review.packageId,connections:review.connections,trial:false,enabled:true,adminEnabled:true,bouquetIds:review.bouquetIds,expiresAt:new Date(Date.now()+p.months*30*86400000).toISOString()};return providerLine;},async line(id,login){assert.equal(id,providerLine.id);assert.deepEqual(login,generatedLogin);return providerLine;}};
   const req=(body,token='customer',method='POST')=>({method,headers:{authorization:'Bearer '+token,origin:'https://www.kristalstream.com','content-type':'application/json'},body,query:body});
   const invoke=async(handler,r)=>{const res={setHeader(){},status(s){this.code=s;return this;},json(v){this.value=v;}};await handler(r,res);return res;};
-  const checkoutCore=createPaidChoiceCheckoutRehearsal({env,auth,admin:database,stripe,providerFactory:async()=>provider});
-  const checkout=async(req,res)=>{try{return res.status(200).json(await checkoutCore(req));}catch{return res.status(503).json({error:'fixture checkout locked'});}};
+  const checkout=mode==='legacy'?createVerifiedCheckoutRoute({env,auth,admin:database,stripe,publicProviderFactory:async()=>provider}):createPaidChoiceCheckoutRouteRehearsal({env,auth,admin:database,stripe,providerFactory:async()=>provider});
   const status=createLivePaymentStatus({env,auth,admin:database,stripe}),credential=createVerifiedPaidChoiceCredentialReaderRehearsal({env,auth,admin:database,stripe}),legacyReader=createVerifiedLiveCredentialReader({env,auth,admin:database,stripe});
-  const order={plan:tier,connections,interval:p.interval,price:amount/100,purchaseKind:'new_service',checkoutRequestId:rid,credentialChoice:chosen};
+  const order={plan:tier,connections,interval:p.interval,price:amount/100,purchaseKind:'new_service',checkoutRequestId:rid,...(mode==='legacy'?{}:{credentialChoice:chosen})};
   let result=await invoke(checkout,req(order));assert.equal(result.code,503);assert.equal(creates,0);
   await db.exec("update ks_auto_execution_gateway.control set enabled=true,enabled_until=clock_timestamp()+interval '4 hours';update ks_auto_execution_gateway.dispatch_policy set scope='public_catalog_v1',enabled=true,public_checkout_enabled=true,max_order_units=47000000,max_daily_units=47000000,min_reserve_units=2000000,max_daily_orders=3");
   result=await invoke(checkout,req(order));assert.equal(result.code,200,JSON.stringify(result));assert.equal(result.value.reference,sid);assert.equal(session.amount_total,amount);
@@ -75,42 +76,42 @@ async function rehearse(tier,connections,mode,fault=false){
   const invokeSql=(client,sql,values=[])=>client.query(sql,values).then(x=>x.rows[0].v);
   const claim=await invokeSql(worker,'select ks_auto_execution_gateway.claim_next() as v');assert.equal(claim.state,'claimed_no_dispatch');
   const gateway=(c,op,args)=>invokeSql(c,'select ks_auto_execution_gateway.invoke_claim($1,$2,$3) as v',[claim.claimId,op,JSON.stringify(args)]);
-  const review=createLiveProvisioningReview({admin:database,payments:stripe.checkout.sessions,provider});
+  const readReview=createLiveProvisioningReview({admin:database,payments:stripe.checkout.sessions,provider});
+  let reviewedAt;
+  const review=async args=>{const value=await readReview(args);reviewedAt=Date.now();return value;};
   const r=await review({sessionId:sid,ownerId:uid}),approvalKey=Buffer.from(env.KS_LIVE_APPROVAL_KEY,'base64');
-  const reserveArgs=(a,rv)=>({p_attempt:a.attemptId,p_owner:a.ownerId,p_session:a.sessionId,p_intent:a.paymentIntentId,p_digest:a.reviewDigest,p_reseller:rv.resellerId,p_package:rv.packageId,p_months:rv.packageMonths,p_connections:rv.connections,p_cost:rv.creditCostUnits,p_bouquets:rv.bouquetIds,p_fingerprint:rv.packageFingerprint,p_envelope:a.envelope,p_username_hash:a.usernameHash});
-  function reservation(client){
-   const handoffDB={...database,async rpc(name,args){if(name!=='ks_read_paid_checkout_choice_for_fulfillment')return database.rpc(name,args);try{return {data:await invokeSql(client,'select ks_paid_choice_private.ks_read_paid_checkout_choice_for_fulfillment($1,$2,$3,$4,$5) as v',Object.values(args))};}catch{return {error:true};}}};
-   return createPaidChoiceActivationReservationRehearsal({env,readHandoff:(reference,ownerId)=>readPaidChoiceForFulfillmentRehearsal({env,admin:handoffDB,stripe,ownerId,reference}),reserveOrLoad:(a,rv)=>invokeSql(client,'select ks_paid_choice_private.reserve_activation($1,$2,$3,$4,$5,$6) as v',[claim.claimId,JSON.stringify(reserveArgs(a,rv)),a.choiceId,a.requestId,a.orderDigest,a.credentialMode])});
+  const schedulerEnv={...env,KS_AUTO_EXECUTION_CANDIDATE:'fixture',KS_AUTO_SCHEDULE_CANDIDATE:'fixture'};
+  const scope=(client,p=revision)=>createPaidChoiceClaimScopeRehearsal({env:schedulerEnv,claim,policyRevision:p,query:(sql,args)=>invokeSql(client,sql,args),admin:database,stripe,provider,reviewedAt:()=>reviewedAt});
+  const first=await scope(worker),otherScope=await scope(second);
+  assert.equal(first.credentialVersion,mode==='legacy'?1:2);
+  let storedLogin;
+  if(mode!=='legacy'){
+   const oldAttempt=randomUUID(),oldLogin=generateStreamingLogin(),oldEnvelope=sealStreamingLogin(oldLogin,{environment:'production',ownerId:uid,sessionId:sid,attemptId:oldAttempt},{KS_LOGIN_ENCRYPTION_KEY:env.KS_LIVE_LOGIN_ENCRYPTION_KEY,KS_LOGIN_KEY_ID:env.KS_LIVE_LOGIN_KEY_ID});
+   const bad={p_attempt:oldAttempt,p_owner:uid,p_session:sid,p_intent:pi,p_digest:liveReviewDigest(r),p_reseller:r.resellerId,p_package:r.packageId,p_months:r.packageMonths,p_connections:r.connections,p_cost:r.creditCostUnits,p_bouquets:r.bouquetIds,p_fingerprint:r.packageFingerprint,p_envelope:oldEnvelope,p_username_hash:createHash('sha256').update(oldLogin.username).digest('hex')};
+   await assert.rejects(()=>gateway(worker,'reserve',bad),/paid_choice_activation_binding_required/);
+   assert.equal((await q('select count(*)::int n from public.ks_live_provisioning_attempts'))[0].n,0);
+   const [a,b]=await Promise.all([first.store.reserve(r),otherScope.store.reserve(r)]);
+   assert.deepEqual(a,b);
+   const stored=await first.store.load(a.attemptId,uid);storedLogin=openPaidChoiceAttemptLogin(stored,env);
+   assert.equal(stored.state,'reserved');assert.equal(stored.envelope.version,2);
+   if(mode==='custom')assert.deepEqual(storedLogin,{username:chosen.username,password:chosen.password});
+   for(const v of Object.values(storedLogin))assert(!JSON.stringify(stored).includes(v));
+   assert.equal((await q('select count(*)::int n from ks_paid_choice_private.activation_bindings'))[0].n,1);
+   await assert.rejects(()=>second.query('select * from ks_paid_choice_private.activation_bindings'),/permission denied/);
+   await assert.rejects(()=>first.store.load(a.attemptId,admin),/automatic_attempt_binding_required/);
+   await assert.rejects(()=>gateway(worker,'reserve',bad));
+   assert.equal((await invoke(credential,req({sessionId:sid}))).code,404);
   }
-  const oldAttempt=randomUUID(),oldLogin=generateStreamingLogin(),oldEnvelope=sealStreamingLogin(oldLogin,{environment:'production',ownerId:uid,sessionId:sid,attemptId:oldAttempt},{KS_LOGIN_ENCRYPTION_KEY:env.KS_LIVE_LOGIN_ENCRYPTION_KEY,KS_LOGIN_KEY_ID:env.KS_LIVE_LOGIN_KEY_ID});
-  await assert.rejects(()=>gateway(worker,'reserve',reserveArgs({attemptId:oldAttempt,ownerId:uid,sessionId:sid,paymentIntentId:pi,reviewDigest:liveReviewDigest(r),envelope:oldEnvelope,usernameHash:createHash('sha256').update(oldLogin.username).digest('hex')},r)),/paid_choice_activation_binding_required/);
-  assert.equal((await q('select count(*)::int n from public.ks_live_provisioning_attempts'))[0].n,0);
-  const [a,b]=await Promise.all([reservation(worker)(r),reservation(second)(r)]);
-  assert.deepEqual(a,b);
-  const load=(id,owner)=>invokeSql(worker,'select ks_paid_choice_private.load_activation($1,$2,$3) as v',[claim.claimId,id,owner]);
-  const stored=await load(a.attemptId,uid),storedLogin=openPaidChoiceAttemptLogin(stored,env);
-  assert.equal(stored.state,'reserved');assert.equal(stored.envelope.version,2);
-  if(mode==='custom')assert.deepEqual(storedLogin,{username:chosen.username,password:chosen.password});
-  for(const v of Object.values(storedLogin))assert(!JSON.stringify(stored).includes(v));
-  assert.equal((await q('select count(*)::int n from ks_paid_choice_private.activation_bindings'))[0].n,1);
-  await assert.rejects(()=>second.query('select * from ks_paid_choice_private.activation_bindings'),/permission denied/);
-  await assert.rejects(()=>load(a.attemptId,admin),/automatic_attempt_binding_required/);
-  await assert.rejects(()=>gateway(worker,'reserve',{...reserveArgs(stored,r),p_attempt:randomUUID(),p_envelope:{...stored.envelope,version:1}}));
-  assert.equal((await invoke(credential,req({sessionId:sid}))).code,404);
-  const claimArgs=s=>({p_attempt:s.attemptId,p_claim:s.claimToken,p_owner:s.ownerId});
-  const store={load,openLogin:s=>openPaidChoiceAttemptLogin(s,env),
-   begin:(s,g,rv)=>invokeSql(worker,'select ks_auto_execution_gateway.begin_claim($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) as v',[claim.claimId,s.attemptId,s.claimToken,s.ownerId,s.reviewDigest,revision,g.approvalHash,new Date(g.expires).toISOString(),g.balanceUnits,new Date().toISOString()]),
-   verified:(s,l)=>gateway(worker,'verify',{...claimArgs(s),p_line:l.id,p_reseller:l.resellerId,p_package:l.packageId,p_connections:l.connections,p_bouquets:l.bouquetIds,p_expires:l.expiresAt}),
-   markUncertain:s=>gateway(worker,'uncertain',claimArgs(s)),
-   async complete(s,username){const result=await gateway(worker,'complete',{p_attempt_id:s.attemptId,p_claim_token:s.claimToken,p_owner:s.ownerId,p_username:username});return result?.ok===true&&result.state==='credentials_ready';}
-  };
-  const guardedProvider={...provider,async create(rv,login){assert.equal(await gateway(worker,'check_dispatch',{}),true);return provider.create(rv,login);}};
-  const run=createPaidChoiceAutomaticWorkerRehearsal({env:{...env,KS_AUTO_EXECUTION_CANDIDATE:'fixture'},store,provider:guardedProvider,payments:stripe.checkout.sessions,review,approvalKey});
-  const payload=Buffer.from(JSON.stringify({purpose:'one-standing-policy-line',attemptId:a.attemptId,reviewDigest:liveReviewDigest(r),costUnits:r.creditCostUnits,balanceUnits:r.availableCreditUnits,approverId:admin,nonce:randomUUID(),expires:Date.now()+90000})).toString('base64url');
-  const token=payload+'.'+createHmac('sha256',approvalKey).update('ks-auto-worker-v1\0'+payload).digest('hex');
-  const execute=()=>run({attemptId:a.attemptId,ownerId:uid,approvalToken:token,approverId:admin});
-  const done=await execute();assert.equal(done.state,fault?'reconciliation_required':'credentials_ready');
-  assert.equal((await execute()).replayed,true);assert.equal(providerCreates,1);
+  let claimCalls=0,notifications=0;
+  const tick=createPaidChoiceAutomaticScheduledRehearsal({env:schedulerEnv,review,payments:stripe.checkout.sessions,approvalKey,
+   claimNext:async()=>claimCalls++===0?claim:invokeSql(worker,'select ks_auto_execution_gateway.claim_next() as v'),
+   readPolicy:rv=>invokeSql(worker,'select ks_auto_execution_gateway.read_policy($1,$2) as v',[claim.claimId,rv.resellerId]),
+   makeScope:({claim:bound,policyRevision})=>{assert.equal(bound.claimId,claim.claimId);return scope(worker,policyRevision);},
+   notify:async reference=>{assert.equal(reference,sid);notifications++;return {status:'sent'};}
+  });
+  const done=await tick();assert.equal(done.state,fault?'requires_review':'completed');
+  assert.equal((await tick()).state,'no_order');assert.equal(providerCreates,1);assert.equal(notifications,fault?0:1);
+  if(mode==='legacy'){storedLogin=generatedLogin;assert.equal((await q('select count(*)::int n from ks_paid_choice_private.activation_bindings'))[0].n,0);}
   assert.equal((await q("select count(*)::int n from ks_auto_execution_gateway.dispatch_ledger"))[0].n,1);
   await legacyPreserved();
   if(fault){
@@ -127,7 +128,7 @@ async function rehearse(tier,connections,mode,fault=false){
   assert.deepEqual((await invoke(credential,req({},'customer','GET'))).value,{accountId:uid,reference:sid});
   const safe=await invoke(credential,req({sessionId:sid},'customer','GET'));assert.equal(safe.value.ready,true);assert(!Object.hasOwn(safe.value,'login'));
   const revealed=await invoke(credential,req({sessionId:sid}));assert.equal(revealed.code,200);assert.deepEqual(revealed.value.login,storedLogin);
-  assert.equal((await invoke(legacyReader,req({sessionId:sid}))).code,503);
+  assert.equal((await invoke(legacyReader,req({sessionId:sid}))).code,mode==='legacy'?200:503);
   assert.equal((await invoke(credential,req({sessionId:sid},'operator'))).code,404);
   session.payment_intent.latest_charge.refunded=true;assert.equal((await invoke(credential,req({sessionId:sid}))).code,503);
   console.log('PASS native '+mode+' paid credential activation with atomic CRM billing and owner-only dashboard reveal; existing CRM unchanged');
@@ -136,4 +137,5 @@ async function rehearse(tier,connections,mode,fault=false){
 await rehearse('bronze',1,'custom');
 await rehearse('silver',2,'generated');
 await rehearse('bronze',1,'custom',true);
-console.log('PASS 3 native paid credential activation scenarios; synthetic records, Stripe and XUI only.');
+await rehearse('bronze',1,'legacy');
+console.log('PASS 4 native mixed-scheduler credential activation scenarios; synthetic records, Stripe and XUI only.');

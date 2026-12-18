@@ -1,3 +1,4 @@
+import {parsePaidStreamingCredentialChoice} from '../../_shared/ks-paid-choice-login.js';
 import {retailPlans} from '../../_shared/ks-retail-pricing.js';
 export function checkedNewOrder(state){
  if(!state||typeof state.plan!=='string'||!Number.isInteger(state.connections)||state.connections<1||state.connections>5)return null;
@@ -7,15 +8,21 @@ export function checkedNewOrder(state){
  if(state.interval!==p.interval||state.price!==price)return null;
  return {plan,connections:state.connections,interval:p.interval,price};
 }
-export async function requestVerifiedCheckout({enabled=false,order,confirmed=false,auth,storage,attemptKey,getAttempt,saveReference,resetExpiredAttempt,fetchImpl=fetch,assign}={}){
+async function requestCheckout({enabled=false,order,confirmed=false,auth,storage,attemptKey,getAttempt,saveReference,resetExpiredAttempt,fetchImpl=fetch,assign,paidChoiceRehearsal=false,credentialChoice,resume=false}={}){
  if(!enabled)throw Error('Online checkout is locked.');
  const normalized=checkedNewOrder(order);
  if(!normalized||confirmed!==true)throw Error('Choose a valid new-service order.');
+ let choice;
+ if(paidChoiceRehearsal){
+  if(resume===true){if(credentialChoice!==undefined)throw Error('Resume without entering credentials.');}
+  else{const parsed=parsePaidStreamingCredentialChoice(credentialChoice);if(!parsed.ok)throw Error('Choose valid streaming credentials before continuing.');choice=parsed.choice;}
+ }
  const {data,error}=await auth.getSession(),s=data?.session;
  if(error||!s?.access_token||!s.user?.id)throw Error('Sign in before checkout.');
  const key=attemptKey(s.user.id,normalized.plan,normalized.price,normalized.interval,normalized.connections,'new_service',true);
+ if(paidChoiceRehearsal&&resume===true&&storage.getItem(key)===null)throw Error('No saved checkout was found. Choose your streaming login first.');
  const a=getAttempt(storage,key);
- const response=await fetchImpl('/api/ks-create-checkout',{method:'POST',cache:'no-store',credentials:'same-origin',redirect:'error',signal:AbortSignal.timeout(20000),headers:{Authorization:'Bearer '+s.access_token,'Content-Type':'application/json'},body:JSON.stringify({...normalized,purchaseKind:'new_service',checkoutRequestId:a.requestId,...(a.reference?{checkoutReference:a.reference}:{})})});
+ const response=await fetchImpl(paidChoiceRehearsal?'/api/ks-paid-choice-checkout':'/api/ks-create-checkout',{method:'POST',cache:'no-store',credentials:'same-origin',redirect:'error',signal:AbortSignal.timeout(20000),headers:{Authorization:'Bearer '+s.access_token,'Content-Type':'application/json'},body:JSON.stringify({...normalized,purchaseKind:'new_service',checkoutRequestId:a.requestId,...(a.reference?{checkoutReference:a.reference}:{}),...(choice?{credentialChoice:choice}:{})})});
  if(response.status===409&&typeof resetExpiredAttempt==='function'){
   let expired=null;try{expired=await response.json();}catch{/* Ambiguous result: retain the attempt. */}
   if(expired?.code==='checkout_expired_unpaid'&&expired.requestId===a.requestId&&/^cs_live_[A-Za-z0-9]+$/.test(expired.reference||'')&&(!a.reference||a.reference===expired.reference)){
@@ -35,3 +42,10 @@ export async function requestVerifiedCheckout({enabled=false,order,confirmed=fal
  saveReference(storage,key,a.requestId,v.reference,true);
  assign(url.href);
 }
+
+
+// The original route never receives credential data, even if a caller supplies it.
+export function requestVerifiedCheckout(options={}){return requestCheckout({...options,paidChoiceRehearsal:false,credentialChoice:undefined,resume:false});}
+// Distinct endpoint, intentionally unregistered until release review. No
+// fallback to the legacy route if the fixture endpoint is unavailable.
+export function requestPaidChoiceCheckoutRehearsal(options={}){return requestCheckout({...options,paidChoiceRehearsal:true});}

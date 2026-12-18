@@ -1,7 +1,7 @@
 // Candidate only: do not import into production routes until storage, payment
 // binding, provider availability and end-to-end recovery have been verified.
 import {createCipheriv,createDecipheriv,hkdfSync,randomBytes} from 'node:crypto';
-import {parseStreamingCredentialChoice} from '../../_shared/ks-streaming-credential-choice.js';
+import {parsePaidStreamingCredentialChoice} from '../../_shared/ks-paid-choice-login.js';
 import {loginEncryptionKey} from './ks-live-login-envelope.js';
 
 const purpose='ks-paid-new-service-credential-choice-v1';
@@ -11,12 +11,7 @@ const validContext=c=>c&&Object.keys(c).sort().join(',')==='kind,orderDigest,own
 
 // Reuse the existing app/trial compatibility policy without accepting usernames
 // in either of the generated-account namespaces for a new paid custom login.
-export function parsePaidCredentialChoice(input){
- const result=parseStreamingCredentialChoice(input);
- if(!result.ok)return result;
- if(result.choice.mode==='custom'&&/^ks_/i.test(result.choice.username))return {ok:false,reason:'username_invalid'};
- return result;
-}
+export const parsePaidCredentialChoice=parsePaidStreamingCredentialChoice;
 
 function keyFor(env){
  if(!env?.KS_LIVE_LOGIN_KEY_ID||typeof env.KS_LIVE_LOGIN_ENCRYPTION_KEY!=='string'||env.KS_LIVE_LOGIN_ENCRYPTION_KEY===env.KS_LOGIN_ENCRYPTION_KEY||env.KS_LIVE_LOGIN_ENCRYPTION_KEY===env.KS_LIVE_APPROVAL_KEY)throw unavailable();

@@ -11,6 +11,11 @@ on:
       - 'payment-release/_server/ks-paid-choice-*.js'
       - 'payment-release/_server/ks-paid-credential-reservation.js'
       - 'payment-release/_server/ks-live-worker-contract.js'
+      - 'payment-release/_server/ks-auto-scheduled-candidate.js'
+      - 'src/pages/LiveCheckoutReview.tsx'
+      - 'src/components/StreamingCredentialChoiceForm.tsx'
+      - 'src/lib/liveCheckoutClient.*'
+      - 'src/lib/liveCheckoutFlags.ts'
       - 'payment-release/_server/ks-verified-live-credential.js'
       - '_shared/ks-paid-choice-login.js'
       - '_server/ks-paid-create-form.js'
@@ -22,7 +27,7 @@ permissions:
 jobs:
   native-credential-reservation:
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -37,10 +42,21 @@ jobs:
           node payment-release/scripts/test-ks-public-checkout-admission.mjs
           node --test payment-release/scripts/test-ks-paid-choice-activation.mjs
           node payment-release/scripts/test-ks-live-worker-contract.mjs
+          node --test payment-release/scripts/test-ks-paid-choice-browser-checkout.mjs
       - name: Install pinned provider parser and form dependencies
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Verify actual provider form and decoder with synthetic responses
         run: node --test payment-release/scripts/test-ks-paid-choice-provider.mjs
+      - name: Verify React form, checkout regressions and TypeScript
+        run: |
+          node --test payment-release/scripts/test-ks-paid-choice-form-render.mjs
+          node payment-release/scripts/test-ks-live-checkout-screen.mjs
+          npm run typecheck
+      - name: Compile the isolated checkout UI
+        env:
+          VITE_KS_PUBLIC_CATALOG_UI: "1"
+          VITE_KS_PAID_CHOICE_UI: "1"
+        run: npm run build -- --mode ks-paid-choice-rehearsal
       - name: Install existing pinned disposable PostgreSQL runtime
         working-directory: payment-release/native-validation
         run: |

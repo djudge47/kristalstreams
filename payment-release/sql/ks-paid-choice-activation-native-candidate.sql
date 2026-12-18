@@ -81,6 +81,24 @@ end$$;
 revoke all on function ks_paid_choice_private.reserve_activation(uuid,jsonb,uuid,uuid,text,text),ks_paid_choice_private.load_activation(uuid,uuid,uuid) from public,anon,authenticated,service_role,ks_auto_order_worker;
 grant execute on function ks_paid_choice_private.reserve_activation(uuid,jsonb,uuid,uuid,text,text),ks_paid_choice_private.load_activation(uuid,uuid,uuid) to ks_auto_order_worker;
 
+-- Route one already-admitted automatic claim by its trusted checkout binding.
+-- No client flag, Stripe metadata, guessed username, or error fallback selects v1/v2.
+create function ks_paid_choice_private.activation_version_for_claim(p_claim uuid) returns integer
+language plpgsql stable security definer set search_path='' as $$
+declare c ks_auto_execution_gateway.claims%rowtype; selected boolean; a public.ks_live_provisioning_attempts%rowtype;
+begin
+ if session_user<>'ks_auto_order_worker' or auth.uid() is not null then raise exception 'paid_choice_worker_required';end if;
+ select * into c from ks_auto_execution_gateway.claims where claim_id=p_claim;
+ if not found then raise exception 'automatic_claim_required';end if;
+ selected:=exists(select 1 from ks_paid_choice_private.reservations where checkout_session_id=c.checkout_session_id and owner_id=c.owner_id);
+ if exists(select 1 from ks_paid_choice_private.reservations where checkout_session_id=c.checkout_session_id and owner_id<>c.owner_id) then raise exception 'paid_choice_activation_binding_required';end if;
+ select * into a from public.ks_live_provisioning_attempts where checkout_session_id=c.checkout_session_id;
+ if found and (a.user_id is distinct from c.owner_id or a.payment_intent_id is distinct from c.payment_intent_id or a.login_envelope->'version' is distinct from to_jsonb(case when selected then 2 else 1 end)) then raise exception 'paid_choice_activation_binding_required';end if;
+ return case when selected then 2 else 1 end;
+end$$;
+revoke all on function ks_paid_choice_private.activation_version_for_claim(uuid) from public,anon,authenticated,service_role,ks_auto_order_worker;
+grant execute on function ks_paid_choice_private.activation_version_for_claim(uuid) to ks_auto_order_worker;
+
 -- Use the existing verified billing/identity/expiry reader, and supply the
 -- additional AEAD binding only to the explicit server-side reveal path.
 create function public.ks_read_verified_paid_choice_login(p_owner uuid,p_session text,p_intent text,p_amount integer,p_tier text,p_connections integer,p_reveal boolean) returns jsonb
