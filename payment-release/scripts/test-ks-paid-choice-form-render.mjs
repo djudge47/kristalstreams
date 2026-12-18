@@ -10,7 +10,7 @@ import {pathToFileURL} from 'node:url';
 test('actual form renders both choices, masked password and paid warning; trial unchanged',async()=>{
  const dir=await mkdtemp(join(process.cwd(),'node_modules','.ks-paid-choice-render-'));
  try{
-  const out=await build({entryPoints:['src/components/StreamingCredentialChoiceForm.tsx'],bundle:true,write:false,platform:'node',format:'esm',jsx:'automatic',external:['react','react/jsx-runtime']});
+  const out=await build({entryPoints:['src/components/StreamingCredentialChoiceForm.tsx'],bundle:true,write:false,platform:'node',format:'esm',jsx:'automatic',external:['react','react/jsx-runtime','lucide-react']});
   const file=join(dir,'form.mjs');await writeFile(file,out.outputFiles[0].text);
   const {default:Form}=await import(pathToFileURL(file).href);
   const render=props=>renderToStaticMarkup(createElement(Form,{onChoose:()=>{},...props}));
