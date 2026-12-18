@@ -10,10 +10,11 @@ if(process.env.VERCEL_ENV==='preview'&&process.env.VERCEL_GIT_COMMIT_REF==='prev
 // never print credentials, contact a provider, claim a line, or write a database.
 if(process.env.VERCEL_ENV==='production'&&process.env.KS_EXISTING_CUSTOMER_LINK_ENABLED==='true'){
  try {
-  const {existingLinkEnabled,createExistingLinkProvider}=await import('../../_server/ks-existing-link-provider.js');
-  if(!existingLinkEnabled(process.env)||process.env.VITE_SUPABASE_URL!=='https://jvmaliylbifeboxavrox.supabase.co'||
+  const {existingLinkEnabled,createExistingLinkProvider,existingLinkReadEnvironment}=await import('../../_server/ks-existing-link-provider.js');
+  const readEnv=existingLinkReadEnvironment(process.env);
+  if(!existingLinkEnabled(readEnv)||process.env.VITE_SUPABASE_URL!=='https://jvmaliylbifeboxavrox.supabase.co'||
      !process.env.VITE_SUPABASE_ANON_KEY||!process.env.SUPABASE_SERVICE_ROLE_KEY||
-     typeof createExistingLinkProvider({env:process.env}).verify!=='function') throw Error();
+     typeof createExistingLinkProvider({env:readEnv}).verify!=='function') throw Error();
   process.env.VITE_KS_EXISTING_LINK_UI='1';
   console.log('PASS: existing-customer production read-only server gate and provider configuration; no provider or database request.');
  }catch{throw Error('Existing-customer read-only activation preflight failed; do not change shared provider gates.');}

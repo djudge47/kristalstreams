@@ -48,7 +48,7 @@ console.log('PASS:',checks,'existing-customer automatic link handler checks');
 
 if(process.argv.includes('--handler-only'))process.exit(0);
 // Real parser and adapter with fictional provider data and a fake transport only.
-const {createExistingLinkProvider,existingLinkEnabled}=await import('../_server/ks-existing-link-provider.js');
+const {createExistingLinkProvider,existingLinkEnabled,existingLinkReadEnvironment}=await import('../_server/ks-existing-link-provider.js');
 const env={VERCEL_ENV:'production',KS_EXISTING_CUSTOMER_LINK_ENABLED:'true',KS_LIVE_PROVIDER_READ_ENABLED:'true',KS_LIVE_PROVIDER_WRITE_ENABLED:'false',KS_LIVE_ROOMBA_API_URL:'https://cdn.rooomba.tv/WDXTMHmN/',KS_LIVE_ROOMBA_API_KEY:'fictional-key',FIXIE_URL:'http://fixture:fixture@sample.usefixie.com'};
 let actions=[];
 const factory=()=>({dispatch(){},close(){}});
@@ -66,4 +66,24 @@ actions=[];fixtureLine.member_id=43;await assert.rejects(provider.verify('123',i
 assert.equal(existingLinkEnabled({...env,VERCEL_ENV:'preview'}),false);
 assert.equal(existingLinkEnabled({...env,KS_LIVE_PROVIDER_WRITE_ENABLED:'true'}),false);
 assert.throws(()=>createExistingLinkProvider({env:{...env,VERCEL_ENV:'preview'},fetchImpl,dispatcherFactory:factory}));
+// The automatic paid catalog intentionally requires shared provider writes.
+// The existing-link adapter must still refuse an unscoped write-enabled context.
+const shared={...env,KS_LIVE_PROVIDER_WRITE_ENABLED:'true',KS_AUTO_WORKER_DB_PASSWORD:'not-needed-by-linking',CRON_SECRET:'not-needed-by-linking'};
+const scoped=existingLinkReadEnvironment(shared);
+assert.equal(shared.KS_LIVE_PROVIDER_WRITE_ENABLED,'true');
+assert.equal(scoped.KS_LIVE_PROVIDER_WRITE_ENABLED,'false');
+assert(Object.isFrozen(scoped));
+assert(!Object.hasOwn(scoped,'KS_AUTO_WORKER_DB_PASSWORD'));
+assert(!Object.hasOwn(scoped,'CRON_SECRET'));
+assert.equal(existingLinkEnabled(shared),false);
+assert.throws(()=>createExistingLinkProvider({env:shared,fetchImpl,dispatcherFactory:factory}));
+assert.equal(existingLinkEnabled(scoped),true);
+for(const patch of [{VERCEL_ENV:'preview'},{KS_EXISTING_CUSTOMER_LINK_ENABLED:'false'},{KS_LIVE_PROVIDER_READ_ENABLED:'false'},{KS_LIVE_PROVIDER_WRITE_ENABLED:undefined}]){
+ assert.equal(existingLinkEnabled(existingLinkReadEnvironment({...shared,...patch})),false);
+}
+fixtureLine.member_id=42;actions=[];
+const isolated=await createExistingLinkProvider({env:scoped,fetchImpl,dispatcherFactory:factory}).verify('123',input);
+assert(isolated.passwordVerified);assert.deepEqual(actions,['get_line','user_info']);
+assert.equal(shared.KS_LIVE_PROVIDER_WRITE_ENABLED,'true');
 console.log('PASS: fictional provider transport, password comparison, reseller identity, and read-only gating');
+console.log('PASS: isolated linking read context coexists with paid writes; GET-only transport, no worker credentials, no shared environment changes');

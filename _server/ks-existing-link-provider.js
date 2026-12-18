@@ -6,6 +6,21 @@ import {legacyStreamingPassword,legacyStreamingUsername} from '../_shared/ks-exi
 
 // Dedicated GET-only adapter for existing subscriptions. Uses the same fixed Roomba
 // URL and whitelisted proxy as the reviewed trial/read-only integrations.
+// Existing-link verification is a separate, least-privilege GET-only capability.
+// Paid provisioning may be enabled in the shared process. Never mutate that
+// environment or pass its worker credentials to this adapter; derive only the
+// read context and explicitly deny provider writes within it.
+export function existingLinkReadEnvironment(env) {
+  return Object.freeze({
+    VERCEL_ENV:env.VERCEL_ENV,
+    KS_EXISTING_CUSTOMER_LINK_ENABLED:env.KS_EXISTING_CUSTOMER_LINK_ENABLED,
+    KS_LIVE_PROVIDER_READ_ENABLED:env.KS_LIVE_PROVIDER_READ_ENABLED,
+    KS_LIVE_PROVIDER_WRITE_ENABLED:['true','false'].includes(env.KS_LIVE_PROVIDER_WRITE_ENABLED)?'false':undefined,
+    KS_LIVE_ROOMBA_API_URL:env.KS_LIVE_ROOMBA_API_URL,
+    KS_LIVE_ROOMBA_API_KEY:env.KS_LIVE_ROOMBA_API_KEY,
+    FIXIE_URL:env.FIXIE_URL
+  });
+}
 export const existingLinkEnabled = env => env.VERCEL_ENV==='production' &&
   env.KS_EXISTING_CUSTOMER_LINK_ENABLED==='true' &&
   env.KS_LIVE_PROVIDER_READ_ENABLED==='true' && env.KS_LIVE_PROVIDER_WRITE_ENABLED==='false';
