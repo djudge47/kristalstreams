@@ -1,0 +1,82 @@
+# Paid credentials production release preparation
+
+**Status: candidate only. No live deployment, migration, policy adjustment,
+customer update, payment or XUI activation authorized by this document.**
+Candidate native/UI checks: run 50401808117 (166 cases and transaction groups;
+web-only bundle compiled; TypeScript comparison introduced no new diagnostics).
+The currently deployed website is retained until the entire release is verified.
+
+## Read-only production checkpoint — 2026-12-18
+
+- Production Vercel deployment `dpl_2g9vgi5mNb1GkwLYnbmQ83VoLKXK`: READY.
+- PostgreSQL 15.14, existing automatic worker, shared ledger, verified reader and
+  attempt guard present; new private paid-choice schema absent.
+- CRM rows 20; one completed v1 paid provisioning attempt, zero unfinished
+  attempts, active dispatch locks, pending live orders, orphan claims, unbound
+  checkout requests or bound checkout requests without receipts.
+- Automatic control and one approval policy were active; manual operator off.
+  This means installation must NOT proceed merely because the queue was empty.
+- Existing attempt guard definition SHA-256:
+  `b5e8e74fd4c8ce337981c9c40259296ca73005dfabb1dc0cfbe5433161caf634`.
+  Reverify at the cutover; never silently adapt an unexpected definition.
+- Production connector is postgres, can create roles, has BYPASSRLS, but is
+  **not superuser**. The fixture-only NOLOGIN BYPASSRLS reader role creation
+  cannot be assumed to work in production. Review a least-privileged
+  production-compatible owner/grants design; separately verify it under the
+  same role capabilities before approving the migration.
+- Existing checkout/credential functions service-role-only; automatic gateway
+  worker-only; browser authenticated role denied on these inspected RPCs.
+- GitHub stores approved APK via a 134-byte Git LFS pointer; OID equals
+  `bf361aee36acb870bcbbc255a75cc241333c794ac0a14845b0e04187a962287a8` and
+  size is 160058490. Ordinary source checkout without LFS cannot verify the
+  real installer. The manual-review distribution CI checks LFS hydration and
+  retains the original full-build installer hash guard, without publication.
+  No APK bytes or distribution configuration have been modified.
+
+Repeat the aggregate-only `sql/ks-paid-choice-release-preflight-read-only.sql`
+before planning a cutover. Counts are a point-in-time observation, not evidence
+that future orders will not arrive.
+
+## Required release sequence
+
+1. Verify the approved APK full distribution build; compare the latest test
+   commit and exact repository artifact. No replacing the APK with a dummy.
+2. Package a production-specific locked migration and rollback with a reviewed
+   guard hash, least-privileged role grants, empty new tables, and an explicit
+   admission/worker lock prerequisite. Never apply the disposable SQL files to
+   live Supabase. Test real PostgreSQL role capabilities against a synthetic
+   completed v1 record; ensure original tables, functions and history remain
+   compatible. Keep the new checkout functions inaccessible until reviewed.
+3. Implement production-only runtime composition with separate explicitly
+   locked checkout API, mixed scheduler and owner-only credential reveal.
+   Keep checkout and activation gates separate. No trial or renewal policy
+   changes, no credential data in Stripe metadata or log output. Do not
+   silently fall back to random credentials or select version from the browser.
+4. Verify provider read-only connectivity from the approved static egress
+   using the actual provider package mapping and approved USA Channels,
+   Movies English and Series English IDs; do not change existing bouquets.
+   If Roomba is unavailable, retain current production. Provider has confirmed
+   it does not offer a username availability check; real duplicate responses
+   and possible credit impact are unresolved. No paid create test without
+   explicit approval of the cost and reconciliation plan.
+5. Before any install, establish an approved maintenance window. Prevent new
+   admissions, wait for existing paid/unpaid/ambiguous checkout holds and
+   worker claims to be settled or safely reconciled; stop automatic dispatch
+   only with explicit approval. Re-run preflight, verify backup/restore and
+   prepare deployment rollback. Do not consume a real credit or charge a
+   customer as a test.
+6. Install the reviewed locked schema without activating new checkout.
+   Verify legacy dashboards and login readers, role grants, and unchanged CRM
+   row counts. Release the compatible scheduler/reader before allowing v2
+   checkouts. Enable the customer choice UI/API last, only after live provider
+   gate and approved canary criteria. Never roll back to a v1-only runtime
+   after accepting v2 orders; disable NEW admissions first and preserve
+   immutable history until all v2 orders are safely completed or reconciled.
+
+## Known remaining blockers
+
+The current implementation is explicitly fixture-only; no production v2
+credential route or live provider adapter is registered. Existing TypeScript
+diagnostics remain in older application files, with one declaration corrected
+by this candidate and no newly introduced diagnostics. An isolated web
+bundle is not proof of an approved full installer distribution build.

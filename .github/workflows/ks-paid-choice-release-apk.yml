@@ -1,0 +1,33 @@
+name: Approved APK and full release build verification
+on:
+  push:
+    branches:
+      - candidate/ks-paid-custom-credentials-20261218
+    paths:
+      - '.github/workflows/ks-paid-choice-release-apk.yml'
+permissions:
+  contents: read
+jobs:
+  verify-approved-distribution:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          lfs: true
+          fetch-depth: 1
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Verify materialized approved installer before building
+        run: |
+          node --input-type=module -e 'import {readFileSync} from "node:fs";import {createHash} from "node:crypto";const bytes=readFileSync("public/downloads/KristalStreams.apk");if(bytes.length!==160058490||createHash("sha256").update(bytes).digest("hex")!=="bf361aee36acb870bcbc255a75cc241333c794ac0a14845b0e04187a962287a8")throw Error("Approved APK is unavailable or changed");console.log("PASS: approved 160058490-byte APK materialized and hash verified")'
+      - name: Install locked build dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Full website build with original installer verification guard
+        run: npm run build
+      - name: Independently verify distributed installer is identical
+        run: |
+          node --input-type=module -e 'import {readFileSync} from "node:fs";import {createHash} from "node:crypto";const bytes=readFileSync("dist/downloads/KristalStreams.apk");if(bytes.length!==160058490||createHash("sha256").update(bytes).digest("hex")!=="bf361aee36acb870bcbc255a75cc241333c794ac0a14845b0e04187a962287a8")throw Error("Approved APK distribution mismatch");console.log("PASS: exact approved APK in full website build. No artifact published or deployment performed.")'
