@@ -1,4 +1,3 @@
-import {existingLinkAvailable} from '../lib/existingCustomerLinkFlags';
 import { useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { Download } from 'lucide-react';
@@ -13,7 +12,6 @@ import LiveLoginDiscovery from './LiveLoginDiscovery';
 import {liveCredentialDashboardEnabled} from '../../_shared/ks-live-credential-view.js';
 import StreamingLoginHandoff from './StreamingLoginHandoff';
 import AdminShortcuts from './AdminShortcuts';
-import PwaInstallBanner from './PwaInstallBanner';
 
 export default function DashboardWorkspace({ accountId }: { accountId: string }) {
   const load = useCallback(async (scope: SupportScope) => {
@@ -38,20 +36,20 @@ export default function DashboardWorkspace({ accountId }: { accountId: string })
   const activeTrial = trial.status === 'ready' && trial.value;
   const isAdmin = account.status === 'ready' && account.value.accountId === accountId && account.value.email.toLowerCase() === 'djudge47@gmail.com';
   return <>
-    <header className="mb-6 flex flex-wrap items-center justify-between gap-4"><h1 className="text-2xl font-bold text-white sm:text-3xl">Dashboard</h1><Link to="/client/support/new" className="inline-flex min-h-12 items-center rounded-xl bg-primary px-4 font-semibold text-white">New Support Ticket</Link></header>
+    <header className="mb-6 flex flex-wrap items-center justify-between gap-4"><h1 className="text-2xl font-bold text-white sm:text-3xl">Dashboard</h1></header>
     {isAdmin && <AdminShortcuts />}
-    <section aria-labelledby="app-onboarding-heading" className="mb-8 rounded-2xl border border-amber-400/30 bg-dark-100 p-5 sm:p-7">
-      {activeTrial && <p className="mb-2 text-sm font-semibold text-emerald-300">Your free trial is active</p>}
-      <h2 id="app-onboarding-heading" className="text-xl font-bold text-white">Start watching on your device</h2>
+    <CustomerCrmService key={`crm-${accountId}`} accountId={accountId} />
+    <CustomerSetupStatus key={accountId} accountId={accountId} />
+    <details open={Boolean(activeTrial)} aria-labelledby="app-onboarding-heading" className="mb-8 rounded-2xl border border-amber-400/30 bg-dark-100 p-5 sm:p-7">
+      <summary id="app-onboarding-heading" className="cursor-pointer text-xl font-bold text-white">Optional: apps and device setup</summary>
+      {activeTrial && <p className="mt-2 text-sm font-semibold text-emerald-300">Your free trial is active</p>}
       <p className="mt-2 text-sm text-gray-300">Download Kristal Streams for Android, Fire TV or onn. If you already have the app, keep your current installation and add your streaming account.</p>
       <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
         <a href={apkPath} download="KristalStreams.apk" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-amber-400 px-5 py-3 font-semibold text-black hover:bg-amber-300"><Download className="h-5 w-5" aria-hidden="true"/>Download Kristal Streams APK</a>
         {activeTrial && <Link to="/trial-pilot" className="inline-flex min-h-12 items-center justify-center rounded-xl border border-amber-400 px-5 py-3 font-semibold text-amber-300">View trial streaming login</Link>}
         <Link to="/support/devices" className="inline-flex min-h-12 items-center justify-center rounded-xl border border-gray-600 px-5 py-3 font-semibold text-white">Device setup guides</Link>
       </div>
-    </section>
-    <CustomerSetupStatus key={accountId} accountId={accountId} />
-    <CustomerCrmService key={`crm-${accountId}`} accountId={accountId} />
+    </details>
     {liveCredentialDashboardEnabled&&<LiveLoginDiscovery key={'live-login-'+accountId} accountId={accountId}/>}
     <StreamingLoginHandoff key={`streaming-login-${accountId}`} accountId={accountId} />
     <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 md:gap-6">
@@ -59,10 +57,9 @@ export default function DashboardWorkspace({ accountId }: { accountId: string })
         {account.status === 'loading' ? <p role="status" className="text-sm text-gray-400">Loading your account details…</p> : account.status === 'ready' ? <><p className="break-all text-gray-300">{account.value.email}</p><p className="mt-2 break-words text-gray-400">{account.value.fullName || 'Name not set'}</p></> : <p role="alert" className="text-sm text-amber-200">{account.status === 'missing' ? 'Your website profile was not found. Contact support for help.' : 'Your account details could not be loaded. Other dashboard sections remain available.'}</p>}
         <div className="mt-4 flex flex-wrap gap-3"><Link to="/client/account" className="inline-flex min-h-12 items-center text-sm text-primary underline">Manage my account</Link><button type="button" disabled={account.status === 'loading'} onClick={() => void account.reload()} className="min-h-12 text-sm text-primary underline disabled:opacity-50">Refresh account</button></div>
       </section>
-      <section className="min-w-0 rounded-xl border border-gray-800 bg-dark-100 p-6"><h2 className="mb-4 text-xl font-semibold text-white">Service &amp; payment records</h2><p className="text-sm text-gray-300">See your linked streaming package, connection allowance, service expiration and received payments. Your website sign-in and streaming player login are separate.</p><Link to="/client/subscription" className="mt-4 inline-flex min-h-12 items-center text-sm text-primary underline">View service &amp; payment records</Link><Link to={existingLinkAvailable?"/existing-customers/connect":"/client/support/new?request=link-service"} className="mt-2 flex min-h-12 items-center rounded-xl border border-gray-600 px-4 py-2 text-sm font-semibold text-white hover:border-primary">Already a streaming customer? Connect your existing subscription</Link></section>
+      <section className="min-w-0 rounded-xl border border-gray-800 bg-dark-100 p-6"><h2 className="mb-4 text-xl font-semibold text-white">Service &amp; payment records</h2><p className="text-sm text-gray-300">See your linked streaming package, connection allowance, service expiration and received payments. Your website sign-in and streaming player login are separate.</p><Link to="/client/subscription" className="mt-4 inline-flex min-h-12 items-center text-sm text-primary underline">View service &amp; payment records</Link></section>
     </div>
-    <section aria-labelledby="streaming-setup-heading" className="mb-8 rounded-xl border border-gray-800 bg-dark-100 p-6"><h2 id="streaming-setup-heading" className="mb-3 text-xl font-semibold text-white">Your streaming setup</h2><p className="text-sm text-gray-300">Use the streaming login and device instructions supplied separately by our team. If they are missing, open a support ticket with your trial or order reference. A recorded payment alone does not confirm streaming activation.</p><div className="mt-5 flex flex-col flex-wrap gap-3 sm:flex-row"><Link to="/support/getting-started" className="inline-flex min-h-12 items-center rounded-lg bg-primary px-4 py-3 text-sm font-medium text-white">Getting Started Guide</Link><Link to="/download-app" className="inline-flex min-h-12 items-center rounded-lg border border-gray-700 px-4 py-3 text-sm font-medium text-gray-200">Apps &amp; device setup</Link><Link to="/client/support/new" state={{ setupHelp: true }} className="inline-flex min-h-12 items-center rounded-lg border border-gray-700 px-4 py-3 text-sm font-medium text-gray-200">Get Setup Help</Link></div></section>
-    <PwaInstallBanner />
+    <section aria-labelledby="streaming-setup-heading" className="mb-8 rounded-xl border border-gray-800 bg-dark-100 p-6"><h2 id="streaming-setup-heading" className="mb-3 text-xl font-semibold text-white">Your streaming setup</h2><p className="text-sm text-gray-300">Use the streaming login and device instructions supplied separately by our team. Device setup help is optional; already-installed apps and streaming logins remain unchanged. A recorded payment alone does not confirm streaming activation.</p><div className="mt-5 flex flex-col flex-wrap gap-3 sm:flex-row"><Link to="/support/getting-started" className="inline-flex min-h-12 items-center rounded-lg bg-primary px-4 py-3 text-sm font-medium text-white">Getting Started Guide</Link><Link to="/download-app" className="inline-flex min-h-12 items-center rounded-lg border border-gray-700 px-4 py-3 text-sm font-medium text-gray-200">Apps &amp; device setup</Link><Link to="/client/support/new" state={{ setupHelp: true }} className="inline-flex min-h-12 items-center rounded-lg border border-gray-700 px-4 py-3 text-sm font-medium text-gray-200">Get Setup Help</Link></div></section>
     <DashboardTicketSummary accountId={accountId} />
   </>;
 }
