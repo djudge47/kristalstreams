@@ -3,7 +3,7 @@ import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 import { unavailableAdminModule } from '../../lib/admin-modules';
 import {
-  LayoutDashboard, Users, TicketCheck,
+  LayoutDashboard, Users, TicketCheck, Tv,
   LogOut, ChevronLeft, Menu
 } from 'lucide-react';
 
@@ -12,6 +12,7 @@ const ADMIN_EMAIL = 'djudge47@gmail.com';
 const navItems = [
   { path: '/admin', label: 'Dashboard', icon: LayoutDashboard, exact: true },
   { path: '/admin/crm', label: 'Customer Workspace', icon: Users, exact: true },
+  { path: '/admin/crm/programming', label: 'Programming Manager', icon: Tv, exact: true },
   { path: '/admin/tickets', label: 'Support Tickets', icon: TicketCheck },
 ];
 
