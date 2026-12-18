@@ -145,6 +145,7 @@ const adminPages = {
   Modules: lazyRetry(() => import('./pages/admin/AdminModules')),
   UnavailableModule: lazyRetry(() => import('./pages/admin/AdminModuleUnavailable')),
   CRM: lazyRetry(() => import('./pages/admin/CRMDashboard')),
+  ProgrammingManager: lazyRetry(() => import('./pages/admin/ProgrammingManager')),
 };
 
 const LoadingFallback = () => <div className="flex min-h-screen items-center justify-center bg-gray-900 text-gray-300">Loading...</div>;
@@ -280,6 +281,7 @@ function App() {
             <Route path="demo-reel" element={<A.DemoReelManager />} />
             <Route path="programs" element={<A.UnavailableModule />} />
             <Route path="crm" element={<A.CRM />} />
+            <Route path="crm/programming" element={<A.ProgrammingManager />} />
             <Route path="crm/customer/:customerId" element={<A.CRM />} />
             <Route path="crm/contacts" element={<A.UnavailableModule />} />
             <Route path="crm/companies" element={<A.UnavailableModule />} />
