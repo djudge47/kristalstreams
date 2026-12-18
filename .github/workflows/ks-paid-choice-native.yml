@@ -1,4 +1,4 @@
-name: Isolated paid streaming credential storage
+name: Isolated paid streaming credential storage and activation
 
 on:
   push:
@@ -10,6 +10,9 @@ on:
       - 'payment-release/native-validation/paid-choice-native.mjs'
       - 'payment-release/_server/ks-paid-choice-*.js'
       - 'payment-release/_server/ks-paid-credential-reservation.js'
+      - 'payment-release/_server/ks-live-worker-contract.js'
+      - '_shared/ks-paid-choice-login.js'
+      - '_server/ks-paid-create-form.js'
       - 'payment-release/scripts/test-ks-paid-choice-*.mjs'
 
 permissions:
@@ -31,6 +34,12 @@ jobs:
         run: |
           node --test payment-release/scripts/test-ks-paid-credential-reservation.mjs payment-release/scripts/test-ks-paid-choice-checkout-rehearsal.mjs
           node payment-release/scripts/test-ks-public-checkout-admission.mjs
+          node --test payment-release/scripts/test-ks-paid-choice-activation.mjs
+          node payment-release/scripts/test-ks-live-worker-contract.mjs
+      - name: Install pinned provider parser and form dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Verify actual provider form and decoder with synthetic responses
+        run: node --test payment-release/scripts/test-ks-paid-choice-provider.mjs
       - name: Install existing pinned disposable PostgreSQL runtime
         working-directory: payment-release/native-validation
         run: |

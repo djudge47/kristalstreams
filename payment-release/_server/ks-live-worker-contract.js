@@ -2,6 +2,7 @@ import {createHash,createHmac,timingSafeEqual} from 'node:crypto';
 import {creditUnits} from '../../_server/ks-paid-approval.js';
 import {validatePaidSession} from './ks-payment-validation.js';
 import {verifySettledPaidIntent} from './ks-paid-settlement.js';
+import {validPaidChoiceActivationLogin} from '../../_shared/ks-paid-choice-login.js';
 const sha=s=>createHash('sha256').update(s).digest('hex');
 const uuid=s=>typeof s==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
 const positive=s=>typeof s==='string'&&/^[1-9]\d{0,14}$/.test(s);
@@ -28,7 +29,7 @@ function checkLine(line,r,login,now){
 // Fixture-only orchestration contract. No live transport, RPC implementation,
 // approval issuer, scheduler or HTTP route. Never wire a production adapter until
 // the durable shared-reseller lock, reservation, encrypted login and commit are verified.
-function createWorker({enabled,production=false,automatic=false,store,provider,payments,review,approvalKey,now=Date.now}={}){
+function createWorker({enabled,production=false,automatic=false,paidChoiceRehearsal=false,store,provider,payments,review,approvalKey,now=Date.now}={}){
  return async function run({attemptId,ownerId,approvalToken,approverId}={}){
   if(!enabled()||!uuid(attemptId)||!uuid(ownerId)||(production&&!uuid(approverId)))throw Error('live_worker_locked');
   const a=await store.load(attemptId,ownerId);
@@ -40,7 +41,8 @@ function createWorker({enabled,production=false,automatic=false,store,provider,p
   if(session.client_reference_id!==ownerId||p.userId!==ownerId||p.sessionId!==a.sessionId||p.intentId!==a.paymentIntentId)throw Error('live_payment_changed');
   const checkFreshCompletionPayment=async()=>{if(!production)return;if(!enabled())throw Error('live_worker_locked');const s=await payments.retrieve(a.sessionId,{expand:['payment_intent.latest_charge']});const v=validatePaidSession(s,true,ownerId);verifySettledPaidIntent(s,v,true);if(s.client_reference_id!==ownerId||v.sessionId!==a.sessionId||v.intentId!==a.paymentIntentId||v.cents!==p.cents||v.tier!==p.tier||v.connections!==p.connections)throw Error('live_payment_changed');};
   const login=await store.openLogin(a);
-  if(!/^[A-Za-z0-9_.-]{8,64}$/.test(login?.username||'')||!/^[A-Za-z0-9_-]{24,64}$/.test(login?.password||'')||sha(login.username)!==a.usernameHash)throw Error('live_login_binding_changed');
+  const loginValid=paidChoiceRehearsal?a.envelope?.version===2&&validPaidChoiceActivationLogin(login,a.credentialMode):a.envelope?.version!==2&&/^[A-Za-z0-9_.-]{8,64}$/.test(login?.username||'')&&/^[A-Za-z0-9_-]{24,64}$/.test(login?.password||'');
+  if(!loginValid||sha(login.username)!==a.usernameHash)throw Error('live_login_binding_changed');
   if(a.state==='provider_verified'){
    // No approval or new balance requirement for local completion; reverify saved
    // provider line and payment. Store must atomically recheck eligibility/conflicts.
@@ -82,15 +84,18 @@ function createWorker({enabled,production=false,automatic=false,store,provider,p
  };
 }
 
-export function createLiveWorkerContract({env={},...deps}={}){return createWorker({...deps,enabled:()=>env.VERCEL_ENV==='preview'&&env.KS_LIVE_WORKER_SIMULATION==='true'});}
+export function createLiveWorkerContract({env={},...deps}={}){return createWorker({...deps,paidChoiceRehearsal:false,enabled:()=>env.VERCEL_ENV==='preview'&&env.KS_LIVE_WORKER_SIMULATION==='true'});}
 export function liveExecutionEnabled(env){return env.VERCEL_ENV==='production'&&env.KS_LIVE_WORKER_ENABLED==='true'&&env.KS_LIVE_EXECUTION_STORE_ENABLED==='true'&&env.KS_LIVE_PROVIDER_READ_ENABLED==='true'&&env.KS_LIVE_PROVIDER_WRITE_ENABLED==='true'&&env.KS_LIVE_PAYMENTS_ENABLED==='false'&&env.KS_LIVE_RECEIPT_ONLY_ENABLED==='true';}
 // Internal production candidate, not registered as an HTTP route or scheduler.
-export function createProductionLiveWorker({env={},...deps}={}){return createWorker({...deps,production:true,enabled:()=>liveExecutionEnabled(env)});}
+export function createProductionLiveWorker({env={},...deps}={}){return createWorker({...deps,production:true,paidChoiceRehearsal:false,enabled:()=>liveExecutionEnabled(env)});}
 
 // Automatic candidate is explicitly rehearsal-only until production credentials,
 // policy administration and scheduler controls are separately reviewed.
-export function createAutomaticWorkerCandidate({env={},...deps}={}){return createWorker({...deps,production:true,automatic:true,enabled:()=>env.KS_AUTO_EXECUTION_CANDIDATE==='fixture'&&env.VERCEL_ENV==='production'&&liveExecutionEnabled(env)});}
+export function createAutomaticWorkerCandidate({env={},...deps}={}){return createWorker({...deps,production:true,automatic:true,paidChoiceRehearsal:false,enabled:()=>env.KS_AUTO_EXECUTION_CANDIDATE==='fixture'&&env.VERCEL_ENV==='production'&&liveExecutionEnabled(env)});}
 
 // Production automatic pilot is separate from the manual operator route and fixture switches.
 export function automaticProductionEnabled(env){return liveExecutionEnabled(env)&&env.KS_LIVE_RUNTIME_ENABLED==='true'&&env.KS_LIVE_PILOT_RELEASE_MODE==='automatic'&&env.KS_LIVE_OPERATOR_ROUTE_ENABLED==='false'&&!env.KS_AUTO_EXECUTION_CANDIDATE&&!env.KS_AUTO_SCHEDULE_CANDIDATE;}
-export function createProductionAutomaticWorker({env={},...deps}={}){return createWorker({...deps,production:true,automatic:true,enabled:()=>automaticProductionEnabled(env)});}
+export function createProductionAutomaticWorker({env={},...deps}={}){return createWorker({...deps,production:true,automatic:true,paidChoiceRehearsal:false,enabled:()=>automaticProductionEnabled(env)});}
+
+// Separate unregistered rehearsal only; no production factory opts in.
+export function createPaidChoiceAutomaticWorkerRehearsal({env={},...deps}={}){return createWorker({...deps,production:true,automatic:true,paidChoiceRehearsal:true,enabled:()=>env.KS_PAID_CHOICE_REHEARSAL==='fixture-only'&&env.KS_PAID_CHOICE_ENABLED!=='true'&&env.KS_AUTO_EXECUTION_CANDIDATE==='fixture'&&liveExecutionEnabled(env)});}
