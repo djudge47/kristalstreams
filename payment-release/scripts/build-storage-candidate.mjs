@@ -5,7 +5,19 @@ if(process.env.VERCEL_ENV==='preview')process.env.VITE_KS_CHECKOUT_SCREEN_REVIEW
 if(process.env.VERCEL_ENV==='preview'&&process.env.VERCEL_GIT_COMMIT_REF==='dev/ks-self-service-trial-candidate-20261216')process.env.VITE_KS_TRIAL_PREVIEW='1';else delete process.env.VITE_KS_TRIAL_PREVIEW;
 if(process.env.VERCEL_ENV==='preview'&&process.env.VERCEL_GIT_COMMIT_REF==='dev/ks-public-trial-credentials-20261217')process.env.VITE_KS_STREAMING_CREDENTIALS_PREVIEW='1';else delete process.env.VITE_KS_STREAMING_CREDENTIALS_PREVIEW;
 if(process.env.VERCEL_ENV==='preview'&&process.env.VERCEL_GIT_COMMIT_REF==='preview/ks-existing-auto-link-20261217')process.env.VITE_KS_EXISTING_LINK_PREVIEW='1';else delete process.env.VITE_KS_EXISTING_LINK_PREVIEW;
-if(process.env.VERCEL_ENV==='production'&&process.env.KS_EXISTING_CUSTOMER_LINK_ENABLED==='true')process.env.VITE_KS_EXISTING_LINK_UI='1';else delete process.env.VITE_KS_EXISTING_LINK_UI;
+// Do not advertise existing-customer linking when its independent read-only server
+// gate cannot run. Check only the configured identity and presence of credentials;
+// never print credentials, contact a provider, claim a line, or write a database.
+if(process.env.VERCEL_ENV==='production'&&process.env.KS_EXISTING_CUSTOMER_LINK_ENABLED==='true'){
+ try {
+  const {existingLinkEnabled,createExistingLinkProvider}=await import('../../_server/ks-existing-link-provider.js');
+  if(!existingLinkEnabled(process.env)||process.env.VITE_SUPABASE_URL!=='https://jvmaliylbifeboxavrox.supabase.co'||
+     !process.env.VITE_SUPABASE_ANON_KEY||!process.env.SUPABASE_SERVICE_ROLE_KEY||
+     typeof createExistingLinkProvider({env:process.env}).verify!=='function') throw Error();
+  process.env.VITE_KS_EXISTING_LINK_UI='1';
+  console.log('PASS: existing-customer production read-only server gate and provider configuration; no provider or database request.');
+ }catch{throw Error('Existing-customer read-only activation preflight failed; do not change shared provider gates.');}
+}else delete process.env.VITE_KS_EXISTING_LINK_UI;
 if(process.env.VERCEL_ENV==='production'&&process.env.KS_PUBLIC_TRIAL_RUNTIME_ENABLED==='true')process.env.VITE_KS_PUBLIC_TRIAL_UI='1';else delete process.env.VITE_KS_PUBLIC_TRIAL_UI;
 if(JSON.parse(await readFile('package.json','utf8')).dependencies?.pg!=='8.16.3')throw Error('Permanent PostgreSQL dependency missing');
 const phase=pilotReleasePhase(process.env);
