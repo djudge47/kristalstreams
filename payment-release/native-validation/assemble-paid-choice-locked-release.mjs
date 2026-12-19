@@ -158,6 +158,14 @@ function mappingJson(map){
  if(!map||typeof map!=='object'||Array.isArray(map)||Object.keys(map).length!==3||bouquetNames.some(n=>!Object.hasOwn(map,n)||!Number.isInteger(map[n])||map[n]<1||map[n]>2147483647)||new Set(Object.values(map)).size!==3)throw Error('verified_named_bouquet_mapping_required');
  return JSON.stringify(Object.fromEntries(bouquetNames.map(n=>[n,map[n]])));
 }
+async function releaseMapping(options){
+ const mapping=mappingJson(options.bouquets);
+ if(options.fixtureGuardHash===undefined){
+  const approved=mappingJson(JSON.parse(await readFile(new URL('../config/ks-paid-choice-approved-bouquets.json',import.meta.url),'utf8')));
+  if(mapping!==approved)throw Error('reviewed_production_bouquet_mapping_mismatch');
+ }
+ return mapping;
+}
 const activeGuardSource=async (mapping)=>{
  const raw=await readSource('ks-paid-choice-activation-native-candidate.sql');
  const original=raw.match(/create function ks_paid_choice_private\.guard_activation_version\(\)[\s\S]*?\nend\$\$;/)?.[0];
@@ -201,7 +209,7 @@ const replaceV1Guard=activate=>`do $$declare original text; from_clause constant
  execute replace(original,from_clause,to_clause);
 end$$;\n`;
 export async function assemblePaidChoiceActivation(options={}){
- const mapping=mappingJson(options.bouquets),guard=await activeGuardSource(mapping);
+ const mapping=await releaseMapping(options),guard=await activeGuardSource(mapping);
  return header(options)+holdPrivate+lockedAssertions()+await assertBodies()+
  `do $$begin
  if obj_description('ks_paid_choice_private'::regnamespace,'pg_namespace') is not null then raise exception 'activation_policy_already_present';end if;
@@ -212,7 +220,7 @@ comment on schema ks_paid_choice_private is ${literal(mapping)};
  await assertBodies(mapping)+'commit;\n';
 }
 export async function assemblePaidChoiceActivationRollback(options={}){
- const mapping=mappingJson(options.bouquets);
+ const mapping=await releaseMapping(options);
  // Any v2 reservation, even unbound, makes rollback unsafe.
  return header({...options,active:true})+holdPrivate+await assertBodies(mapping)+`do $$begin
  if obj_description('ks_paid_choice_private'::regnamespace,'pg_namespace') is distinct from ${literal(mapping)}

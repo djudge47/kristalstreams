@@ -25,6 +25,7 @@ on:
       - '_shared/ks-paid-choice-login.js'
       - '_server/ks-paid-create-form.js'
       - 'payment-release/scripts/test-ks-paid-choice-*.mjs'
+      - 'payment-release/config/ks-paid-choice-approved-bouquets.json'
 
 permissions:
   contents: read
@@ -46,6 +47,7 @@ jobs:
         run: |
           node --test payment-release/scripts/test-ks-paid-credential-reservation.mjs payment-release/scripts/test-ks-paid-choice-checkout-rehearsal.mjs
           node payment-release/scripts/test-ks-public-checkout-admission.mjs
+          node payment-release/scripts/test-ks-paid-choice-verified-bouquets.mjs
           node --test payment-release/scripts/test-ks-paid-choice-activation.mjs
           node payment-release/scripts/test-ks-live-worker-contract.mjs
           node --test payment-release/scripts/test-ks-paid-choice-browser-checkout.mjs

@@ -186,3 +186,31 @@ The production candidate remains locked pending authoritative named
 provider IDs, review of the release grants/maintenance preflight, and
 production UI release review. Native production-composition fixtures use
 explicitly synthetic IDs and never touch live accounts, payments or XUI.
+
+
+## Named provider mapping verified (2026-12-18 America/New_York)
+
+The reseller operator supplied the actual XUI v1.5.5 bouquet table rows
+using read-only browser inspection. Each label was paired with the same
+row's `input[name="bouquets_selected[]"]` numeric value:
+
+- USA Channels: 1
+- Movies English: 60
+- Series English: 63
+
+No edit, purchase or save was needed to inspect those rows. All 53 entries
+in the user's December 9 2026 read-only Roomba package export (checked
+16:08:37 UTC) contain all three numeric IDs, including the 20 standard
+paid monthly/quarterly/semiannual/annual connection packages and the
+five 24-month packages. This is historical catalog corroboration, not a
+fresh live API snapshot. The mapping is now recorded in
+`config/ks-paid-choice-approved-bouquets.json` and the offline production
+activation/deactivation compiler refuses a different mapping. Isolated
+tests continue to use synthetic IDs independently of the production pin.
+
+The activation compiler still emits SQL only, never executes it, and
+requires the mapping file explicitly. A fresh authenticated provider
+package read and the normal prerelease database/role checks remain
+mandatory before enabling new paid-choice admissions. No production
+environment variable, database privilege or existing customer record was
+changed. The existing legacy checkout and customer login remain untouched.
