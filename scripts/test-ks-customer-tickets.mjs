@@ -149,6 +149,33 @@ try {
   render(Form); await drain(); tree = render(Form); assert.match(html(tree), /cs_live_fictionalOrder/); submit(tree); await drain(); assert.match(requests[0].body.description, /Saved paid-order details for support/); assert.match(requests[0].body.description, /Order reference: cs_live_fictionalOrder/); assert.equal(requests[0].body.user_id, accountId); assert.equal(navigations.length, 1); globalThis.fetch = originalFetch;
   for (const status of ['loading', 'unavailable', 'signed_out', 'unconfirmed', 'ready']) { reset(); globalThis.__ticketAccount = { status, accountId: status === 'ready' ? accountId : null, retry() {} }; tree = render(Creation.default); assert.equal(tree.type === Form, status === 'ready'); if (status === 'ready') assert.equal(tree.key, accountId + ':general'); assert.equal(requests.length, 0); }
   console.log('PASS: actual ticket creation uses a verified owner, six-field insert and exact returned row; bounds input, blocks duplicates/uncertain replay, disables editing, bounds deadlines, ignores stale/unmounted saves and binds setup orders to the same owner.');
+  // Verify the actual rendered order card against each independently resolved service state.
+  const SetupStatus = (await compile('src/components/CustomerSetupStatus.tsx')).default;
+  const order = { reference: 'cs_live_fictionalOrder', testMode: false, tier: 'bronze', interval: 'monthly', connections: 1, amountCents: 2000, currency: 'usd', recordedAt: '2026-10-24T08:00:00Z', status: 'awaiting_activation', providerActivated: false };
+  const setupRead = async (response, serviceStatus) => {
+    reset();
+    globalThis.fetch = async (url, options) => { assert.equal(url, '/api/ks-customer-setup'); assert.equal(options.method, 'GET'); assert.equal(options.headers.Authorization, 'Bearer fictional'); return response; };
+    render(SetupStatus, { accountId, serviceStatus }); await drain();
+    return render(SetupStatus, { accountId, serviceStatus });
+  };
+  for (const status of ['loading', 'linked']) {
+    tree = await setupRead(Response.json({}, { status: 403 }), status); assert.equal(tree, null);
+    tree = render(SetupStatus, { accountId, serviceStatus: 'unlinked' }); assert.match(html(tree), /Older order history is unavailable/);
+    tree = render(SetupStatus, { accountId, serviceStatus: 'linked' }); assert.equal(tree, null);
+  }
+  for (const status of ['unlinked', 'unavailable', 'hidden', 'signed_out']) {
+    tree = await setupRead(Response.json({}, { status: 403 }), status); assert.match(html(tree), /Older order history is unavailable/);
+  }
+  for (const status of ['awaiting_activation', 'requires_review']) {
+    tree = await setupRead(Response.json({ accountId, mode: 'read-only', testMode: false, checkedAt: '2026-10-24T09:00:00Z', orders: [{ ...order, status }] }), 'linked');
+    assert.match(html(tree), status === 'awaiting_activation' ? /Payment received — setup pending/ : /Payment recorded — setup needs attention/);
+  }
+  tree = await setupRead(Response.json({ error: 'Temporary failure' }, { status: 503 }), 'linked'); assert.match(html(tree), /Temporary failure/);
+  tree = await setupRead(Response.json({}, { status: 401 }), 'linked'); assert.match(html(tree), /session changed/);
+  tree = await setupRead(Response.json({ accountId, mode: 'read-only', testMode: false, checkedAt: '2026-10-24T09:00:00Z', orders: [] }), 'linked'); assert.equal(tree, null);
+  globalThis.fetch = originalFetch;
+  console.log('PASS: linked-service dashboard suppresses only legacy history denial and loading, while pending and review orders, errors and changed-session warnings remain visible.');
+
   // Existing-service linking: isolated form and actual support-ticket client.
   const linkLocation={search:'?request=link-service',state:null};
   const fillLink=(value)=>{globalThis.__newTicketLocation=linkLocation;let t=render(Form);nodes(t).find(n=>n.props.id==='existing-streaming-username').props.onChange({target:{value}});return render(Form);};
