@@ -5,11 +5,13 @@ import { supabase } from '../lib/supabase';
 import { readSetupHelpOrders } from '../../_shared/ks-setup-help.js';
 import type { SetupHelpOrder } from '../../_shared/ks-setup-help.js';
 
+import type { CustomerServiceState } from './CustomerCrmService';
+
 type View = { kind: 'loading' | 'hidden' | 'signed_out' }
-  | { kind: 'error'; message: string }
+  | { kind: 'error'; message: string; legacyHistoryUnavailable?: boolean }
   | { kind: 'ready'; orders: SetupHelpOrder[]; checkedAt: string };
 
-const CustomerSetupStatus: React.FC<{ accountId: string }> = ({ accountId }) => {
+const CustomerSetupStatus: React.FC<{ accountId: string; serviceStatus?: CustomerServiceState['status'] }> = ({ accountId, serviceStatus = 'unavailable' }) => {
   const [view, setView] = useState<View>({ kind: 'loading' });
   const request = useRef<AbortController | null>(null);
   const checkStatus = useCallback(async () => {
@@ -35,7 +37,11 @@ const CustomerSetupStatus: React.FC<{ accountId: string }> = ({ accountId }) => 
       if (response.status === 401) { setView({ kind: 'signed_out' }); return; }
       const payload = await response.json().catch(() => null);
       if (controller.signal.aborted || request.current !== controller) return;
-      if (!response.ok) throw new Error(response.status === 403 ? 'Older order history is unavailable in this view. For a new payment, use its payment verification page or contact support. Your existing streaming service is unchanged.' : typeof payload?.error === 'string' ? payload.error : 'Your saved order status is temporarily unavailable.');
+      if (response.status === 403) {
+        setView({ kind: 'error', legacyHistoryUnavailable: true, message: 'Older order history is unavailable in this view. For a new payment, use its payment verification page or contact support. Your existing streaming service is unchanged.' });
+        return;
+      }
+      if (!response.ok) throw new Error(typeof payload?.error === 'string' ? payload.error : 'Your saved order status is temporarily unavailable.');
       const result = readSetupHelpOrders(payload, accountId);
       setView({ kind: 'ready', ...result });
     } catch (failure) {
@@ -60,6 +66,12 @@ const CustomerSetupStatus: React.FC<{ accountId: string }> = ({ accountId }) => 
   }, [accountId, checkStatus]);
 
   if (view.kind === 'hidden' || (view.kind === 'ready' && view.orders.length === 0)) return null;
+
+  // A retired/forbidden history view is not evidence of a problem with an owned,
+  // linked service. Wait for the independent CRM read before showing this legacy warning.
+  // Do not suppress actual order states, session changes or other failures.
+  if ((serviceStatus === 'linked' || serviceStatus === 'loading') &&
+      (view.kind === 'loading' || (view.kind === 'error' && view.legacyHistoryUnavailable))) return null;
 
   const needsReview = view.kind === 'ready' && view.orders.some(order => order.status === 'requires_review');
   const allRenewed = view.kind === 'ready' && view.orders.every(order => order.status === 'renewal_complete');
