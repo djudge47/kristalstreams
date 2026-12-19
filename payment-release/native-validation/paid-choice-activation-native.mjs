@@ -20,6 +20,7 @@ import {createProductionAutomaticRuntime} from '../_server/ks-auto-production-ru
 import {createLivePaymentStatus} from '../_server/ks-live-payment-status.js';
 import {createVerifiedLiveCredentialReader,createVerifiedPaidChoiceCredentialReaderRehearsal} from '../_server/ks-verified-live-credential.js';
 import {readFile} from 'node:fs/promises';
+import {assemblePaidChoiceLockedRelease,assemblePaidChoiceActivation,assemblePaidChoiceActivationRollback} from './assemble-paid-choice-locked-release.mjs';
 const uid='11111111-1111-4111-8111-111111111111',admin='22222222-2222-4222-8222-222222222222',revision='33333333-3333-4333-8333-333333333333',sid='cs_live_PublicFixture',rid='55555555-5555-4555-8555-555555555555',pi='pi_PublicFixture';
 const costs={bronze:[1,2,3,4,5],silver:[3,5,8,10,12],gold:[6,11,15,19,24],platinum:[12,22,31,38,47]};
 const packages=Object.entries(retailPlans).flatMap(([tier,p])=>Array.from({length:5},(_,j)=>({id:String(p.months*10+j+1),name:p.months+' Months + '+(j+1)+' Connections',maxConnections:j+1,paid:{count:p.months,unit:'months',credits:costs[tier][j]},trial:null,bouquets:[13,14,15,16],issues:[]})));
@@ -30,7 +31,20 @@ async function rehearse(tier,connections,mode,fault=false,production=false){
  try{
   const {q}=await prepare({db,uid,admin,revision,packages,mapping});
   await db.exec("create function auth.uid() returns uuid language sql stable as $$select null::uuid$$;set ks.paid_choice_disposable_ack='synthetic-paid-choice-native-v1'");
-  for(const name of ['ks-paid-choice-native-candidate.sql','ks-paid-choice-activation-native-candidate.sql'])await db.exec(await readFile(new URL('../sql/'+name,import.meta.url),'utf8'));
+  const fixtureBouquets={'USA Channels':13,'Movies English':14,'Series English':15};
+  let releaseOptions;
+  if(production){
+   await db.exec('create role ks_paid_activation_controller superuser login');
+   const controller=await native.connect('ks_paid_activation_controller',true);
+   await controller.query('alter role postgres nosuperuser createrole bypassrls');
+   releaseOptions={fixtureGuardHash:(await q("select encode(sha256(convert_to(pg_get_functiondef('public.ks_guard_live_provisioning_attempt()'::regprocedure),'UTF8')),'hex') as hash"))[0].hash,bouquets:fixtureBouquets};
+   await db.exec(await assemblePaidChoiceLockedRelease(releaseOptions));
+   await db.exec(await assemblePaidChoiceActivation(releaseOptions));
+   // Real reversible activation before admission; then re-activate for the
+   // production composition. Neither fixture operation enables controls.
+   await db.exec(await assemblePaidChoiceActivationRollback(releaseOptions));
+   await db.exec(await assemblePaidChoiceActivation(releaseOptions));
+  }else for(const name of ['ks-paid-choice-native-candidate.sql','ks-paid-choice-activation-native-candidate.sql'])await db.exec(await readFile(new URL('../sql/'+name,import.meta.url),'utf8'));
   const old=(await q("insert into public.iptv_customers(external_id,username,customer_name,email,account_status,source,iptv_password) values(456,'LegacyFixture','Legacy Fixture','legacy@example.invalid','active','imported','synthetic-legacy-only') returning to_jsonb(iptv_customers) as v"))[0].v;
   const chosen=mode==='custom'?{mode,displayName:'Fixture User',username:'FixtureUser8',password:'FixturePass123'}:{mode,displayName:'Fixture User'};
   const legacyPreserved=async()=>assert.deepEqual((await q('select to_jsonb(c) as v from public.iptv_customers c where external_id=456'))[0].v,old);
@@ -69,6 +83,10 @@ async function rehearse(tier,connections,mode,fault=false,production=false){
   if(production&&mode!=='legacy'){
    env.KS_PAID_CHOICE_CHECKOUT_ENABLED='false';assert.equal((await invoke(checkout,req(order))).code,503);assert.equal(creates,0);env.KS_PAID_CHOICE_CHECKOUT_ENABLED='true';
    const map=env.KS_PAID_CHOICE_APPROVED_BOUQUETS;env.KS_PAID_CHOICE_APPROVED_BOUQUETS='{}';assert.equal((await invoke(checkout,req(order))).code,503);assert.equal(creates,0);env.KS_PAID_CHOICE_APPROVED_BOUQUETS=map;
+   // Same ID set but another name assignment must also fail.
+   env.KS_PAID_CHOICE_APPROVED_BOUQUETS=JSON.stringify({'USA Channels':14,'Movies English':13,'Series English':15});
+   assert.equal((await invoke(checkout,req(order))).code,503);assert.equal(creates,0);
+   env.KS_PAID_CHOICE_APPROVED_BOUQUETS=map;
    await db.exec('revoke execute on function ks_paid_choice_private.activation_version_for_claim(uuid) from ks_auto_order_worker');
    assert.equal((await invoke(checkout,req(order))).code,503);assert.equal(creates,0);
    await db.exec('grant execute on function ks_paid_choice_private.activation_version_for_claim(uuid) to ks_auto_order_worker');
@@ -97,6 +115,10 @@ async function rehearse(tier,connections,mode,fault=false,production=false){
    await db.exec('revoke execute on function ks_paid_choice_private.activation_version_for_claim(uuid) from ks_auto_order_worker');
    assert.equal((await run()).state,'configuration_locked');assert.equal((await q('select count(*)::int n from ks_auto_execution_gateway.claims'))[0].n,0);assert.equal(providerCreates,0);
    await db.exec('grant execute on function ks_paid_choice_private.activation_version_for_claim(uuid) to ks_auto_order_worker');
+   const committedMap=env.KS_PAID_CHOICE_APPROVED_BOUQUETS;
+   env.KS_PAID_CHOICE_APPROVED_BOUQUETS=JSON.stringify({'USA Channels':14,'Movies English':13,'Series English':15});
+   assert.equal((await run()).state,'configuration_locked');assert.equal((await q('select count(*)::int n from ks_auto_execution_gateway.claims'))[0].n,0);
+   env.KS_PAID_CHOICE_APPROVED_BOUQUETS=committedMap;
    const unmarkedAfter=req(order);delete unmarkedAfter.headers['x-ks-paid-choice'];assert.equal((await invoke(checkout,unmarkedAfter)).code,503);assert.equal(creates,1);
    const outcome=await wakeAfterVerifiedReceipt({env,result:receipt,run});
    assert.equal(outcome.state,fault?'requires_review':'completed',JSON.stringify(outcome));

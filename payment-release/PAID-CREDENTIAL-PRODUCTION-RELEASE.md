@@ -156,3 +156,33 @@ pending final review. The native suite additionally exercises the actual
 production-composition factories against synthetic Stripe, real disposable
 PostgreSQL roles/TLS and simulated provider/mail, including rollback-safe
 admission controls, owner reveal, duplicate uncertainty and legacy compatibility.
+
+## Separate pre-admission activation and policy pin
+
+The offline assembler now emits a separate activation and deactivation
+transaction. The activation requires the previously locked, empty install,
+the exact reviewed v1 guard, disabled admission/dispatch, no unresolved orders
+and an explicit verified provider name-to-ID mapping. It refuses incomplete
+or duplicate IDs and has no default mapping. The policy is pinned in an
+owner-controlled private schema comment and in the v2 insertion guard.
+The worker and checkout readiness gate compare the entire named mapping
+(not just the ID set) with the database pin. The v2 database trigger rejects
+any other ordered bouquet list; v1 still takes its original path. Narrow
+service/worker grants are added only during activation. The receipt reader
+uses the existing postgres-owned SECURITY DEFINER model, with immutable
+search path, explicit worker identity and receipt/owner checks; no new
+BYPASSRLS role or legacy table grant is created.
+
+The deactivation transaction is only for pre-admission rollback: all
+controls must already be off; the original guard fingerprint, active
+trigger and reviewed routines must match; both new tables must be empty.
+After any new reservation (even unbound) or v2 attempt, do not use this
+rollback or disable mixed compatibility. Existing paid orders must be
+completed/reconciled using their original version. The emitters do not
+execute SQL or turn on checkout. No provider bouquet IDs are established
+by saved package exports containing numeric arrays alone.
+
+The production candidate remains locked pending authoritative named
+provider IDs, review of the release grants/maintenance preflight, and
+production UI release review. Native production-composition fixtures use
+explicitly synthetic IDs and never touch live accounts, payments or XUI.

@@ -30,7 +30,7 @@ export function createProductionAutomaticRuntime({env=process.env,dependencies=r
    if(client.connection?.stream?.encrypted!==true||client.connection?.stream?.authorized!==true)throw Error('tls_required');
    const {rows:[identity]}=await client.query('select current_user as role,session_user as session_role,current_database() as db');
    if(identity?.role!==role||identity.session_role!==role||identity.db!=='postgres')throw Error('worker_identity_required');
-   if(mixed&&!await paidChoiceDatabaseReady(client))return {state:'configuration_locked'};
+   if(mixed&&!await paidChoiceDatabaseReady(client,env))return {state:'configuration_locked'};
    const query=async(sql,args=[])=>{
     if(failed||!automaticProductionEnabled(env))throw Error('automatic_runtime_locked');
     try{const {rows:[r]}=await client.query(sql,args);if(!r||!Object.hasOwn(r,'v'))throw Error('gateway_response');return r.v;}catch(e){failed=true;throw e;}

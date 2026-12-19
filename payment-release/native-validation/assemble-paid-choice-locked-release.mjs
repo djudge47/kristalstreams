@@ -26,6 +26,8 @@ const privateSignatures = [
 ];
 const actors = "'anon','authenticated','service_role','authenticator','ks_auto_order_worker','ks_live_order_worker','ks_saved_order_worker'";
 const privateObjects = "(n.nspname='ks_paid_choice_private' or (n.nspname='public' and p.proname in ("+publicNames+")))";
+const oldClause="or new.login_envelope->>''version'' is distinct from ''1''";
+const newClause="or (new.login_envelope->>''version'' is distinct from ''1'' and new.login_envelope->>''version'' is distinct from ''2'')";
 const readSource=async name=>{
  const raw=await readFile(new URL('../sql/'+name,import.meta.url),'utf8');
  if(createHash('sha256').update(raw).digest('hex')!==sourceHashes[name])throw Error('reviewed source changed: '+name);
@@ -35,7 +37,8 @@ const readSource=async name=>{
  if(body===raw||body.includes('disposable_fixture_required'))throw Error('unexpected fixture header');
  return body.split('\n').filter(line=>!/^grant\s/i.test(line)&&!/^create role ks_paid_choice_fixture_reader/i.test(line)&&!/^alter function .* owner to ks_paid_choice_fixture_reader/i.test(line)&&!/^revoke create .*ks_paid_choice_fixture_reader/i.test(line)).join('\n');
 };
-function header({fixtureGuardHash}={}){
+const literal=s=>"'"+s.replaceAll("'","''")+"'";
+function header({fixtureGuardHash,active=false}={}){
  const fixture=fixtureGuardHash!==undefined,hash=fixture?fixtureGuardHash:productionGuardHash;
  if(!/^[a-f0-9]{64}$/.test(hash))throw Error('invalid guard hash');
  return `-- LOCKED PAID CHOICE RELEASE CANDIDATE: review only, never auto-execute.
@@ -50,9 +53,9 @@ do $$begin
  or current_setting('server_version_num')::int<>150014
  then raise exception 'locked_release_role_or_version_mismatch';end if;
  ${fixture?"if current_setting('ks.paid_choice_disposable_ack',true) is distinct from 'synthetic-paid-choice-native-v1' or current_setting('listen_addresses')<>'127.0.0.1' or current_database()<>'postgres' then raise exception 'disposable_fixture_required';end if;":""}
- if encode(sha256(convert_to(pg_get_functiondef('public.ks_guard_live_provisioning_attempt()'::regprocedure),'UTF8')),'hex')<>'${hash}'
+ if encode(sha256(convert_to(${active?`replace(pg_get_functiondef('public.ks_guard_live_provisioning_attempt()'::regprocedure),${literal(newClause.replaceAll("''","'"))},${literal(oldClause.replaceAll("''","'"))})`:"pg_get_functiondef('public.ks_guard_live_provisioning_attempt()'::regprocedure)"},'UTF8')),'hex')<>'${hash}'
  then raise exception 'locked_release_guard_mismatch';end if;
- if exists(select 1 from pg_trigger where tgrelid='public.ks_live_provisioning_attempts'::regclass and tgname='ks_paid_choice_activation_version')
+ if ${active?'not ':''}exists(select 1 from pg_trigger where tgrelid='public.ks_live_provisioning_attempts'::regclass and tgname='ks_paid_choice_activation_version')
  then raise exception 'locked_release_already_activated';end if;
 end$$;
 -- Freeze admission/dispatch writes for the short transaction; never change
@@ -92,7 +95,8 @@ do $$begin
  or exists(select 1 from ks_paid_choice_private.reservations)
  or exists(select 1 from ks_paid_choice_private.activation_bindings)
  then raise exception 'locked_release_inventory_or_data_mismatch';end if;
- if exists(select 1 from pg_namespace n cross join lateral aclexplode(coalesce(n.nspacl,acldefault('n',n.nspowner))) a where n.nspname='ks_paid_choice_private' and a.grantee<>n.nspowner)
+ if exists(select 1 from pg_attribute a join pg_class c on c.oid=a.attrelid join pg_namespace n on n.oid=c.relnamespace where n.nspname='ks_paid_choice_private' and a.attacl is not null and cardinality(a.attacl)>0)
+ or exists(select 1 from pg_namespace n cross join lateral aclexplode(coalesce(n.nspacl,acldefault('n',n.nspowner))) a where n.nspname='ks_paid_choice_private' and a.grantee<>n.nspowner)
  or exists(select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace cross join lateral aclexplode(coalesce(c.relacl,acldefault('r',c.relowner))) a where n.nspname='ks_paid_choice_private' and c.relkind='r' and a.grantee<>c.relowner)
  or exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace cross join lateral aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a where ${privateObjects} and a.grantee<>p.proowner)
  then raise exception 'locked_release_unexpected_acl';end if;
@@ -146,8 +150,91 @@ lock table ks_paid_choice_private.activation_bindings,ks_paid_choice_private.res
  privateSignatures.map(s=>'drop function '+s+' restrict;').join('\n')+
  '\ndrop schema ks_paid_choice_private restrict;\ncommit;\n';
 }
+
+// Activation is deliberately a separate offline SQL emitter. All IDs must be
+// sourced from the actual provider by an operator; the compiler has no defaults.
+const bouquetNames=['USA Channels','Movies English','Series English'];
+function mappingJson(map){
+ if(!map||typeof map!=='object'||Array.isArray(map)||Object.keys(map).length!==3||bouquetNames.some(n=>!Object.hasOwn(map,n)||!Number.isInteger(map[n])||map[n]<1||map[n]>2147483647)||new Set(Object.values(map)).size!==3)throw Error('verified_named_bouquet_mapping_required');
+ return JSON.stringify(Object.fromEntries(bouquetNames.map(n=>[n,map[n]])));
+}
+const activeGuardSource=async (mapping)=>{
+ const raw=await readSource('ks-paid-choice-activation-native-candidate.sql');
+ const original=raw.match(/create function ks_paid_choice_private\.guard_activation_version\(\)[\s\S]*?\nend\$\$;/)?.[0];
+ if(!original)throw Error('unexpected_guard_source');
+ if(!mapping)return original;
+ const ids=Object.values(JSON.parse(mapping)).sort((a,b)=>a-b).join(',');
+ return original.replace('select * into b from ks_paid_choice_private.activation_bindings where attempt_id=new.attempt_id;',`if new.bouquet_ids is distinct from array[${ids}]::integer[] then raise exception 'paid_choice_bouquet_policy_mismatch';end if;
+ select * into b from ks_paid_choice_private.activation_bindings where attempt_id=new.attempt_id;`);
+};
+const grantStatements=[
+ ['usage','schema','ks_paid_choice_private','service_role,ks_auto_order_worker'],
+ ['select,insert','table','ks_paid_choice_private.reservations','service_role'],
+ ['update(checkout_session_id)','table','ks_paid_choice_private.reservations','service_role'],
+ ['execute','function',privateSignatures.slice(5).join(','),'service_role'],
+ ['execute','function',publicSignatures.join(','),'service_role'],
+ ['execute','function',privateSignatures.slice(0,4).join(','),'ks_auto_order_worker']
+];
+const grants=grant=>grantStatements.map(([priv,kind,obj,roles])=>`${grant?'grant':'revoke'} ${priv} on ${kind} ${obj} ${grant?'to':'from'} ${roles};`).join('\n');
+const holdPrivate='lock table ks_paid_choice_private.activation_bindings,ks_paid_choice_private.reservations in access exclusive mode;\n';
+const bodyHash=source=>createHash('sha256').update(source.split('as $$')[1].split('$$;')[0]).digest('hex');
+async function assertBodies(activeMapping=null){
+ const raw=(await readSource('ks-paid-choice-native-candidate.sql'))+'\n'+(await readSource('ks-paid-choice-activation-native-candidate.sql'));
+ const bodies=[...raw.matchAll(/create function ((?:public|ks_paid_choice_private)\.[a-z_]+)\([\s\S]*?\bas \$\$([\s\S]*?)\$\$;/g)];
+ if(bodies.length!==11)throw Error('unexpected reviewed routine inventory');
+ const checks=bodies.map(m=>{
+  const [schema,name]=m[1].split('.');
+  const hash=m[1]==='ks_paid_choice_private.guard_activation_version'&&activeMapping
+   ?null:createHash('sha256').update(m[2]).digest('hex');
+  return {schema,name,hash};
+ });
+ if(activeMapping)for(const c of checks)if(c.hash===null)c.hash=bodyHash(await activeGuardSource(activeMapping));
+ return `do $$begin
+ if exists(select 1 from (values ${checks.map(c=>`('${c.schema}','${c.name}','${c.hash}')`).join(',')}) as expected(schema_name,routine_name,hash)
+ where (select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname=expected.schema_name and p.proname=expected.routine_name and p.proowner='postgres'::regrole and encode(sha256(convert_to(p.prosrc,'UTF8')),'hex')=expected.hash and p.proconfig=array['search_path=""'])<>1)
+ then raise exception 'activation_reviewed_routine_mismatch';end if;
+end$$;\n`;
+}
+const replaceV1Guard=activate=>`do $$declare original text; from_clause constant text:=${literal((activate?oldClause:newClause).replaceAll("''","'"))}; to_clause constant text:=${literal((activate?newClause:oldClause).replaceAll("''","'"))};begin
+ select pg_get_functiondef('public.ks_guard_live_provisioning_attempt()'::regprocedure) into original;
+ if (length(original)-length(replace(original,from_clause,'')))<>length(from_clause) then raise exception 'unexpected_attempt_guard_baseline';end if;
+ execute replace(original,from_clause,to_clause);
+end$$;\n`;
+export async function assemblePaidChoiceActivation(options={}){
+ const mapping=mappingJson(options.bouquets),guard=await activeGuardSource(mapping);
+ return header(options)+holdPrivate+lockedAssertions()+await assertBodies()+
+ `do $$begin
+ if obj_description('ks_paid_choice_private'::regnamespace,'pg_namespace') is not null then raise exception 'activation_policy_already_present';end if;
+end$$;
+comment on schema ks_paid_choice_private is ${literal(mapping)};
+`+guard.replace('create function','create or replace function')+'\n'+replaceV1Guard(true)+
+ 'create trigger ks_paid_choice_activation_version before insert on public.ks_live_provisioning_attempts for each row execute function ks_paid_choice_private.guard_activation_version();\n'+grants(true)+'\n'+
+ await assertBodies(mapping)+'commit;\n';
+}
+export async function assemblePaidChoiceActivationRollback(options={}){
+ const mapping=mappingJson(options.bouquets);
+ // Any v2 reservation, even unbound, makes rollback unsafe.
+ return header({...options,active:true})+holdPrivate+await assertBodies(mapping)+`do $$begin
+ if obj_description('ks_paid_choice_private'::regnamespace,'pg_namespace') is distinct from ${literal(mapping)}
+ or exists(select 1 from ks_paid_choice_private.reservations) or exists(select 1 from ks_paid_choice_private.activation_bindings)
+ then raise exception 'activation_rollback_not_empty_or_policy_changed';end if;
+ if not exists(select 1 from pg_trigger where tgrelid='public.ks_live_provisioning_attempts'::regclass and tgname='ks_paid_choice_activation_version' and tgfoid='ks_paid_choice_private.guard_activation_version()'::regprocedure and tgtype=7 and tgenabled='O')
+ then raise exception 'activation_rollback_trigger_changed';end if;
+end$$;\n`+
+ grants(false)+'\n'+
+ 'drop trigger ks_paid_choice_activation_version on public.ks_live_provisioning_attempts restrict;\n'+replaceV1Guard(false)+
+ (await activeGuardSource(null)).replace('create function','create or replace function')+'\ncomment on schema ks_paid_choice_private is null;\n'+
+ lockedAssertions()+await assertBodies()+`do $$begin
+ if encode(sha256(convert_to(pg_get_functiondef('public.ks_guard_live_provisioning_attempt()'::regprocedure),'UTF8')),'hex')<>'${options.fixtureGuardHash??productionGuardHash}' then raise exception 'activation_rollback_guard_mismatch';end if;
+end$$;\ncommit;\n`;
+}
+
 if(process.argv[1]===fileURLToPath(import.meta.url)){
  const mode=process.argv[2];
- if(!['install','rollback'].includes(mode))throw Error('use install or rollback; emits SQL only');
- process.stdout.write(mode==='install'?await assemblePaidChoiceLockedRelease():assemblePaidChoiceLockedRollback());
+ if(!['install','rollback','activate','deactivate'].includes(mode))throw Error('use install, rollback, activate or deactivate; emits SQL only');
+ if(['activate','deactivate'].includes(mode)){
+  if(process.argv.length!==4)throw Error('explicit verified provider mapping JSON file required');
+  const bouquets=JSON.parse(await readFile(process.argv[3],'utf8'));
+  process.stdout.write(await (mode==='activate'?assemblePaidChoiceActivation:assemblePaidChoiceActivationRollback)({bouquets}));
+ }else process.stdout.write(mode==='install'?await assemblePaidChoiceLockedRelease():assemblePaidChoiceLockedRollback());
 }
