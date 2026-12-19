@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Loader2, RefreshCw } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
+import { checkCrmStatus } from '../../../_shared/ks-crm-status-retry.js';
 
 interface LineStatus {
   customerId: string; lineId: string; username: string; checkedAt: string; expiresAt: string;
@@ -29,27 +30,46 @@ const RoombaCustomerStatus: React.FC<Props> = ({ customerId, panelId, username, 
   const [storedLine, setLine] = useState<LineStatus | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [waitUntil, setWaitUntil] = useState<number | null>(null);
+  const [waitSeconds, setWaitSeconds] = useState(0);
   const line = storedLine?.customerId === customerId && storedLine.lineId === String(panelId)
     && matchesSavedIdentity(storedLine,username) ? storedLine : null;
   const controller = useRef<AbortController | null>(null);
   useEffect(() => {
-    setLine(null); setError(null); setBusy(false);
+    setLine(null); setError(null); setBusy(false); setWaitUntil(null); setWaitSeconds(0);
     return () => { const request = controller.current; controller.current = null; request?.abort(); };
   }, [customerId, panelId, username]);
+  useEffect(() => {
+    if (waitUntil === null) return;
+    const tick = () => setWaitSeconds(Math.max(0, Math.ceil((waitUntil - Date.now()) / 1000)));
+    tick();
+    const timer = window.setInterval(tick, 250);
+    return () => window.clearInterval(timer);
+  }, [waitUntil]);
+  const cancel = () => {
+    const request = controller.current;
+    if (!request) return;
+    controller.current = null;
+    request.abort();
+    setBusy(false); setWaitUntil(null); setWaitSeconds(0);
+    setError('Status check cancelled. No saved records changed.');
+  };
   const check = async () => {
     if (controller.current) return;
     const request = new AbortController(); controller.current = request;
-    setBusy(true); setError(null); setLine(null);
-    const timeout = window.setTimeout(() => request.abort(), 45000);
+    setBusy(true); setError(null); setLine(null); setWaitUntil(null); setWaitSeconds(0);
     try {
-      const { data, error: authError } = await supabase.auth.getSession();
-      if (authError || !data.session?.access_token) throw new Error('Please sign in again to your admin account.');
-      const endpoint = '/api/ks-roomba-crm?view=customer-status&customerId=';
-      const response = await fetch(`${endpoint}${encodeURIComponent(customerId)}`, {
-        method: 'GET', cache: 'no-store', signal: request.signal,
-        headers: { Authorization: `Bearer ${data.session.access_token}`, Accept: 'application/json' },
+      const { response, payload } = await checkCrmStatus({ customerId, signal: request.signal,
+        getToken: async () => {
+          const { data, error: authError } = await supabase.auth.getSession();
+          return authError ? null : data.session?.access_token;
+        },
+        onWait: seconds => {
+          if (controller.current !== request || request.signal.aborted) return;
+          setWaitUntil(seconds === null ? null : Date.now() + seconds * 1000);
+          setWaitSeconds(seconds ?? 0);
+        },
       });
-      const payload = await response.json().catch(() => null);
       if (controller.current !== request || request.signal.aborted) return;
       if (!response.ok) throw new Error(payload?.error || 'XUI status could not be checked.');
       const result = payload?.line;
@@ -63,8 +83,7 @@ const RoombaCustomerStatus: React.FC<Props> = ({ customerId, panelId, username, 
       if (controller.current === request) setError(request.signal.aborted ? 'The status check timed out. Try again shortly.'
         : failure instanceof Error ? failure.message : 'XUI status could not be checked.');
     } finally {
-      window.clearTimeout(timeout);
-      if (controller.current === request) { controller.current = null; setBusy(false); }
+      if (controller.current === request) { controller.current = null; setBusy(false); setWaitUntil(null); setWaitSeconds(0); }
     }
   };
   const expired = line && Date.parse(line.expiresAt) <= Date.now();
@@ -76,8 +95,10 @@ const RoombaCustomerStatus: React.FC<Props> = ({ customerId, panelId, username, 
     <div className="flex flex-wrap gap-2"><button type="button" disabled={busy} onClick={() => void check()}
       className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-cyan-500/30 px-3 py-2 text-xs font-semibold text-cyan-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300 disabled:opacity-50">
       {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <RefreshCw className="h-4 w-4" aria-hidden="true" />}
-      {busy ? 'Checking XUI…' : 'Check XUI status'}
-    </button></div>
+      {busy ? (waitUntil !== null ? 'Waiting for XUI…' : 'Checking XUI…') : 'Check XUI status'}
+    </button>{busy && <button type="button" onClick={cancel} className="min-h-11 rounded-lg border border-gray-700 px-3 py-2 text-xs font-semibold text-gray-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300">Cancel</button>}</div>
+    {busy && waitUntil !== null && <p className="mt-3 text-xs leading-5 text-cyan-200">XUI safety cooldown. Retrying automatically in {waitSeconds} seconds.</p>}
+    {busy && waitUntil !== null && <span role="status" className="sr-only">XUI is busy. This check will retry automatically.</span>}
     <div aria-live="polite" role="status">{line && <div className="mt-3 space-y-1 text-xs leading-5 text-gray-300">
       <p className="font-semibold text-cyan-300">{expired ? 'Expired' : line.access === 'disabled' ? 'Disabled' : 'Enabled · within service period'}{line.trial ? ' · Trial' : ''}</p>
       {line.credentialsOutOfSync&&line.identityCheck==='paid-line-binding'&&<div role="alert" className="my-2 rounded-lg border border-amber-500/40 bg-amber-950/30 p-3 text-amber-200"><p className="font-semibold">XUI username changed</p><p>Current XUI username: <strong className="break-all">{line.username}</strong></p><p>Saved CRM username: <span className="break-all">{username}</span></p><p>The permanent paid line ID and reseller match. The login has not been synchronized; do not renew or purchase a replacement. No CRM or provider records were changed.</p></div>}
@@ -105,3 +126,4 @@ const RoombaCustomerStatus: React.FC<Props> = ({ customerId, panelId, username, 
 };
 
 export default RoombaCustomerStatus;
+
