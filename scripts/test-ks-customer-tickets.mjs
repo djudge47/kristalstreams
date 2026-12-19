@@ -65,10 +65,10 @@ const sdk = createClient('https://fictional.supabase.co', 'fictional-key', { acc
   return response(values);
 } } });
 globalThis.__ticketClient = { from: sdk.from.bind(sdk), auth: { getUser: () => auth(), getSession: () => session(), onAuthStateChange: fn => { listeners.add(fn); return { data: { subscription: { unsubscribe() { listeners.delete(fn); } } } }; } } };
-const hookSource = `import React from ${JSON.stringify(import.meta.resolve('react'))};export default React;export const {useState,useRef,useCallback,useEffect}=globalThis.__ticketHooks;`;
+const hookSource = `import React from ${JSON.stringify(import.meta.resolve('react'))};export default React;export const {useState,useRef,useCallback,useEffect}=globalThis.__ticketHooks;export const memo=fn=>fn;`;
 async function compile(entry, page = false, automaticLink = false) {
   const output = await build({ entryPoints: [entry], bundle: true, write: false, platform: 'node', format: 'esm', jsx: 'automatic', packages: 'external', plugins: [{ name: 'ticket-fixtures', setup(b) {
-    if ((entry.endsWith('/NewTicket.tsx') || entry.endsWith('/ClientSupport.tsx'))) b.onResolve({ filter: /^react-router-dom$/ }, () => ({ path: 'router', namespace: 'fixture' }));
+    if ((entry.endsWith('/NewTicket.tsx') || entry.endsWith('/ClientSupport.tsx') || entry.endsWith('/Header.tsx'))) b.onResolve({ filter: /^react-router-dom$/ }, () => ({ path: 'router', namespace: 'fixture' }));
     b.onResolve({ filter: /^file:/ }, a => ({ path: a.path, external: true })); b.onResolve({ filter: /^react$/ }, () => ({ path: 'hooks', namespace: 'fixture' }));
     b.onResolve({ filter: /(?:^|\/)lib\/supabase$/ }, () => ({ path: 'client', namespace: 'fixture' }));
     b.onResolve({ filter: /\/existingCustomerLinkFlags$/ }, () => ({ path: 'flags', namespace: 'fixture' }));
@@ -87,7 +87,7 @@ const button = (tree, label) => nodes(tree).find(n => n.type === 'button' && tex
 const html = tree => renderToStaticMarkup(React.createElement(StaticRouter, {}, tree));
 const submit = tree => nodes(tree).find(n => n.type === 'form').props.onSubmit({ preventDefault() {} });
 try {
-  globalThis.window = { setTimeout(fn, ms) { assert.equal(ms, 20000); const key = ++timerId; timers.set(key, fn); return key; }, clearTimeout(key) { timers.delete(key); } };
+  globalThis.window = { setTimeout(fn, ms) { assert.equal(ms, 20000); const key = ++timerId; timers.set(key, fn); return key; }, clearTimeout(key) { timers.delete(key); }, addEventListener() {}, removeEventListener() {} };
   const { readSupportTickets, readSupportThread, saveSupportReply, createSupportTicket } = await compile('src/lib/support-tickets.ts');
   reset(); let page = await readSupportTickets(globalThis.__ticketClient, accountId, 0, scope()); assert.equal(page.items.length, 5); assert.equal(page.hasMore, true);
   page = await readSupportTickets(globalThis.__ticketClient, accountId, 240, scope()); assert.equal(page.items[0].id, id(1300)); assert.equal(page.items.length, 5); assert.equal(page.hasMore, false);
@@ -149,6 +149,23 @@ try {
   render(Form); await drain(); tree = render(Form); assert.match(html(tree), /cs_live_fictionalOrder/); submit(tree); await drain(); assert.match(requests[0].body.description, /Saved paid-order details for support/); assert.match(requests[0].body.description, /Order reference: cs_live_fictionalOrder/); assert.equal(requests[0].body.user_id, accountId); assert.equal(navigations.length, 1); globalThis.fetch = originalFetch;
   for (const status of ['loading', 'unavailable', 'signed_out', 'unconfirmed', 'ready']) { reset(); globalThis.__ticketAccount = { status, accountId: status === 'ready' ? accountId : null, retry() {} }; tree = render(Creation.default); assert.equal(tree.type === Form, status === 'ready'); if (status === 'ready') assert.equal(tree.key, accountId + ':general'); assert.equal(requests.length, 0); }
   console.log('PASS: actual ticket creation uses a verified owner, six-field insert and exact returned row; bounds input, blocks duplicates/uncertain replay, disables editing, bounds deadlines, ignores stale/unmounted saves and binds setup orders to the same owner.');
+  // Actual site header: visible account entry on both responsive layouts without opening a menu.
+  const Header=(await compile('src/components/Header.tsx')).default;
+  for(const signedIn of [false,true]) {
+    reset(); auth=async()=>verified(signedIn?user():null);
+    render(Header,{}); await drain(); tree=render(Header,{});
+    const desktop=nodes(tree).find(n=>n.type==='div'&&n.props.className?.includes('hidden xl:flex shrink-0'));
+    const mobile=nodes(tree).find(n=>n.type==='div'&&n.props.className?.includes('flex shrink-0 items-center gap-2 xl:hidden'));
+    assert.ok(desktop&&mobile); const dest=signedIn?'/dashboard':'/login', label=signedIn?'Dashboard':'Sign In';
+    for(const section of [desktop,mobile]) assert.ok(nodes(section).some(n=>n.props.to===dest&&text(n)===label),label+' directly available');
+    assert.equal(nodes(tree).some(n=>n.props.id==='mobile-navigation'),false);
+    assert.equal(nodes(tree).some(n=>n.props.id==='account-navigation'),false);
+    const menu=nodes(tree).find(n=>n.props['aria-label']==='Open navigation'); menu.props.onClick(); tree=render(Header,{});
+    assert.ok(nodes(tree).some(n=>n.props.id==='mobile-navigation'));
+    if(signedIn){const accountMenu=nodes(tree).find(n=>n.props['aria-label']==='Account menu');accountMenu.props.onClick();tree=render(Header,{});assert.ok(nodes(tree).some(n=>n.props.id==='account-navigation'));assert.ok(nodes(tree).some(n=>n.type==='button'&&text(n)==='Sign Out'));}
+  }
+  console.log('PASS: actual responsive header exposes direct Sign In when signed out and Dashboard when signed in, with account menu and mobile navigation preserved.');
+
   // Verify the actual rendered order card against each independently resolved service state.
   const SetupStatus = (await compile('src/components/CustomerSetupStatus.tsx')).default;
   const order = { reference: 'cs_live_fictionalOrder', testMode: false, tier: 'bronze', interval: 'monthly', connections: 1, amountCents: 2000, currency: 'usd', recordedAt: '2026-10-24T08:00:00Z', status: 'awaiting_activation', providerActivated: false };
