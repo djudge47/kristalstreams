@@ -17,11 +17,11 @@ export default function ExistingCustomers() {
       <p className="mt-5 rounded-xl border border-emerald-700/60 bg-emerald-950/30 p-4 text-base leading-relaxed text-emerald-200">Keep your current app, streaming username and password. No download, new trial or payment is needed to connect your subscription.</p>
       <ol className="mt-6 list-decimal space-y-3 pl-6 text-base leading-relaxed text-gray-200">
         <li>Create your website account and confirm your email.</li>
-        <li>{existingLinkAvailable? "Sign in and enter your existing streaming username and password once.":"Sign in and enter your existing streaming username."}</li>
+        <li>{existingLinkAvailable? "Sign in. If your subscription is already connected, go directly to your dashboard. Otherwise, enter your streaming login once.":"Sign in to your website account."}</li>
         <li>{existingLinkAvailable?"Verify your current streaming login and connect your subscription automatically.":"Support verifies ownership and links your subscription so you can see it on your dashboard."}</li>
       </ol>
       <div className="mt-8 grid gap-3">
-        {existingLinkPreview ? <Link to={EXISTING_CUSTOMER_CONNECT_PATH} className={primary}>Try automatic connection (demo)</Link> : account.status === 'ready' ? <Link to={existingLinkAvailable?EXISTING_CUSTOMER_CONNECT_PATH:EXISTING_SERVICE_LINK_PATH} className={primary}>Connect my existing subscription</Link>
+        {existingLinkPreview ? <Link to={EXISTING_CUSTOMER_CONNECT_PATH} className={primary}>Try automatic connection (demo)</Link> : account.status === 'ready' ? <Link to={existingLinkAvailable?EXISTING_CUSTOMER_CONNECT_PATH:EXISTING_SERVICE_LINK_PATH} className={primary}>Continue to my account</Link>
           : account.status === 'unconfirmed' ? <><Link to={EXISTING_CUSTOMER_VERIFY_PATH} className={primary}>Confirm my email</Link><Link to={EXISTING_CUSTOMER_LOGIN_PATH} className={secondary}>Sign in after verification</Link></>
           : account.status === 'loading' ? <p role="status" className="text-gray-200">Checking your website account…</p>
           : account.status === 'unavailable' ? <><p role="alert" className="text-amber-200">Your account could not be checked. Try again or sign in.</p><button type="button" onClick={() => void account.retry()} className={secondary}>Try again</button><Link to={EXISTING_CUSTOMER_LOGIN_PATH} className={primary}>Sign in</Link></>
@@ -31,4 +31,5 @@ export default function ExistingCustomers() {
     </section>
   </div>;
 }
+
 
