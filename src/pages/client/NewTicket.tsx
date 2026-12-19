@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 import { MessageSquare, AlertCircle } from 'lucide-react';
 import { readSetupHelpOrders, setupHelpDetails } from '../../../_shared/ks-setup-help.js';
@@ -8,6 +8,8 @@ import { createSupportTicket, SupportFailure, SUPPORT_CATEGORIES } from '../../l
 import { isNewsletterRequest, NEWSLETTER_SUBJECT, NEWSLETTER_DESCRIPTION, NEWSLETTER_REQUEST_PATH } from '../../lib/mail-intake';
 import type { SetupHelpOrder } from '../../../_shared/ks-setup-help.js';
 import { EXISTING_SERVICE_LINK_PATH, isExistingServiceLinkRequest, existingServiceLinkTicket } from '../../../_shared/ks-existing-service-link.js';
+import { EXISTING_CUSTOMER_CONNECT_PATH } from '../../../_shared/ks-existing-customer-navigation.js';
+import { existingLinkAvailable } from '../../lib/existingCustomerLinkFlags';
 
 import {serviceOrderKind,serviceOrderPath,serviceOrderTitle,serviceOrderTicket} from '../../../_shared/ks-service-order-request.js';
 import {getRetailPrice,retailPlans} from '../../../_shared/ks-retail-pricing.js';
@@ -280,6 +282,8 @@ export default function NewTicket() {
   const serviceLink = !newsletter && isExistingServiceLinkRequest(location.search);
   const serviceOrder = !newsletter && !serviceLink ? serviceOrderKind(location.search) : null;
   const setupHelp = !newsletter && !serviceLink && !serviceOrder && location.state?.setupHelp === true;
+  // Old bookmarks must enter automatic verification, not create a link ticket.
+  if (serviceLink && existingLinkAvailable) return <Navigate replace to={EXISTING_CUSTOMER_CONNECT_PATH}/>;
   if (account.status === 'ready' && account.accountId) return <NewTicketForm key={`${account.accountId}:${newsletter ? 'newsletter' : serviceLink ? 'link-service' : serviceOrder ?? (setupHelp ? 'setup' : 'general')}`} accountId={account.accountId} />;
   return <section className="min-w-0 space-y-4"><h1 className="text-2xl font-bold text-white">{serviceLink ? 'Link your existing streaming service' : serviceOrder ? serviceOrderTitle(serviceOrder) : 'New Support Ticket'}</h1>
     {account.status === 'loading' ? <p role="status" className="text-gray-400">Checking your website account…</p> : account.status === 'unavailable' ? <><p role="alert" className="text-amber-200">Your account could not be checked.</p><button type="button" onClick={() => void account.retry()} className="min-h-12 rounded-xl border border-gray-600 px-4 font-semibold text-white">Try account check again</button></> : account.status === 'unconfirmed' ? <p className="text-gray-300">Confirm your website email before creating a support ticket.</p> : <Link to="/login" state={{ from: newsletter ? NEWSLETTER_REQUEST_PATH : serviceLink ? EXISTING_SERVICE_LINK_PATH : serviceOrder ? serviceOrderPath(serviceOrder) : '/client/support/new' }} className="inline-flex min-h-12 items-center text-primary underline">Sign in to your website account</Link>}
@@ -287,3 +291,4 @@ export default function NewTicket() {
     <p><Link to="/support" className="inline-flex min-h-12 items-center text-primary underline">Other ways to get support</Link></p>
   </section>;
 }
+
