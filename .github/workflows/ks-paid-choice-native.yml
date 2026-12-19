@@ -26,6 +26,9 @@ on:
       - '_server/ks-paid-create-form.js'
       - 'payment-release/scripts/test-ks-paid-choice-*.mjs'
       - 'payment-release/config/ks-paid-choice-approved-bouquets.json'
+      - 'payment-release/scripts/ks-paid-choice-build-gate.mjs'
+      - 'payment-release/scripts/build-storage-candidate.mjs'
+      - '_shared/ks-paid-choice-ui.js'
 
 permissions:
   contents: read
@@ -48,6 +51,7 @@ jobs:
           node --test payment-release/scripts/test-ks-paid-credential-reservation.mjs payment-release/scripts/test-ks-paid-choice-checkout-rehearsal.mjs
           node payment-release/scripts/test-ks-public-checkout-admission.mjs
           node payment-release/scripts/test-ks-paid-choice-verified-bouquets.mjs
+          node --test payment-release/scripts/test-ks-paid-choice-build-gate.mjs
           node --test payment-release/scripts/test-ks-paid-choice-activation.mjs
           node payment-release/scripts/test-ks-live-worker-contract.mjs
           node --test payment-release/scripts/test-ks-paid-choice-browser-checkout.mjs
@@ -60,7 +64,7 @@ jobs:
           node --test payment-release/scripts/test-ks-paid-choice-form-render.mjs
           node payment-release/scripts/test-ks-live-checkout-screen.mjs
           node payment-release/scripts/test-ks-paid-choice-typecheck-baseline.mjs
-      - name: Compile the isolated checkout UI
+      - name: Compile the isolated rehearsal and production checkout UI
         env:
           VITE_KS_PUBLIC_CATALOG_UI: "1"
           VITE_KS_PAID_CHOICE_UI: "1"

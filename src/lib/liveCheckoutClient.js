@@ -48,4 +48,6 @@ async function requestCheckout({enabled=false,order,confirmed=false,auth,storage
 export function requestVerifiedCheckout(options={}){return requestCheckout({...options,paidChoiceRehearsal:false,credentialChoice:undefined,resume:false});}
 // Explicit gated choice request on the existing checkout function. No fallback
 // to legacy checkout if the dedicated choice branch is unavailable.
-export function requestPaidChoiceCheckoutRehearsal(options={}){return requestCheckout({...options,paidChoiceRehearsal:true});}
+export function requestPaidChoiceCheckout(options={}){return requestCheckout({...options,paidChoiceRehearsal:true});}
+// Compatibility name used by the existing isolated tests.
+export const requestPaidChoiceCheckoutRehearsal=requestPaidChoiceCheckout;

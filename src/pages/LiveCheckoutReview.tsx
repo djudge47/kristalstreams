@@ -1,6 +1,6 @@
 import {useRef,useState,useEffect} from 'react';
 import {Link,useLocation} from 'react-router-dom';
-import {checkedNewOrder,requestVerifiedCheckout,requestPaidChoiceCheckoutRehearsal} from '../lib/liveCheckoutClient.js';
+import {checkedNewOrder,requestVerifiedCheckout,requestPaidChoiceCheckout} from '../lib/liveCheckoutClient.js';
 import {supabase} from '../lib/supabase';
 import {checkoutAttemptKey,savedCheckoutAttempt,saveCheckoutReference,resetExpiredCheckoutAttempt} from '../lib/checkoutAttempt';
 import {checkoutUiEnabled,pilotCheckoutUiEnabled,paidChoiceCheckoutUiEnabled} from '../lib/liveCheckoutFlags';
@@ -21,7 +21,7 @@ export default function LiveCheckoutReview({pilot=false}:{pilot?:boolean}){
   return()=>{current=false;};
  },[paidChoice,order?.plan,order?.price,order?.interval,order?.connections,busy]);
  const pay=async(credentialChoice?:StreamingCredentialChoice,resume=false)=>{if(inFlight.current||!enabled||!order||!confirmed)return;inFlight.current=true;setBusy(true);setError('');
- try{await (paidChoice?requestPaidChoiceCheckoutRehearsal:requestVerifiedCheckout)({enabled,order,confirmed,credentialChoice,resume,auth:supabase.auth,storage:window.localStorage,attemptKey:checkoutAttemptKey,getAttempt:savedCheckoutAttempt,saveReference:saveCheckoutReference,resetExpiredAttempt:resetExpiredCheckoutAttempt,assign:(url:string)=>window.location.assign(url)});}
+ try{await (paidChoice?requestPaidChoiceCheckout:requestVerifiedCheckout)({enabled,order,confirmed,credentialChoice,resume,auth:supabase.auth,storage:window.localStorage,attemptKey:checkoutAttemptKey,getAttempt:savedCheckoutAttempt,saveReference:saveCheckoutReference,resetExpiredAttempt:resetExpiredCheckoutAttempt,assign:(url:string)=>window.location.assign(url)});}
  catch(e){setError(e instanceof Error?e.message:'Checkout needs review. Do not pay again.');}
  finally{inFlight.current=false;setBusy(false);}};
  return <main className="min-h-screen bg-dark-300 px-4 py-16 text-white"><section className="mx-auto max-w-xl rounded-2xl border border-white/10 bg-dark-100 p-6 md:p-9">
@@ -34,6 +34,11 @@ export default function LiveCheckoutReview({pilot=false}:{pilot?:boolean}){
  <p className="mt-4 text-sm text-gray-300">Existing customers: <Link to={RENEW_SERVICE_PATH} className="underline">request renewal</Link> or <Link to={UPGRADE_TRIAL_PATH} className="underline">request a trial upgrade</Link> before paying. Support must check eligibility. Sign in with a confirmed website account before checkout.</p>
  {error&&<p role="alert" className="mt-4 text-red-300">{error}</p>}
  {enabled&&paidChoice?<div className="mt-6 space-y-4">
+ <div className="rounded-xl border border-white/10 p-4 text-sm">
+ <h2 className="font-semibold text-white">Programming included</h2>
+ <ul className="mt-2 space-y-1 text-gray-300"><li>USA Channels</li><li>Movies English</li><li>Series English</li></ul>
+ <p className="mt-2 text-xs text-gray-400">Adult programming is not included.</p>
+ </div>
  <h2 className="text-lg font-semibold">Choose your streaming login</h2>
  <StreamingCredentialChoiceForm paid disabled={!confirmed||busy} onChoose={choice=>pay(choice)} submitLabel="Continue to secure Stripe payment"/>
  {canResume&&<button type="button" disabled={!confirmed||busy} onClick={()=>void pay(undefined,true)} className="w-full rounded-xl border border-white/20 p-3 font-semibold disabled:opacity-50">Resume previous checkout without re-entering your login</button>}

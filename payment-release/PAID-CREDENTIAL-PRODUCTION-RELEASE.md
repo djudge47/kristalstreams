@@ -237,3 +237,32 @@ drift. Do not treat a checkbox alone as verified age. No verification provider
 or workflow is selected yet. No existing subscription or customer record may
 be changed by this feature. No production flag, database grant, XUI line or
 payment is changed by this record.
+
+## Production checkout interface candidate
+
+The normal Vercel production build now derives the public credential-choice
+interface flags only after all existing production phase checks, the exact
+inspected default programming policy, the actual restricted-worker
+read-only activation check, and the fresh authenticated provider package
+snapshot (all 20 currently supported public paid plans). An external VITE
+marker cannot authorize this build: the wrapper explicitly resets the
+derived flags, including overriding stale dotenv values, and turns them on
+only after both proofs. The actual checkout handler separately rechecks
+authentication, package availability, database policy and admission before
+any Stripe session. The standard interface displays the three included
+bouquet names; it does not advertise or request Adults ID 13.
+
+The mixed compatibility switch and new-admission switch remain distinct.
+With mixed enabled and new admission disabled, the production build keeps
+payment status and credential reveal available and hides the new purchase
+route. With mixed disabled and no choice-admission request, the prior
+website checkout remains unchanged by default. The wrapper runs the new
+offline build-gate, browser request, and named-policy tests using the
+existing sanitized test environment. The branch workflow compiles both
+rehearsal and production-mode web bundles in memory, not distribution APKs.
+
+This is not a deployment, a production preflight result, a database
+activation, or a provider call. A maintenance cutover still requires a
+fresh actual provider read, a reviewed paused-admission database install
+and activation, and explicit authorization. No current customer changes,
+charges or credit consumption are included in this candidate.
