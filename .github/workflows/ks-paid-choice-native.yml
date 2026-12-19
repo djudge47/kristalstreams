@@ -28,6 +28,9 @@ on:
       - '_server/ks-paid-line-status-binding.js'
       - 'scripts/test-ks-crm-paid-status-permissions.mjs'
       - 'payment-release/scripts/test-ks-paid-choice-*.mjs'
+      - 'payment-release/scripts/test-ks-public-checkout-guidance.mjs'
+      - 'payment-release/scripts/test-ks-pilot-ui.mjs'
+      - 'payment-release/scripts/run-tests.mjs'
       - 'payment-release/config/ks-paid-choice-approved-bouquets.json'
       - 'payment-release/scripts/ks-paid-choice-build-gate.mjs'
       - 'payment-release/scripts/build-storage-candidate.mjs'
@@ -64,6 +67,12 @@ jobs:
         run: |
           node --test payment-release/scripts/test-ks-paid-choice-provider.mjs payment-release/scripts/test-ks-paid-choice-production-provider.mjs
           node --test scripts/test-ks-crm-paid-status-permissions.mjs
+      - name: Run the complete existing payment release regression suite
+        env:
+          VERCEL_ENV: preview
+          KS_LIVE_PAYMENTS_ENABLED: 'false'
+          KS_LIVE_RUNTIME_ENABLED: 'false'
+        run: node payment-release/scripts/run-tests.mjs
       - name: Fetch exact original TypeScript baseline if outside shallow history
         run: |
           git cat-file -e '677df9fa129a6f93cc2860927424f7236df5a1c5^{commit}' || git fetch --no-tags --depth=1 origin 677df9fa129a6f93cc2860927424f7236df5a1c5

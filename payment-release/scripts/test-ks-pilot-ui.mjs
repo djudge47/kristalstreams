@@ -10,7 +10,7 @@ console.log('PASS pilot browser gate defaults locked and requires exact build fl
 assert.deepEqual(checkedNewOrder(pilotOrder),{plan:'bronze',connections:1,interval:'monthly',price:20});assert(Object.isFrozen(pilotOrder));
 console.log('PASS fixed Bronze pilot order uses retail pricing');
 const page=await readFile(new URL('../../src/pages/LiveCheckoutReview.tsx',import.meta.url),'utf8');
-assert(page.includes('checkedNewOrder(pilot?pilotOrder:state)'));assert(page.includes('pilot?pilotCheckoutUiEnabled:checkoutUiEnabled'));assert(page.includes('!enabled||!order||!confirmed'));
+assert(page.includes('checkedNewOrder(pilot?pilotOrder:state)'));assert(page.includes('pilot?pilotCheckoutUiEnabled:(checkoutUiEnabled||paidChoiceCheckoutUiEnabled)'));assert(page.includes('const paidChoice=!pilot&&paidChoiceCheckoutUiEnabled'));assert(page.includes('!enabled||!order||!confirmed'));
 console.log('PASS separate pilot route uses fixed order and explicit customer confirmation');
 const app=await readFile(new URL('../../src/App.tsx',import.meta.url),'utf8');
 assert(app.includes('checkoutReviewEnabled||checkoutUiEnabled?<P.LiveCheckoutReview />:<PaymentUnavailable />'));assert(app.includes('checkoutReviewEnabled||pilotCheckoutUiEnabled?<P.LiveCheckoutReview pilot />:<PaymentUnavailable />'));
