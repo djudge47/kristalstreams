@@ -266,3 +266,24 @@ activation, or a provider call. A maintenance cutover still requires a
 fresh actual provider read, a reviewed paused-admission database install
 and activation, and explicit authorization. No current customer changes,
 charges or credit consumption are included in this candidate.
+
+## Fresh live CRM connection and status permission finding — Dec 18, 2026
+
+At 8:26 PM EST the authenticated live CRM owner-account status check returned
+provider-enabled service, three allowed connections, and an expiry in April
+2027. The check used the existing read-only route; no data, balance or payment
+changed. This proves a fresh account/line read, not the complete current
+package-to-bouquet catalog or playback. The fresh authenticated package mapping
+gate is still required before paid-choice release.
+
+The completed paid record's status check instead returned HTTP 409 before any
+provider request. A boolean-only production database inspection confirmed its
+unique payment, attempt, CRM and portal references all match, and that the
+service role has deliberately **no** SELECT access on the protected billing
+bindings and provisioning attempts tables. Do not broaden these grants.
+The candidate now recognizes only SQLSTATE 42501 (privilege denial) and uses
+the existing strict live reseller/account, exact line ID and exact saved
+username check for status only. All other ledger failures remain blocked;
+a changed username cannot be accepted by this fallback. Tests cover those
+refusals, the verified immutable paid binding path and the unchanged legacy
+path. No production deployment or database modification is made here.

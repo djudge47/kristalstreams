@@ -1,4 +1,4 @@
-import { loadPaidLineStatusBinding } from './ks-paid-line-status-binding.js';
+import { loadPaidLineStatusBinding, PaidLineBindingPermissionDenied } from './ks-paid-line-status-binding.js';
 import { createRoombaPreviewHandler } from './ks-roomba-preview.js';
 import { createFixieDispatcher } from './ks-fixie-proxy.js';
 import { buildRenewalReview } from './ks-roomba-renewal-review.js';
@@ -128,7 +128,15 @@ export function createCustomerStatusHandler({ createClient, env = process.env, n
       if(paidStatusOnly&&row.source==='roomba_live_paid'){
         if(!env.SUPABASE_SERVICE_ROLE_KEY)return reply(503,{error:'The saved paid line identity cannot be verified. No records have changed.'});
         const store=createClient(env.VITE_SUPABASE_URL,env.SUPABASE_SERVICE_ROLE_KEY,options);
-        try{paidBinding=await loadPaidLineStatusBinding(store,row);}catch{return reply(409,{error:'The saved paid line identity cannot be verified. No records have changed.'});}
+        try{paidBinding=await loadPaidLineStatusBinding(store,row);}
+        catch(error){
+          // Production deliberately denies the service role direct access to
+          // the private payment/attempt tables. A privilege denial alone must
+          // not prevent the ordinary strict live status check. Never accept
+          // a renamed username, unverified reseller, or missing/mismatched
+          // provider line on this path. Other ledger failures remain closed.
+          if(!(error instanceof PaidLineBindingPermissionDenied))return reply(409,{error:'The saved paid line identity cannot be verified. No records have changed.'});
+        }
       }
     } catch { return reply(503, { error: 'Admin access or the saved customer could not be verified.' }); }
 

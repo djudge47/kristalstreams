@@ -24,6 +24,9 @@ on:
       - 'payment-release/_server/ks-verified-live-credential.js'
       - '_shared/ks-paid-choice-login.js'
       - '_server/ks-paid-create-form.js'
+      - '_server/ks-roomba-customer-status.js'
+      - '_server/ks-paid-line-status-binding.js'
+      - 'scripts/test-ks-crm-paid-status-permissions.mjs'
       - 'payment-release/scripts/test-ks-paid-choice-*.mjs'
       - 'payment-release/config/ks-paid-choice-approved-bouquets.json'
       - 'payment-release/scripts/ks-paid-choice-build-gate.mjs'
@@ -58,7 +61,9 @@ jobs:
       - name: Install pinned provider parser and form dependencies
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Verify actual provider form and decoder with synthetic responses
-        run: node --test payment-release/scripts/test-ks-paid-choice-provider.mjs payment-release/scripts/test-ks-paid-choice-production-provider.mjs
+        run: |
+          node --test payment-release/scripts/test-ks-paid-choice-provider.mjs payment-release/scripts/test-ks-paid-choice-production-provider.mjs
+          node --test scripts/test-ks-crm-paid-status-permissions.mjs
       - name: Fetch exact original TypeScript baseline if outside shallow history
         run: |
           git cat-file -e '677df9fa129a6f93cc2860927424f7236df5a1c5^{commit}' || git fetch --no-tags --depth=1 origin 677df9fa129a6f93cc2860927424f7236df5a1c5

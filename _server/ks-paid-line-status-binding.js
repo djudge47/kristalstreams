@@ -3,10 +3,17 @@
 // Never use this shortcut for renewals, comparisons, writes or credential reveal.
 const validId=v=>typeof v==='string'&&/^[1-9]\d{0,14}$/.test(v);
 const uuid=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+// Only a confirmed database privilege denial permits the status-only caller
+// to use the original, stricter live reseller + exact saved username check.
+// An absent or inconsistent binding must still fail closed.
+export class PaidLineBindingPermissionDenied extends Error {
+ constructor(){super('paid_line_binding_permission_denied');}
+}
 export async function loadPaidLineStatusBinding(store,customer){
  if(customer?.source!=='roomba_live_paid'||!uuid(customer.id)||!validId(String(customer.external_id)))throw Error('paid_line_binding_unavailable');
  const one=async(table,columns,field,value)=>{
   const {data,error}=await store.from(table).select(columns).eq(field,value).maybeSingle();
+  if(error?.code==='42501')throw new PaidLineBindingPermissionDenied();
   if(error||!data)throw Error('paid_line_binding_unavailable');
   return data;
  };
