@@ -61,15 +61,15 @@ const Header: React.FC<{ inFlow?: boolean }> = memo(({ inFlow = false }) => {
   );
 
   return (
-    <header className={`${inFlow ? 'sticky shrink-0' : 'fixed'} top-0 left-0 right-0 z-50 bg-dark-200 border-b border-gray-800 lg:border-0 lg:bg-transparent transition-all duration-300 ${isScrolled ? 'bg-dark-200/95 backdrop-blur-sm' : 'bg-transparent'}`}>
+    <header className={`${inFlow ? 'sticky shrink-0' : 'fixed'} top-0 left-0 right-0 z-50 bg-dark-200 border-b border-gray-800 xl:border-0 xl:bg-transparent transition-all duration-300 ${isScrolled ? 'bg-dark-200/95 backdrop-blur-sm' : 'bg-transparent'}`}>
       <div className="container mx-auto px-4 pt-1 lg:pt-3 sm:px-6 lg:px-8">
         <div className="flex justify-between items-center py-2">
-          <Link to="/" className="flex items-center min-w-0 text-lg lg:text-xl font-bold text-primary">
-            <img src="/logo/ks-mark.png" alt="Kristal Streams" className="h-8 lg:h-9 w-auto mr-2" />
-            Kristal Streams
+          <Link to="/" className="flex items-center min-w-0 text-lg lg:text-xl font-bold text-primary" aria-label="Kristal Streams home">
+            <img src="/logo/ks-mark.png" alt="Kristal Streams" className="h-8 lg:h-9 w-auto mr-2 shrink-0" />
+            <span className="truncate">Kristal Streams</span>
           </Link>
 
-          <nav aria-label="Main navigation" className="hidden lg:flex items-center gap-3 xl:gap-5 whitespace-nowrap">
+          <nav aria-label="Main navigation" className="hidden xl:flex items-center gap-3 xl:gap-5 whitespace-nowrap">
             <Link to="/" className="text-gray-300 hover:text-white font-medium transition-colors duration-200 flex items-center"><Home size={18} className="mr-1" />Home</Link>
             <Link to="/pricing" className="text-gray-300 hover:text-white font-medium transition-colors duration-200">Pricing</Link>
             <Link to="/ppv" className="text-red-300 hover:text-white font-medium transition-colors duration-200 flex items-center"><Trophy size={18} aria-hidden="true" className="mr-1" />Sports &amp; PPV</Link>
@@ -79,14 +79,16 @@ const Header: React.FC<{ inFlow?: boolean }> = memo(({ inFlow = false }) => {
             <div className="hidden 2xl:block">{socialLinks}</div>
           </nav>
 
-          <div className="hidden lg:flex items-center gap-3 whitespace-nowrap">
+          <div className="hidden xl:flex shrink-0 items-center gap-3 whitespace-nowrap">
             <Link to="/free-trial" className="bg-primary hover:bg-red-700 text-white px-4 py-2 rounded-md transition-colors duration-200">
               Free Trial
             </Link>
 
             {user ? (
+              <>
+              <Link to="/dashboard" className="inline-flex min-h-10 items-center rounded-md border border-gray-600 px-3 py-2 text-sm font-semibold text-white hover:border-red-400">Dashboard</Link>
               <div className="relative">
-                <button aria-label="Account menu" aria-expanded={showProfileMenu} aria-controls="account-navigation" onClick={() => setShowProfileMenu(!showProfileMenu)} className="flex items-center space-x-2 text-gray-300 hover:text-white transition-colors duration-200">
+                <button type="button" aria-label="Account menu" aria-expanded={showProfileMenu} aria-controls="account-navigation" onClick={() => setShowProfileMenu(!showProfileMenu)} className="flex items-center space-x-2 text-gray-300 hover:text-white transition-colors duration-200">
                   <User size={20} />
                   <ChevronDown size={16} className={`transform transition-transform duration-200 ${showProfileMenu ? 'rotate-180' : ''}`} />
                 </button>
@@ -108,16 +110,17 @@ const Header: React.FC<{ inFlow?: boolean }> = memo(({ inFlow = false }) => {
                   </div>
                 )}
               </div>
+              </>
             ) : (
               <>
-                <button onClick={handleSignIn} className="text-gray-300 hover:text-white transition-colors duration-200">Sign In</button>
+                <Link to="/login" className="inline-flex min-h-10 items-center rounded-md border border-red-400/70 px-3 py-2 text-sm font-semibold text-white hover:bg-primary/20">Sign In</Link>
                 <button onClick={handleSignUp} className="text-gray-300 hover:text-white transition-colors duration-200">Create Account</button>
               </>
             )}
           </div>
 
-          <div className="flex items-center gap-2 lg:hidden">
-            
+          <div className="flex shrink-0 items-center gap-2 xl:hidden">
+            <Link to={user ? '/dashboard' : '/login'} onClick={closeMenu} className="inline-flex min-h-11 items-center whitespace-nowrap rounded-xl border border-red-400/70 px-3 text-sm font-semibold text-white hover:bg-primary/20">{user ? 'Dashboard' : 'Sign In'}</Link>
             <button type="button" aria-label={isOpen ? "Close navigation" : "Open navigation"} aria-expanded={isOpen} aria-controls="mobile-navigation" onClick={() => setIsOpen(!isOpen)} className="flex items-center justify-center w-11 h-11 rounded-xl border border-gray-700 bg-dark-100 text-white hover:border-primary transition-colors duration-200">
               {isOpen ? <X size={24} /> : <Menu size={24} />}
             </button>
@@ -126,7 +129,7 @@ const Header: React.FC<{ inFlow?: boolean }> = memo(({ inFlow = false }) => {
       </div>
 
       {isOpen && (
-        <div id="mobile-navigation" className="absolute top-full left-0 right-0 lg:hidden bg-dark-200 border-b border-gray-700 shadow-2xl overflow-y-auto overscroll-contain" style={{ maxHeight: "calc(100dvh - 64px)" }}>
+        <div id="mobile-navigation" className="absolute top-full left-0 right-0 xl:hidden bg-dark-200 border-b border-gray-700 shadow-2xl overflow-y-auto overscroll-contain" style={{ maxHeight: "calc(100dvh - 64px)" }}>
           <div className="container mx-auto px-4 py-4">
             <nav aria-label="Mobile navigation" className="flex flex-col space-y-2">
               {isAdmin && <div className="mb-2 space-y-3 rounded-xl border border-primary/30 bg-primary/10 p-3">
