@@ -1,36 +1,25 @@
 {
+  "framework": null,
+  "git": {
+    "deploymentEnabled": false
+  },
+  "installCommand": "npm ci --ignore-scripts --no-audit --no-fund",
+  "buildCommand": "node payment-release/scripts/ks-bouquet-preview-preflight.mjs",
+  "outputDirectory": "dist",
   "routes": [
     {
-      "src": "^/api(?:$|/(?!ks-stripe-webhook$|ks-create-checkout$|ks-payment-status$|ks-live-streaming-login$|ks-live-operator$|ks-auto-order$|ks-roomba-crm$|ks-trial-preview$|ks-trial-preview-readiness$|ks-trial-pilot$|ks-trial-public$|ks-existing-customer-link$).*)$",
+      "src": "^/(?:api|downloads)(?:/.*)?$",
       "status": 403,
       "headers": {
         "Cache-Control": "no-store"
       }
     },
     {
-      "src": "^/downloads/(?!KristalStreams\\.apk$).*$",
-      "status": 403
-    },
-    {
-      "src": "^/downloads/KristalStreams\\.apk$",
-      "headers": {
-        "Content-Disposition": "attachment; filename=\"KristalStreams.apk\"",
-        "Content-Type": "application/vnd.android.package-archive",
-        "Cache-Control": "no-store",
-        "X-Robots-Tag": "noindex, nofollow"
-      },
-      "continue": true
-    },
-    {
-      "src": "^/(?:test/?|original/?|fix/?)$",
-      "status": 403
-    },
-    {
       "src": "/.*",
       "headers": {
         "X-Robots-Tag": "noindex, nofollow",
-        "Content-Security-Policy": "connect-src 'self' https://jvmaliylbifeboxavrox.supabase.co; form-action 'none'; frame-src 'none'; object-src 'none'; base-uri 'self'; worker-src 'none'",
-        "Referrer-Policy": "no-referrer"
+        "Cache-Control": "no-store",
+        "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
       },
       "continue": true
     },
@@ -39,14 +28,7 @@
     },
     {
       "src": "/.*",
-      "dest": "/index.html"
+      "status": 404
     }
-  ],
-  "git": {
-    "deploymentEnabled": false
-  },
-  "installCommand": "npm ci --ignore-scripts --no-audit --no-fund && npm install --save-dev --save-exact --ignore-scripts --no-audit --no-fund @types/node@24.10.1",
-  "buildCommand": "node payment-release/scripts/build-storage-candidate.mjs"
+  ]
 }
-
-
