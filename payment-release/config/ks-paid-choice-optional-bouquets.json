@@ -1,0 +1,15 @@
+{
+  "status": "planned_not_enabled",
+  "optional": [
+    {
+      "name": "Adults",
+      "providerBouquetId": 13,
+      "defaultEnabled": false,
+      "requiresExplicitOptIn": true,
+      "requiresVerifiedAdultEligibility": true,
+      "applyToExistingCustomers": false
+    }
+  ],
+  "defaultPolicyFile": "ks-paid-choice-approved-bouquets.json",
+  "source": "Reseller operator inspected actual XUI bouquet table row on 2026-12-18 America/New_York"
+}

@@ -214,3 +214,26 @@ package read and the normal prerelease database/role checks remain
 mandatory before enabling new paid-choice admissions. No production
 environment variable, database privilege or existing customer record was
 changed. The existing legacy checkout and customer login remain untouched.
+
+
+## Optional adult bouquet — verified, not active
+
+The reseller operator read the XUI row named Adults; the corresponding
+`bouquets_selected[]` value is 13. The checkbox was unchecked in the inspected
+row. The December 9 read-only package export includes ID 13 in all 20
+standard paid packages and five 24-month packages, but not in the 20 paid
+packages explicitly marked Without Adults. This does not replace a fresh
+provider package check. The operator approved an opt-in option for eligible
+adult customers only; the original three defaults remain unchanged.
+
+The separate optional-bouquet policy file is a design/evidence record, not
+an active checkout switch. The existing v2 activation pin must continue to
+allow only IDs [1,60,63]. Do not add 13 to that pin or silently change the
+existing reservation envelope. An independently reviewed future extension
+must record the customer's explicit opt-in and server-verified age
+eligibility before any request to assign 13; bind these to the checkout,
+validate against the current package and reject ineligible access or policy
+drift. Do not treat a checkbox alone as verified age. No verification provider
+or workflow is selected yet. No existing subscription or customer record may
+be changed by this feature. No production flag, database grant, XUI line or
+payment is changed by this record.
