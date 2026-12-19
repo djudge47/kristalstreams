@@ -66,13 +66,14 @@ const sdk = createClient('https://fictional.supabase.co', 'fictional-key', { acc
 } } });
 globalThis.__ticketClient = { from: sdk.from.bind(sdk), auth: { getUser: () => auth(), getSession: () => session(), onAuthStateChange: fn => { listeners.add(fn); return { data: { subscription: { unsubscribe() { listeners.delete(fn); } } } }; } } };
 const hookSource = `import React from ${JSON.stringify(import.meta.resolve('react'))};export default React;export const {useState,useRef,useCallback,useEffect}=globalThis.__ticketHooks;`;
-async function compile(entry, page = false) {
+async function compile(entry, page = false, automaticLink = false) {
   const output = await build({ entryPoints: [entry], bundle: true, write: false, platform: 'node', format: 'esm', jsx: 'automatic', packages: 'external', plugins: [{ name: 'ticket-fixtures', setup(b) {
     if ((entry.endsWith('/NewTicket.tsx') || entry.endsWith('/ClientSupport.tsx'))) b.onResolve({ filter: /^react-router-dom$/ }, () => ({ path: 'router', namespace: 'fixture' }));
     b.onResolve({ filter: /^file:/ }, a => ({ path: a.path, external: true })); b.onResolve({ filter: /^react$/ }, () => ({ path: 'hooks', namespace: 'fixture' }));
     b.onResolve({ filter: /(?:^|\/)lib\/supabase$/ }, () => ({ path: 'client', namespace: 'fixture' }));
+    b.onResolve({ filter: /\/existingCustomerLinkFlags$/ }, () => ({ path: 'flags', namespace: 'fixture' }));
     if (page) { b.onResolve({ filter: /\/useVerifiedWebsiteAccount$/ }, () => ({ path: 'account', namespace: 'fixture' })); b.onResolve({ filter: /\/SupportTicketWorkspace$/ }, () => ({ path: 'workspace', namespace: 'fixture' })); }
-    b.onLoad({ filter: /.*/, namespace: 'fixture' }, a => ({ contents: a.path === 'router' ? `import React from ${JSON.stringify(import.meta.resolve('react'))};export const Link=({to,state,...props})=>React.createElement('a',{...props,href:to});export const useLocation=()=>globalThis.__newTicketLocation;export const useNavigate=()=>globalThis.__newTicketNavigate;` : a.path === 'hooks' ? hookSource : a.path === 'client' ? 'export const supabase=globalThis.__ticketClient;' : a.path === 'account' ? 'export const useVerifiedWebsiteAccount=()=>globalThis.__ticketAccount;' : 'export default function WorkspaceFixture(){return null;}' }));
+    b.onLoad({ filter: /.*/, namespace: 'fixture' }, a => ({ contents: a.path === 'router' ? `import React from ${JSON.stringify(import.meta.resolve('react'))};export const Link=({to,state,...props})=>React.createElement('a',{...props,href:to});export function Navigate(){return null;}export const useLocation=()=>globalThis.__newTicketLocation;export const useNavigate=()=>globalThis.__newTicketNavigate;` : a.path === 'hooks' ? hookSource : a.path === 'client' ? 'export const supabase=globalThis.__ticketClient;' : a.path === 'account' ? 'export const useVerifiedWebsiteAccount=()=>globalThis.__ticketAccount;' : a.path === 'flags' ? `export const existingLinkAvailable=${automaticLink};` : 'export default function WorkspaceFixture(){return null;}' }));
   } }] }); const path = join(dir, `${++serial}.mjs`); await writeFile(path, output.outputFiles[0].text); return import(pathToFileURL(path));
 }
 function unmount() { for (const e of hooks?.effects ?? []) e?.cleanup?.(); if (hooks) hooks.dead = true; }
@@ -158,6 +159,16 @@ try {
   reset();tree=fillLink('Existing_User.42');auth=async()=>verified(user({id:other}));await submit(tree);assert.equal(requests.length,0);
   for(const status of ['loading','unavailable','signed_out','unconfirmed','ready']){reset();globalThis.__newTicketLocation=linkLocation;globalThis.__ticketAccount={status,accountId:status==='ready'?accountId:null,retry(){}};tree=render(Creation.default);assert.equal(tree.type===Form,status==='ready');if(status==='ready')assert.equal(tree.key,accountId+':link-service');else if(status==='signed_out'){assert(nodes(tree).some(n=>n.props.to==='/login'&&n.props.state?.from==='/client/support/new?request=link-service'));assert(nodes(tree).some(n=>n.props.to==='/register'));}assert.equal(requests.length,0);}
   console.log('PASS: existing-service requests are verified-owner support tickets only, capture only a valid username, deny stale-account and invalid input, preserve login return, and never duplicate uncertain writes.');
+
+  // When automatic linking is available, even legacy bookmarked ticket routes redirect without a ticket insert.
+  const AutoCreation=await compile('src/pages/client/NewTicket.tsx',true,true);
+  for(const status of ['loading','unavailable','signed_out','unconfirmed','ready']){
+    reset();globalThis.__newTicketLocation=linkLocation;globalThis.__ticketAccount={status,accountId:status==='ready'?accountId:null,retry(){}};
+    tree=render(AutoCreation.default);assert.equal(tree.props.to,'/existing-customers/connect');assert.equal(tree.props.replace,true);assert.equal(requests.length,0);
+  }
+  reset();globalThis.__newTicketLocation={search:'',state:null};globalThis.__ticketAccount={status:'ready',accountId,retry(){}};
+  tree=render(AutoCreation.default);assert.equal(tree.type,AutoCreation.NewTicketForm);assert.equal(requests.length,0);
+  console.log('PASS: automatic link-ticket bookmark redirects to secure verification with zero ticket writes; ordinary support remains available.');
 
   // Actual service renewal/upgrade form, verified ticket creation, all published prices.
   const {serviceOrderKind,serviceOrderTicket} = await import('../_shared/ks-service-order-request.js');
