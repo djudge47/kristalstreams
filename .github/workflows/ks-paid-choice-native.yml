@@ -59,6 +59,10 @@ jobs:
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Verify actual provider form and decoder with synthetic responses
         run: node --test payment-release/scripts/test-ks-paid-choice-provider.mjs payment-release/scripts/test-ks-paid-choice-production-provider.mjs
+      - name: Fetch exact original TypeScript baseline if outside shallow history
+        run: |
+          git cat-file -e '677df9fa129a6f93cc2860927424f7236df5a1c5^{commit}' || git fetch --no-tags --depth=1 origin 677df9fa129a6f93cc2860927424f7236df5a1c5
+          git cat-file -e '677df9fa129a6f93cc2860927424f7236df5a1c5^{commit}'
       - name: Verify React form, checkout regressions and TypeScript
         run: |
           node --test payment-release/scripts/test-ks-paid-choice-form-render.mjs
