@@ -34,7 +34,7 @@ async function compile(entry,name){const built=await build({entryPoints:[entry],
  }
  b.onLoad({filter:/.*/,namespace:'fixture'},a=>({loader:'js',contents:a.path==='auth'?authSource:a.path==='service'
   ?`import React from ${JSON.stringify(reactPath)};export default function FixtureService(){return React.createElement('section',{},'Your streaming service: 6 Months + 3 Connections. Saved service expiration Apr 22, 2027.');}`
-  :a.path==='router'?`import React from ${JSON.stringify(reactPath)};export const Link=({to,state,...props})=>React.createElement('a',{...props,href:to});const navigate=()=>{};export const useNavigate=()=>navigate;`:a.path==='checkout'?'export const restoreSessionAfterStripe=async()=>false;':hookSource}));
+  :a.path==='router'?`import React from ${JSON.stringify(reactPath)};export const Link=({to,state,...props})=>React.createElement('a',{...props,href:to});const navigate=()=>{};export const useNavigate=()=>navigate;`:a.path==='checkout'?'export const restoreSessionAfterStripe=async()=>false; export const callRecoveryCheckout=async body=>{if(body?.action!=="history")throw Error("Fixture refuses checkout actions");return {accountId:globalThis.__portalAccount,receipts:[]};};':hookSource}));
  }}]});const file=join(directory,name+'.mjs');await writeFile(file,built.outputFiles[0].text);return(await import(pathToFileURL(file))).default;}
 const reset=()=>{globalThis.__portalHooks={values:[],refs:[],memos:[],effects:[],pending:[],index:0,refIndex:0,memoIndex:0,effectIndex:0};};
 const render=(Component,props)=>{const h=globalThis.__portalHooks;h.index=0;h.refIndex=0;h.memoIndex=0;h.effectIndex=0;const tree=Component(props);for(const f of h.pending.splice(0))f();return tree;};
