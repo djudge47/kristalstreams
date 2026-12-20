@@ -14,15 +14,15 @@ try{
  call=async args=>{calls++;assert.deepEqual(Object.keys(args.body).sort(),['message','requestId','ticketId','type']);assert.equal(args.headers.Authorization,'Bearer fictional-token');await new Promise(resolve=>release=resolve);return{data:{requestId:args.body.requestId,state:'sent',success:true,ticketId:input.ticketId}};};
  const first=api.requestSupportMail(input),second=api.requestSupportMail(input);
  for(let n=0;n<20&&!release;n++)await new Promise(resolve=>setTimeout(resolve,5));
- assert.equal(calls,1);release();assert.equal((await first).success,true);assert.equal((await second).success,true);assert.equal(values.size,0);
+ assert.equal(calls,1);release();assert.equal((await first).success,true);assert.equal((await second).success,true);assert.equal(values.size,1);const firstRequestId=[...values.values()][0];
  console.log('PASS: actual client coalesces double clicks, binds the captured sign-in, and never supplies a staff recipient');
- let savedId;call=async args=>{savedId=args.body.requestId;return{error:new Error('fictional network loss')};};
+ let savedId;call=async args=>{savedId=args.body.requestId;assert.equal(savedId,firstRequestId);return{error:new Error('fictional network loss')};};
  assert.equal((await api.requestSupportMail(input)).success,false);assert.equal(values.size,1);
  assert.ok(!JSON.stringify([...values]).includes('Fictional answer'));
  api=await load();call=async args=>{assert.equal(args.body.requestId,savedId);return{data:{requestId:savedId,state:'unknown',success:false,ticketId:input.ticketId}};};
  assert.equal((await api.requestSupportMail(input)).success,false);assert.equal(values.size,1);
  call=async()=>({data:{requestId:savedId,state:'sent',success:true,ticketId:input.ticketId}});
- assert.equal((await api.requestSupportMail(input)).success,true);assert.equal(values.size,0);
+ const sent=await api.requestSupportMail(input);assert.equal(sent.success,true);assert.equal(sent.error,undefined);assert.equal(values.size,1);assert.equal([...values.values()][0],firstRequestId);
  console.log('PASS: reload retains the same request after a lost result, stores no email/message, and distinguishes saved/unknown from sent');
  session=null;calls=0;call=async()=>{calls++;throw Error('must not call');};assert.equal((await api.requestSupportMail(input)).success,false);assert.equal(calls,0);
  console.log('PASS: signed-out staff and account confirmations fail before invocation');
