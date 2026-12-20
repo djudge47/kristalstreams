@@ -64,7 +64,7 @@ try{
  for(const mode of ['unlinked','failure','hidden']){
   reset();globalThis.__portalAccount=owner;globalThis.fetch=async()=>mode==='failure'?Response.json({error:'internal database details'},{status:503}):mode==='hidden'?Response.json({}, {status:404}):Response.json({...snapshot,services:[],payments:[],nextCursor:null});
   render(Customer,{accountId:owner});await drain();tree=render(Customer,{accountId:owner});markup=html(tree);
-  if(mode==='unlinked'){assert.ok(markup.includes('has not been linked'));assert.ok(markup.includes('does not mean your service is inactive'));}
+  if(mode==='unlinked'){assert.ok(markup.includes('has not been linked'));assert.ok(markup.includes('does not mean your existing service is inactive or your payment is missing'));}
   if(mode==='failure'){assert.ok(markup.includes('do not pay again'));assert.ok(!markup.includes('internal database'));assert.ok(!markup.includes('$95.00'));}
   if(mode==='hidden')assert.equal(tree,null);
  }
