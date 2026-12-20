@@ -1,4 +1,4 @@
-import {useEffect,useState} from 'react';
+import {useEffect,useState,useCallback} from 'react';
 import {Link} from 'react-router-dom';
 import {supabase} from '../lib/supabase';
 import {apkPath} from '../lib/device-install-guides';
@@ -7,14 +7,14 @@ type TrialStatus={state:string;attemptId?:string;expiresAt?:string;email?:string
 export default function TrialPilot(){
  const [probe,setProbe]=useState<TrialStatus|null>(null);
  const [signedIn,setSignedIn]=useState<boolean|null>(null),[result,setResult]=useState<TrialStatus|null>(null),[busy,setBusy]=useState(false),[login,setLogin]=useState<TrialStatus['login']>(),[show,setShow]=useState(false),[error,setError]=useState('');
- const run=async(action:string,attemptId?:string):Promise<TrialStatus>=>{
+ const run=useCallback(async(action:string,attemptId?:string):Promise<TrialStatus>=>{
   const {data}=await supabase.auth.getSession();if(!data.session){setSignedIn(false);return {state:'sign_in_required'};}
   setSignedIn(true);
   const response=await fetch('/api/ks-trial-pilot',{method:'POST',cache:'no-store',headers:{Authorization:'Bearer '+data.session.access_token,'Content-Type':'application/json'},body:JSON.stringify({action,...(attemptId?{attemptId}:{})})});
   const p=await response.json().catch(()=>({state:'unavailable'}));if(response.status===401)setSignedIn(false);return p;
- };
- const refresh=async()=>{setBusy(true);setError('');try{setResult(await run('status'));}catch{setError('Could not check the trial. Please try checking again.');}finally{setBusy(false);}};
- useEffect(()=>{void refresh();const {data:{subscription}}=supabase.auth.onAuthStateChange((event)=>{if(event==='SIGNED_OUT'){setSignedIn(false);setResult(null);setLogin(undefined);setShow(false);}});return()=>subscription.unsubscribe();},[]);
+ },[]);
+ const refresh=useCallback(async()=>{setBusy(true);setError('');try{setResult(await run('status'));}catch{setError('Could not check the trial. Please try checking again.');}finally{setBusy(false);}},[run]);
+ useEffect(()=>{void refresh();const {data:{subscription}}=supabase.auth.onAuthStateChange((event)=>{if(event==='SIGNED_OUT'){setSignedIn(false);setResult(null);setLogin(undefined);setShow(false);}});return()=>subscription.unsubscribe();},[refresh]);
  const act=async(action:string)=>{if(busy)return;setBusy(true);setError('');try{const p=await run(action,['start','readiness'].includes(action)?undefined:result?.attemptId);if(action==='readiness'){setProbe(p);}else if(action==='credentials'){setLogin(p.state==='credentials_ready'?p.login:undefined);if(!p.login)setError('Streaming credentials are unavailable.');}else if(action==='notify'){setResult(r=>r?{...r,email:p.email}:r);}else setResult(p);}catch{setError('The outcome could not be checked. Use Check status before attempting anything else.');}finally{setBusy(false);}};
  return <main className="min-h-screen bg-black py-24 px-4 text-white"><section className="mx-auto max-w-xl rounded-2xl border border-zinc-800 bg-zinc-950 p-6 sm:p-10">
  <h1 className="text-3xl font-bold text-amber-300">Kristal Streams trial</h1><p className="mt-3 text-zinc-300">Private 36-hour activation test · One streaming connection · No payment.</p>

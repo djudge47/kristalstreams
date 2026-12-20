@@ -17,7 +17,6 @@ const PaymentSuccess: React.FC = () => {
 
   useEffect(() => {
     const controller = new AbortController();
-    let redirect: number | undefined;
     const confirm = async () => {
       setStatus('checking');
       setTitle('Verifying payment');
@@ -26,15 +25,12 @@ const PaymentSuccess: React.FC = () => {
         if(sessionId&&!/^cs_test_[A-Za-z0-9]+$/.test(sessionId))throw new Error('Invalid sandbox payment reference. Do not pay again.');
         const payload=await callRecoveryCheckout(sessionId?{action:'verify',sessionId}:{action:'verify'});
         if(controller.signal.aborted)return;
-        if(payload.test_mode!==true||payload.payment_recorded!==true||payload.provider_activated!==false||payload.activated!==false||!/^cs_test_[A-Za-z0-9]+$/.test(payload.receipt_reference||'')||(sessionId&&payload.receipt_reference!==sessionId))throw new Error('Payment verification needs review. Do not pay again.');
+        if(payload.test_mode!==true||payload.payment_recorded!==true||payload.provider_activated!==false||payload.activated!==false||!payload.receipt_reference||!/^cs_test_[A-Za-z0-9]+$/.test(payload.receipt_reference)||(sessionId&&payload.receipt_reference!==sessionId))throw new Error('Payment verification needs review. Do not pay again.');
         const view=paymentConfirmationView(payload,payload.receipt_reference);
-        try{completeCheckoutAttempt(window.sessionStorage,payload.receipt_reference);}catch{}
+        try{completeCheckoutAttempt(window.sessionStorage,payload.receipt_reference);}catch{/* Storage may be unavailable; the verified receipt is still displayed. */}
         setStatus(view.kind);
         setTitle(view.title);
         setMessage(view.message);
-        if (view.kind === 'pending' && payload.test_mode === false && payload.activated === true) {
-          redirect = window.setTimeout(() => navigate('/dashboard?payment=success', { replace: true }), 1200);
-        }
       } catch (error) {
         if (controller.signal.aborted) return;
         setStatus('error');
@@ -43,8 +39,8 @@ const PaymentSuccess: React.FC = () => {
       }
     };
     void confirm();
-    return () => { controller.abort(); if (redirect !== undefined) window.clearTimeout(redirect); };
-  }, [navigate, sessionId, attempt]);
+    return () => { controller.abort(); };
+  }, [sessionId, attempt]);
 
   return (
     <div className="min-h-screen bg-dark-300 px-4 py-24 text-white">

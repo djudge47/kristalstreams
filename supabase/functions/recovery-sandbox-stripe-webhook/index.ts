@@ -1,5 +1,12 @@
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import {createClient} from 'npm:@supabase/supabase-js@2.49.4';
+// Structural types for the validated database and Stripe response fields.
+type CheckoutRequest={user_id:string;request_id:string;customer_email:string;return_origin:string;kind:string;tier:string;connections:number;duration_days:number;amount_cents:number;currency:string;livemode:boolean;binding_version:number;created_epoch:number;expires_epoch:number;checkout_session_id:string|null;bound_at:string};
+type CheckoutSession={id:string;livemode:boolean;mode:string;client_reference_id:string;customer_email:string;currency:string;amount_total:number;amount_subtotal:number;expires_at:number;metadata:Record<string,string>;payment_intent:string;payment_status:string;status:string;url:string};
+type PurchaseIntent={checkout_session_id:string;user_id:string;kind:string;new_service_attested:boolean;source:string;captured_at:string};
+type PaymentCharge={object:string;id:string;livemode:boolean;payment_intent:string;currency:string;amount:number;amount_captured:number;captured:boolean;paid:boolean;status:string;amount_refunded:number;refunded:boolean;disputed:boolean};
+type PaymentIntent={latest_charge?:PaymentCharge|null;livemode:boolean;id:string;status:string;amount:number;amount_received:number;currency:string};
+
 import Stripe from 'npm:stripe@22.6.0';
 // Published Kristal Streams customer prices, in USD cents for the full term.
 // Provider credits are deliberately not part of this catalog.
@@ -27,10 +34,10 @@ function readNewServiceScope(raw:unknown):NewScope|null{
  }catch{return null;}
 }
 const NEW_SCOPE=readNewServiceScope(Deno.env.get('KS_SANDBOX_NEW_SERVICE_SCOPE'));
-const newRequest=(r:any,uid:string)=>!!NEW_SCOPE&&r?.request_id===NEW_SCOPE.requestId&&r.user_id===uid&&uid===NEW_SCOPE.userId
+const newRequest=(r:CheckoutRequest,uid:string)=>!!NEW_SCOPE&&r?.request_id===NEW_SCOPE.requestId&&r.user_id===uid&&uid===NEW_SCOPE.userId
  &&r.customer_email===NEW_SCOPE.email&&r.return_origin===NEW_SCOPE.origin&&r.kind==='new_service'
  &&r.tier==='bronze'&&r.connections===1&&r.created_epoch>=NEW_SCOPE.startEpoch&&r.created_epoch<NEW_SCOPE.createUntil;
-function settledNewCharge(pi:any,s:any,r:any){
+function settledNewCharge(pi:PaymentIntent,s:CheckoutSession,r:CheckoutRequest){
  const c=pi?.latest_charge;
  return pi?.livemode===false&&pi.id===s.payment_intent&&pi.status==='succeeded'&&pi.amount===r.amount_cents
   &&pi.amount_received===r.amount_cents&&pi.currency==='usd'&&c?.object==='charge'&&/^ch_[A-Za-z0-9]+$/.test(c.id||'')
@@ -56,23 +63,23 @@ async function stripe(path:string,body?:URLSearchParams,requestId=REQUEST,expand
  if(!response.ok)throw Error('stripe_request_failed');
  const result=await response.json();if(result?.livemode!==false)throw Error('test_mode_required');return result;
 }
-function validRow(r:any,uid:string){
+function validRow(r:CheckoutRequest,uid:string){
  const o=order(r?.tier,r?.connections);
  return !!o&&r.user_id===uid&&((r.customer_email===EMAIL&&r.kind==='requires_review'&&((r.request_id===REQUEST&&r.return_origin===ORIGIN)||(r.request_id===OLD_REQUEST&&r.return_origin===OLD_ORIGIN&&o.tier==='bronze'&&o.connections===1)))||newRequest(r,uid))&&r.livemode===false&&r.binding_version===1&&r.tier===o.tier&&r.duration_days===o.days&&r.amount_cents===o.cents&&r.currency==='usd'&&Number.isSafeInteger(r.created_epoch)&&r.expires_epoch===r.created_epoch+3600&&(r.checkout_session_id===null||sessionId(r.checkout_session_id));
 }
-function validSession(s:any,r:any,uid:string){
+function validSession(s:CheckoutSession,r:CheckoutRequest,uid:string){
  const o=order(r.tier,r.connections),m=s?.metadata;
  return !!o&&validRow(r,uid)&&sessionId(s?.id)&&s.livemode===false&&s.mode==='payment'&&s.client_reference_id===uid&&s.customer_email===r.customer_email&&s.currency==='usd'&&s.amount_total===o.cents&&s.amount_subtotal===o.cents&&s.expires_at===r.expires_epoch&&m?.user_id===uid&&m.plan===o.tier&&m.interval===o.interval&&m.price===String(o.cents/100)&&m.connections===String(o.connections)&&m.duration_days===String(o.days)&&m.checkout_binding_version==='1'&&m.checkout_request_id===r.request_id&&m.purchase_kind===r.kind;
 }
-function validIntent(i:any,r:any){
+function validIntent(i:PurchaseIntent,r:CheckoutRequest){
  return i?.checkout_session_id===r.checkout_session_id&&i.user_id===r.user_id&&i.kind===r.kind&&i.new_service_attested===(r.kind==='new_service')&&i.source==='authenticated_checkout'&&Number.isFinite(Date.parse(r.bound_at))&&Date.parse(i.captured_at)===Date.parse(r.bound_at);
 }
-async function routeVerifiedSandbox(admin:any,s:any,r:any,uid:string){
+async function routeVerifiedSandbox(admin:ReturnType<typeof createClient>,s:CheckoutSession,r:CheckoutRequest,uid:string){
  const {data:route,error:routeError}=await admin.rpc('ks_route_sandbox_receipt',{p_session:s.id,p_owner:uid,p_intent:s.payment_intent});
  if(routeError||route?.ok!==true||route.reference!==s.id||route.account_id!==uid||route.test_mode!==true||route.request_kind!==r.kind||!(r.kind==='requires_review'?route.destination==='manual_review'&&['review_requested','receipt_requires_review'].includes(route.reason):((route.destination==='new_service_review'&&route.reason==='new_service_requested')||(route.destination==='manual_review'&&['existing_service','owner_unconfirmed','receipt_requires_review'].includes(route.reason))))||typeof route.replayed!=='boolean'||typeof route.routed_at!=='string'||!Number.isFinite(Date.parse(route.routed_at)))throw Error('route_needs_review');
  return {review_destination:route.destination,review_reason:route.reason,route_replayed:route.replayed};
 }
-async function verifyAndRecord(admin:any,r:any,uid:string){
+async function verifyAndRecord(admin:ReturnType<typeof createClient>,r:CheckoutRequest,uid:string){
  if(!validRow(r,uid)||!sessionId(r.checkout_session_id))throw Error('binding_unverified');
  const {data:i,error}=await admin.from('ks_setup_purchase_intents').select('checkout_session_id,user_id,kind,new_service_attested,source,captured_at').eq('checkout_session_id',r.checkout_session_id).eq('user_id',uid).maybeSingle();
  if(error||!validIntent(i,r))throw Error('intent_unverified');
@@ -107,7 +114,7 @@ Deno.serve(async req=>{
  }catch{return reply(400,{error:'Invalid webhook signature or body.'});}
  if(event.livemode!==false)return reply(400,{error:'Live events not accepted.'});
  if(!['checkout.session.completed','checkout.session.async_payment_succeeded'].includes(event.type))return reply(200,{received:true,recorded:false});
- const hint=event.data?.object as any;
+ const hint=event.data?.object as CheckoutSession;
  if(![REQUEST,OLD_REQUEST,...(NEW_SCOPE?[NEW_SCOPE.requestId]:[])].includes(hint?.metadata?.checkout_request_id))return reply(200,{received:true,recorded:false});
  if(!sessionId(hint.id)||hint.livemode!==false)return reply(400,{error:'Invalid sandbox event.'});
  if(hint.payment_status!=='paid')return reply(200,{received:true,recorded:false});

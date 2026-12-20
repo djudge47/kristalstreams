@@ -9,11 +9,11 @@ export default function LiveFulfillment(){
  const run=async(operation:string,args:Record<string,unknown>)=>{if(!liveAdminFulfillmentEnabled||flight.current)return;const c=new AbortController();flight.current=c;const deadline=window.setTimeout(()=>c.abort(),65000);setBusy(true);setMessage('');
  try{if(operation==='execute'){const a=token.current;token.current=null;setApproved(false);if(!a||Date.parse(a.expiresAt)<=Date.now())throw Error('Approval expired. Inspect again.');args={...args,approvalToken:a.approvalToken};}
  const v=await operatorRequest({enabled:liveAdminFulfillmentEnabled,operation,args,auth:supabase.auth,signal:c.signal});if(flight.current!==c||c.signal.aborted)return;
- if(operation==='reserve'){setAttempt(v.attemptId);setMessage('Reservation recorded. Inspect before approving.');}
- else if(operation==='inspect'){setReview(v);setConfirmation('');setMessage('Verify the customer has no existing XUI account before approving.');}
- else if(operation==='approve'){token.current=v;setApproved(true);setMessage('Approval expires in two minutes. Account creation has not started.');}
- else if(operation==='execute'){clear();setMessage(v.state==='credentials_ready'?'Service setup confirmed. Send confirmation separately.':'Reconciliation or completion review required. Do not create another account.');}
- else setMessage('Notification status: '+v.status);
+ if(operation==='reserve'){setAttempt((v as {attemptId:string}).attemptId);setMessage('Reservation recorded. Inspect before approving.');}
+ else if(operation==='inspect'){setReview(v as Review);setConfirmation('');setMessage('Verify the customer has no existing XUI account before approving.');}
+ else if(operation==='approve'){token.current=v as {approvalToken:string;expiresAt:string};setApproved(true);setMessage('Approval expires in two minutes. Account creation has not started.');}
+ else if(operation==='execute'){clear();setMessage((v as {state:string}).state==='credentials_ready'?'Service setup confirmed. Send confirmation separately.':'Reconciliation or completion review required. Do not create another account.');}
+ else setMessage('Notification status: '+ (v as {status:string}).status);
  }catch(e){if(flight.current===c){clear();setMessage(e instanceof Error?e.message:'Operation needs review.');}}finally{window.clearTimeout(deadline);if(flight.current===c){flight.current=null;setBusy(false);}}};
  const disabled=!liveAdminFulfillmentEnabled||busy;
  const field='mt-1 w-full rounded-lg border border-gray-700 bg-gray-950 p-3 text-white';
