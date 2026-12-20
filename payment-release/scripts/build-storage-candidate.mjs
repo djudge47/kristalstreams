@@ -26,6 +26,7 @@ if(process.env.VERCEL_ENV==='production'&&process.env.KS_PUBLIC_TRIAL_RUNTIME_EN
 const {originalLoginRecoveryEnabled}=await import('../../_server/ks-admin-original-login-recovery.js');
 if(originalLoginRecoveryEnabled(process.env))process.env.VITE_KS_CRM_ORIGINAL_LOGIN_RECOVERY='1';else delete process.env.VITE_KS_CRM_ORIGINAL_LOGIN_RECOVERY;
 if(JSON.parse(await readFile('package.json','utf8')).dependencies?.pg!=='8.16.3')throw Error('Permanent PostgreSQL dependency missing');
+if(process.env.VERCEL_ENV==='production'&&process.env.KS_CRM_MANUAL_ADJUSTMENT_ENABLED==='true')process.env.VITE_KS_CRM_MANUAL_ADJUSTMENT='1';else delete process.env.VITE_KS_CRM_MANUAL_ADJUSTMENT;
 const phase=pilotReleasePhase(process.env);
 const approvedPaidChoicePolicy=JSON.parse(await readFile(new URL('../config/ks-paid-choice-approved-bouquets.json',import.meta.url),'utf8'));
 const choiceMode=paidChoiceBuildMode(process.env,phase,approvedPaidChoicePolicy);
