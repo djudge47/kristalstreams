@@ -14,11 +14,9 @@ export default defineConfig({
     async writeBundle() {
       // Public assets and Rollup assets must not compete for the same APK path.
       // Copy the already verified installer after the bundle is written, then
-      // independently verify the exact distributed bytes in closeBundle.
+      // independently verify the exact distributed bytes after the copy.
       await mkdir(new URL('./dist/downloads/', import.meta.url), { recursive: true });
       await copyFile(new URL('./public/downloads/KristalStreams.apk', import.meta.url), new URL('./dist/downloads/KristalStreams.apk', import.meta.url));
-    },
-    async closeBundle() {
       const built = await readFile(new URL('./dist/downloads/KristalStreams.apk', import.meta.url));
       if (built.length !== 160058490 || createHash('sha256').update(built).digest('hex') !== 'bf361aee36acb870bcbc255a75cc241333c794ac0a14845b0e04187a962287a8') throw Error('Approved APK distribution verification failed');
       console.log('PASS: exact approved website APK 20261205 verified in dist');
