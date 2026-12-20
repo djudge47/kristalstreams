@@ -26,7 +26,7 @@ export default function ManualCrmAdjustment({customer,onClose,onSaved}:{customer
     const next:Values={package_name:form.package_name.trim(),connections_allowed:Number(form.connections_allowed),expiration_at:asDate('expiration_at'),account_status:form.account_status,monthly_price:form.monthly_price.trim()===''?null:Number(form.monthly_price),renewal_at:asDate('renewal_at')};
     if(!next.package_name||next.package_name.length>160||!Number.isInteger(next.connections_allowed)||next.connections_allowed<1||next.connections_allowed>32||
        !['active','expired','suspended'].includes(next.account_status)||next.monthly_price!==null&&(!Number.isFinite(next.monthly_price)||next.monthly_price<0||next.monthly_price>10000||Math.abs(next.monthly_price*100-Math.round(next.monthly_price*100))>1e-7)||
-       reason.trim().length<10||reason.trim().length>400||/[\x00-\x1f\x7f]/.test(reason.trim()))throw Error('Enter valid values and a reason (10–400 characters).');
+       reason.trim().length<10||reason.trim().length>400||Array.from(reason.trim()).some(ch=>ch.charCodeAt(0)<32||ch.charCodeAt(0)===127))throw Error('Enter valid values and a reason (10–400 characters).');
     if((next.expiration_at!==expected.expiration_at||next.account_status!==expected.account_status)&&
       ((next.account_status==='active'&&(!next.expiration_at||Date.parse(next.expiration_at)<=Date.now()))||(next.account_status==='expired'&&(!next.expiration_at||Date.parse(next.expiration_at)>Date.now()))))throw Error('The selected service status must agree with the saved expiration.');
     if(JSON.stringify(next)===JSON.stringify(expected))throw Error('No changes to review.');
@@ -58,7 +58,7 @@ export default function ManualCrmAdjustment({customer,onClose,onSaved}:{customer
  </div>
  <p className="mt-2 text-xs text-gray-400">Dates use your device time zone: {Intl.DateTimeFormat().resolvedOptions().timeZone}. Review includes the exact UTC timestamp. Monthly CRM rate is not a payment or full-term price.</p>
  {billingProtected&&<p className="mt-2 text-sm text-amber-300">Trial/personal plan and billing values are protected.</p>}
- <label className="mt-4 block text-sm text-gray-300">Reason for adjustment (required)<textarea className={className} rows={3} maxLength={400} value={reason} disabled={saving||!!review} onChange={e=>{setReason(e.target.value);setReview(null);}}/></label>
+ <label className="mt-4 block text-sm text-gray-300">Reason for adjustment (required; do not enter credentials)<textarea className={className} rows={3} maxLength={400} value={reason} disabled={saving||!!review} onChange={e=>{setReason(e.target.value);setReview(null);}}/></label>
  {review&&<div className="mt-4 rounded-xl border border-gray-700 p-3"><h3 className="font-semibold">Review changed values</h3>{(Object.keys(labels) as (keyof Values)[]).filter(k=>expected[k]!==review[k]).map(k=><div key={k} className="border-b border-gray-800 py-2 text-sm"><p className="text-gray-400">{labels[k]}</p><p className="break-words">Before: {display(k,expected[k])}</p><p className="break-words text-cyan-200">After: {display(k,review[k])}</p></div>)}</div>}
  {error&&<p role="alert" className="mt-3 text-sm text-red-300">{error}</p>}
  <div className="mt-5 flex flex-wrap justify-end gap-2"><button type="button" disabled={saving} onClick={onClose} className="rounded-xl border border-gray-700 px-4 py-2">Cancel</button>
