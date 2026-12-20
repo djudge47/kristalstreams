@@ -6,7 +6,7 @@ import Layout from './components/Layout';
 import NotFound from './pages/NotFound';
 import {checkoutReviewEnabled,checkoutUiEnabled,pilotCheckoutUiEnabled,paymentStatusUiEnabled} from './lib/liveCheckoutFlags';
 
-function lazyRetry(importFn: () => Promise<{ default: ComponentType }>) {
+function lazyRetry<Props extends object>(importFn: () => Promise<{ default: ComponentType<Props> }>) {
   return lazy(async () => {
     try {
       const module = await importFn();

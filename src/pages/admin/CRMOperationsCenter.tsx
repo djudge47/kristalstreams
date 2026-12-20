@@ -446,7 +446,7 @@ const CRMOperationsCenter: React.FC = () => {
 
       <section className="grid grid-cols-2 gap-3 md:grid-cols-4 2xl:grid-cols-8">
         {metricCards.map(([name, value, Icon, color]) => (
-          <button key={name} disabled={name === 'Online now'} title={name === 'Online now' ? 'Live activity unavailable' : undefined} onClick={() => {
+          <button key={name} onClick={() => {
             setPage(1);
             document.getElementById('crm-customer-list')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
             if (name === 'Active service') setFilter('active');

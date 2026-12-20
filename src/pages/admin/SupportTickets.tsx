@@ -315,7 +315,7 @@ const SupportTickets: React.FC = () => {
             </div>
 
             <div className="space-y-5">
-              {selectedTicket.user_id && ['Existing service renewal request','Trial upgrade request'].includes(selectedTicket.subject) && <section className="mb-4 rounded-xl border border-amber-500/30 bg-gray-900/70 p-4" aria-label="Renewal or conversion review">
+              {selectedTicket.user_id && ['Existing service renewal request','Trial upgrade request'].includes(selectedTicket.subject || '') && <section className="mb-4 rounded-xl border border-amber-500/30 bg-gray-900/70 p-4" aria-label="Renewal or conversion review">
                 <h3 className="font-semibold text-amber-200">Existing service plan request — no payment</h3>
                 <p className="mt-2 text-sm leading-6 text-gray-300">Verify the requesting website account owns the matching CRM service. The ticket text is an unverified request, not a price agreement or payment. Recheck the current catalog, live provider eligibility, credentials and bouquet-preservation rules. Do not take payment, create a replacement line, or change service until the relevant procedure is verified and approved.</p>
                 <Link to="/admin/crm" className="mt-3 inline-flex min-h-11 items-center rounded-lg border border-amber-500/40 px-4 font-semibold text-amber-200">Open customer CRM</Link>

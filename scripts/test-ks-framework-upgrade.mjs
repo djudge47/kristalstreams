@@ -6,8 +6,8 @@ import { spawnSync } from 'node:child_process';
 
 const require = createRequire(import.meta.url);
 const lock = JSON.parse(await readFile('package-lock.json', 'utf8'));
-assert.equal(require('react-router-dom/package.json').version, '7.18.4');
-assert.equal(require('react-router/package.json').version, '7.18.4');
+assert.equal(require('react-router-dom/package.json').version, '7.18.8');
+assert.equal(require('react-router/package.json').version, '7.18.8');
 assert.equal(require('postcss-selector-parser/package.json').version, '6.1.5');
 assert.equal(lock.packages['node_modules/postcss-selector-parser'].integrity,
   'sha512-TEHFzb5KRDKaOgJ4TYE+0jyJtFbjLvkdVOu0fZ2b6MTWzoqZd4Le+61aEppWkvTlYePgOX4ATL1wsAIPMLTw6Q==');
