@@ -118,7 +118,7 @@ try {
   ]) {
     const Component = (await compile(entry, {
       react: hookSource,
-      'react-router-dom': 'export const useParams=()=>({slug:"fictional-unknown"}); export const Link=()=>null;',
+      'react-router-dom': 'export const useParams=()=>({slug:"fictional-unknown"}); export const Link=()=>null; export const Navigate=()=>null;',
       '../../lib/supabase': 'throw Error("Public help must not read connected data");',
     })).default;
     resetHooks();

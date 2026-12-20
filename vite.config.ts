@@ -1,16 +1,22 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
-import { readFile } from 'node:fs/promises';
+import { readFile, copyFile, mkdir } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 
 export default defineConfig({
   plugins: [react(), {
     name: 'approved-android-installer-recovery',
     apply: 'build',
-    async generateBundle() {
+    async buildStart() {
       const apk = await readFile(new URL('./public/downloads/KristalStreams.apk', import.meta.url)); if (apk.length !== 160058490 || createHash('sha256').update(apk).digest('hex') !== 'bf361aee36acb870bcbc255a75cc241333c794ac0a14845b0e04187a962287a8') throw Error('Approved APK source verification failed');
-      this.emitFile({ type: 'asset', fileName: 'downloads/KristalStreams.apk', source: apk });
+    },
+    async writeBundle() {
+      // Public assets and Rollup assets must not compete for the same APK path.
+      // Copy the already verified installer after the bundle is written, then
+      // independently verify the exact distributed bytes in closeBundle.
+      await mkdir(new URL('./dist/downloads/', import.meta.url), { recursive: true });
+      await copyFile(new URL('./public/downloads/KristalStreams.apk', import.meta.url), new URL('./dist/downloads/KristalStreams.apk', import.meta.url));
     },
     async closeBundle() {
       const built = await readFile(new URL('./dist/downloads/KristalStreams.apk', import.meta.url));
