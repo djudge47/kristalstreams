@@ -20,7 +20,7 @@ export default function ContentDetail() {
           <header className="min-w-0 sm:col-start-2 sm:row-start-1">
             <p className="mb-3 text-sm font-semibold uppercase tracking-wide text-red-300">Catalog Preview</p>
             <h1 id="catalog-title" className="mb-3 text-3xl font-bold text-white sm:text-5xl">{content.title}</h1>
-            <p className="text-gray-200">{content.category} · {content.releaseYear} · {content.type === 'tv' ? 'Series' : content.type === 'sports' ? 'Sports' : content.type === 'live' ? 'Live TV' : 'Movie'}</p>
+            <p className="text-gray-200">{content.category} · {content.releaseYear} · {content.type === 'special' ? 'Award Show' : content.type === 'tv' ? 'Series' : content.type === 'sports' ? 'Sports' : content.type === 'live' ? 'Live TV' : 'Movie'}</p>
             {content.featuredLabel && <p className="mt-2 text-sm text-gray-300">{content.featuredLabel}</p>}
           </header>
           <figure className="mx-auto w-full max-w-[16rem] self-start sm:col-start-1 sm:row-span-2 sm:row-start-1">
@@ -33,7 +33,7 @@ export default function ContentDetail() {
               {content.sourceUrl && <a href={content.sourceUrl} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-sm text-primary underline">Official title information</a>}
             </section>
             <section aria-labelledby="title-preview-cast" className="border-t border-gray-700 pt-5">
-              <h2 id="title-preview-cast" className="mb-2 text-xl font-semibold text-white">Principal cast</h2>
+              <h2 id="title-preview-cast" className="mb-2 text-xl font-semibold text-white">{content.type === 'special' ? 'Host' : 'Principal cast'}</h2>
               <ul className="flex flex-wrap gap-x-5 gap-y-2 text-gray-200">
                 {content.cast.map(name => <li key={name} className="text-sm leading-6">{name}</li>)}
               </ul>

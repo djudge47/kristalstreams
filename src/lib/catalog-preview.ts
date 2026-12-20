@@ -1,7 +1,7 @@
 // Curated example title information, not a provider catalog or availability check.
 export interface CatalogPreviewItem {
   id: number; title: string; image: string; category: string; releaseYear: number;
-  type: 'movie' | 'tv' | 'sports' | 'live'; description: string;
+  type: 'movie' | 'tv' | 'sports' | 'live' | 'special'; description: string;
   heroImage?: string; heroTitleImage?: string; posterWidth?: number; posterHeight?: number; featuredLabel?: string; sourceUrl?: string; brightness?: number; saturation?: number;
   cast: readonly string[];
 }
@@ -286,9 +286,42 @@ export const catalogPreviewItems: readonly CatalogPreviewItem[] = [
   }
 ];
 
+
+/** Standalone award-show posters. Do not add these to the hero or rotating poster list. */
+export const awardCatalogPreviewItems: readonly CatalogPreviewItem[] = [
+  {
+    id: 610,
+    title: "83rd Golden Globe Awards (2026)",
+    image: "/featured/awards/83rd-golden-globe-awards-2026.webp",
+    posterWidth: 1024,
+    posterHeight: 1536,
+    category: "Awards Ceremony",
+    releaseYear: 2026,
+    type: "special",
+    featuredLabel: "2026 ceremony",
+    description: "An annual celebration honoring outstanding achievements in film and television, hosted by Nikki Glaser on January 11, 2026.",
+    cast: ["Nikki Glaser"],
+    sourceUrl: "https://goldenglobes.com/articles/the-83rd-annual-golden-globes-to-air-sunday-january-11-2026-on-cbs-hosted-by-nikki-glaser/"
+  },
+  {
+    id: 611,
+    title: "32nd Annual Actor Awards (2026)",
+    image: "/featured/awards/32nd-actor-awards-2026.webp",
+    posterWidth: 1024,
+    posterHeight: 1536,
+    category: "Awards Ceremony",
+    releaseYear: 2026,
+    type: "special",
+    featuredLabel: "Presented by SAG-AFTRA",
+    description: "The annual SAG-AFTRA ceremony honoring outstanding film and television acting performances, hosted by Kristen Bell on March 1, 2026.",
+    cast: ["Kristen Bell"],
+    sourceUrl: "https://www.actorawards.org/media/news/releases/32nd-annual-actor-awards-presented-sag-aftra-reveals-official-trailer-and-key"
+  }
+];
+
 export function findCatalogPreview(type: string | undefined, id: string | undefined) {
   if (!id || !/^[1-9]\d*$/.test(id)) return undefined;
   const number = Number(id);
   if (!Number.isSafeInteger(number)) return undefined;
-  return [...catalogPreviewItems, ...previousCatalogPreviewItems].find(item => item.id === number && item.type === type);
+  return [...catalogPreviewItems, ...awardCatalogPreviewItems, ...previousCatalogPreviewItems].find(item => item.id === number && item.type === type);
 }
