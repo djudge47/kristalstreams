@@ -32,10 +32,15 @@ assert.equal(child.status, 0, child.stderr);
 assert.deepEqual(JSON.parse(child.stdout), { bytes: 400000, nodes: 200000 });
 console.log('PASS: actual parser completes the 400 KB flat-selector security regression within 15 seconds and preserves escaped/nested selectors.');
 
-// Baseline: reviewed Subscription ownership/mobile repair, October 24, 2026.
-// Eight unused legacy subscription rules removed; every shared rule unchanged.
-// An intentional future styling change must replace this baseline after review.
-const expected = 'c4d0cdb8af063ddae829b2f656eee490d594122774f6c94a5971b60136eab241';
+// Historical October 24 baseline: c4d0cdb8af063ddae829b2f656eee490d594122774f6c94a5971b60136eab241.
+// December 20 candidate: inherits the deployed awards-poster source and adds
+// the manual CRM adjustment dialog. Shared CSS, Tailwind and PostCSS source
+// files are unchanged versus the deployed base af18235b. The generated
+// utilities reflect the intervening UI releases and the candidate dialog.
+// This is a fixed candidate checksum from the successful CI build; retain
+// exact verification, and require the separate responsive browser regressions
+// before release. Do not overwrite this value automatically on failure.
+const expected = '7c2f97a839b0e5ac64c2409b06737bf5234657607f173c7955c9b49969c48169';
 const files = (await readdir('dist/assets')).filter(name => name.endsWith('.css'));
 assert.equal(files.length, 1, 'Review changes to CSS splitting before accepting a new baseline');
 const css = await readFile(`dist/assets/${files[0]}`);
