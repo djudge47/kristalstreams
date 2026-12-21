@@ -119,7 +119,7 @@ try {
   await drain(); tree = renderLayout(Layout);
   const navigation = nodes(tree).find(node => node.props.id === 'admin-navigation');
   const links = nodes(navigation).filter(node => node.props.to);
-  assert.deepEqual(new Set(links.map(node => node.props.to)), new Set(['/admin', '/admin/crm', '/admin/tickets']));
+  assert.deepEqual(new Set(links.map(node => node.props.to)), new Set(['/admin', '/admin/crm', '/admin/crm/programming', '/admin/tickets']));
   assert.equal(links.find(node => node.props.to === '/admin/crm').props['aria-current'], undefined);
   window.innerWidth = 375; links.find(node => node.props.to === '/admin').props.onClick(); tree = renderLayout(Layout);
   assert.ok(nodes(tree).some(node => node.props['aria-label'] === 'Expand admin navigation'));

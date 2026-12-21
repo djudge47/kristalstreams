@@ -12,6 +12,7 @@ const ADMIN_EMAIL = 'djudge47@gmail.com';
 const navItems = [
   { path: '/admin', label: 'Dashboard', icon: LayoutDashboard, exact: true },
   { path: '/admin/crm', label: 'Customer Workspace', icon: Users, exact: true },
+  { path: '/admin/crm/programming', label: 'Programming Manager', icon: Users, exact: true },
   { path: '/admin/tickets', label: 'Support Tickets', icon: TicketCheck },
 ];
 
@@ -185,3 +186,4 @@ const AdminLayout: React.FC = () => {
 };
 
 export default AdminLayout;
+
