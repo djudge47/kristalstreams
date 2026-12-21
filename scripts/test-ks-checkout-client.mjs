@@ -33,11 +33,33 @@ async function fixture({enabled=true,live=true,key,session=true}={}){
     }}]});
   const path=join(directory,`client-${++serial}.mjs`);await writeFile(path,result.outputFiles[0].text);
   const api=await import(pathToFileURL(path).href);
-  return{calls,store,state,run:kind=>api.createCheckoutSession('gold',150,'6 months',3,kind,live&&kind==='renewal'?target:undefined),rawRun:(kind,id)=>api.createCheckoutSession('gold',150,'6 months',3,kind,id)};
+  return{api,calls,store,state,run:kind=>api.createCheckoutSession('gold',150,'6 months',3,kind,live&&kind==='renewal'?target:undefined),rawRun:(kind,id)=>api.createCheckoutSession('gold',150,'6 months',3,kind,id)};
 }
 const check=async(label,fn)=>{await fn();count++;console.log(`PASS: ${label}`);};
 try{
   console.error=()=>{};
+  const recovery = await fixture();
+  if (recovery.api.checkoutIntentEnabled === false && recovery.api.checkoutIntentLive === false) {
+    // The recovery release deliberately disables the public checkout transport.
+    // Require the guard to reject every purchase purpose without an Auth/HTTP request,
+    // navigation or a new attempt. The active-client scenarios below remain intact
+    // for a build that reinstates the checkout implementation.
+    for (const options of [{}, {live:false}, {enabled:false}, {session:false}, {key:'invalid'}]) {
+      const f = await fixture(options);
+      assert.equal(f.api.checkoutIntentEnabled, false);
+      assert.equal(f.api.checkoutIntentLive, false);
+      for (const purpose of [undefined, 'new_service', 'renewal', 'additional_service']) {
+        await assert.rejects(() => f.run(purpose), /Online payments are temporarily unavailable/);
+      }
+      assert.equal(f.calls.length, 0);
+      assert.equal(f.store.length, 0);
+      assert.equal(window.location.href, 'https://example.invalid/checkout');
+      assert.equal(await f.api.restoreSessionAfterStripe(), false);
+      await assert.rejects(() => f.api.callRecoveryCheckout({action:'create_checkout'}), /If you already paid, do not pay again/);
+      assert.equal(f.calls.length, 0);
+    }
+    console.log('PASS: recovery checkout rejects all purposes and modes without creating a request or redirect; restoration is unavailable; active client scenarios remain dormant until checkout is reinstated.');
+  } else {
   await check('actual live client sends its selected purpose and reuses the saved request/reference',async()=>{
     const f=await fixture();await f.run('renewal');await f.run('renewal');
     assert.equal(f.calls.length,2);assert.equal(f.calls[0].purchaseKind,'renewal');assert.equal(f.calls[0].renewalCustomerId,target);assert.equal(f.calls[0].connections,3);
@@ -81,6 +103,7 @@ try{
     await assert.rejects(()=>f.run('renewal'),/earlier renewal checkout/);assert.equal(f.calls.length,0);assert.ok(f.store.getItem(legacy));
   });
   console.log(`${count} actual checkout-client checks passed with intercepted Auth/HTTP and fictional keys. No external requests.`);
+  }
 }finally{
   console.error=original.log;
   for(const [name,value] of [['window',original.window],['fetch',original.fetch],['__ksCheckoutClient',original.fixture]]){
@@ -88,3 +111,4 @@ try{
   }
   await rm(directory,{recursive:true,force:true});
 }
+
