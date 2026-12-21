@@ -42,7 +42,7 @@ export default function DashboardWorkspace({ accountId }: { accountId: string })
   return <>
     <header className="mb-6 flex flex-wrap items-center justify-between gap-4"><h1 className="text-2xl font-bold text-white sm:text-3xl">Dashboard</h1><Link to="/client/support/new" className="inline-flex min-h-12 items-center rounded-xl bg-primary px-4 font-semibold text-white">New Support Ticket</Link></header>
     {isAdmin && <AdminShortcuts />}
-    <CustomerCrmService key={`crm-${accountId}`} accountId={accountId} onServiceStateChange={setServiceState} />
+    <CustomerCrmService key={`crm-${accountId}`} accountId={accountId} view="summary" onServiceStateChange={setServiceState} />
     <CustomerSetupStatus key={accountId} accountId={accountId} serviceStatus={serviceStatus} />
     {liveCredentialDashboardEnabled&&<LiveLoginDiscovery key={'live-login-'+accountId} accountId={accountId}/>}
     <StreamingLoginHandoff key={`streaming-login-${accountId}`} accountId={accountId} />

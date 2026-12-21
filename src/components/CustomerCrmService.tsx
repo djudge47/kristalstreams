@@ -10,11 +10,12 @@ import {existingLinkAvailable} from '../lib/existingCustomerLinkFlags';
 import {RENEW_SERVICE_PATH,UPGRADE_TRIAL_PATH} from '../../_shared/ks-service-order-request.js';
 
 const date=(value:string|null)=>value?new Date(value).toLocaleString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'}):'Not recorded';
+const receivedDate=(value:string)=>new Date(value).toLocaleDateString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',year:'numeric'});
 const money=(cents:number)=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(cents/100);
 
 export type CustomerServiceState={accountId:string;status:'loading'|'linked'|'unlinked'|'unavailable'|'hidden'|'signed_out'};
 
-export default function CustomerCrmService({accountId,onServiceStateChange,view='service'}:{accountId:string;onServiceStateChange?:(state:CustomerServiceState)=>void;view?:'service'|'connections'}) {
+export default function CustomerCrmService({accountId,onServiceStateChange,view='service'}:{accountId:string;onServiceStateChange?:(state:CustomerServiceState)=>void;view?:'service'|'connections'|'summary'}) {
   const [snapshot,setSnapshot]=useState<CustomerCrmSnapshot|null>(null);
   const [paymentPages,setPaymentPages]=useState<Array<PaymentCursor|null>>([null]);
   const [loading,setLoading]=useState(true),[error,setError]=useState(''),[hidden,setHidden]=useState(false),[signedOut,setSignedOut]=useState(false);
@@ -55,7 +56,7 @@ export default function CustomerCrmService({accountId,onServiceStateChange,view=
   const serviceStatus:CustomerServiceState['status']=signedOut?'signed_out':hidden?'hidden':snapshot?.accountId===accountId
     ?snapshot.services.length?'linked':'unlinked':error?'unavailable':'loading';
   useEffect(()=>{onServiceStateChange?.({accountId,status:serviceStatus});},[accountId,serviceStatus,onServiceStateChange]);
-  const connectionsOnly=view==='connections';
+  const connectionsOnly=view==='connections',summaryOnly=view==='summary',showPayments=view==='service';
   if(hidden)return connectionsOnly?<section className="rounded-xl border border-gray-700 p-4 text-sm text-gray-300">Your saved connection allowance is unavailable here. Contact support to check your streaming service.</section>:null;
   return <section aria-labelledby={connectionsOnly?"crm-connections-heading":"crm-service-heading"} className="mb-8 rounded-2xl border border-cyan-400/20 bg-dark-100 p-5 sm:p-7">
     <div className="flex flex-wrap items-center justify-between gap-3"><h2 id={connectionsOnly?"crm-connections-heading":"crm-service-heading"} className="text-2xl font-bold text-white">{connectionsOnly?"Your connection allowance":"Your streaming service"}</h2>
@@ -69,22 +70,27 @@ export default function CustomerCrmService({accountId,onServiceStateChange,view=
         <div className="mt-5 space-y-5">{snapshot.services.map(service=><article key={service.customerId} className="rounded-xl border border-gray-700 bg-dark-200 p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="min-w-0 break-words text-lg font-semibold text-white">{service.name||service.username}</h3><span className="rounded-full bg-cyan-500/10 px-3 py-1 text-sm text-cyan-200">{savedServiceLabel(service)}</span></div>
           <dl className="mt-5 grid gap-4 text-sm sm:grid-cols-3"><div><dt className="text-gray-400">Package</dt><dd className="mt-1 break-words text-white">{service.packageName||'Contact support'}</dd></div><div><dt className="text-gray-400">Connections allowed</dt><dd className="mt-1 text-white">{service.connections}</dd></div><div><dt className="text-gray-400">Saved service expiration</dt><dd className="mt-1 text-white">{date(service.expiresAt)}</dd></div></dl>
+          {!connectionsOnly&&<p className="mt-4 text-sm text-gray-300">Streaming username: <strong className="break-words text-white">{service.username}</strong></p>}
           <p className="mt-4 text-xs text-gray-500">Service record updated {date(service.updatedAt)}.</p>
           {!connectionsOnly&&<>
           <div className="mt-4 flex flex-wrap items-center gap-2"><Link to={/^trial\b/i.test(service.packageName?.trim()||'')?UPGRADE_TRIAL_PATH:RENEW_SERVICE_PATH} className="inline-flex min-h-11 items-center rounded-xl border border-amber-400/40 px-4 text-sm font-semibold text-amber-300">{/^trial\b/i.test(service.packageName?.trim()||'')?'Request trial upgrade':'Request service renewal'}</Link><span className="text-xs text-gray-400">Keep your current login · Support review before payment</span></div>
+          {summaryOnly&&<Link to="/client/subscription" className="mt-4 inline-flex min-h-11 items-center text-sm text-primary underline">View payment history</Link>}
+          {showPayments&&<>
           <h4 className="mt-6 border-t border-gray-700 pt-5 font-semibold text-white">Payment history</h4>
+          {error&&<p className="mt-2 text-sm text-gray-400">The previous payment page remains displayed; the latest request was not verified. Refresh service details to check again.</p>}
           {service.legacyPaid&&<p className="mt-2 text-sm text-cyan-200">Your earlier service term was confirmed as paid under old pricing. Only recorded amounts and received dates are listed below.</p>}
           <div className="mt-3 space-y-3">{snapshot.payments.filter(p=>p.customerId===service.customerId).map(payment=><div key={payment.id} className="rounded-xl border border-gray-700 p-4">
-            <div className="flex flex-wrap justify-between gap-2"><p className="font-semibold text-emerald-300">{money(payment.amountCents)} · {payment.source==='website_checkout'?'Website checkout':paymentMethodLabel(payment.method||'')}</p><p className="text-sm text-gray-300">{payment.source==='website_checkout'?'Payment recorded':'Received'} {date(payment.paidAt)}</p></div>
+            <div className="flex flex-wrap justify-between gap-2"><p className="font-semibold text-emerald-300">{money(payment.amountCents)} · {payment.source==='website_checkout'?'Website checkout':paymentMethodLabel(payment.method||'')}</p><p className="text-sm text-gray-300">{payment.source==='website_checkout'?'Payment recorded':'Received'} {payment.source!=='website_checkout'&&payment.method?.startsWith('manual_historical_')?receivedDate(payment.paidAt):date(payment.paidAt)}</p></div>
             {payment.months!==null&&<p className="mt-2 text-sm text-gray-300">Requested package: {payment.months} months · {payment.connections} connection{payment.connections===1?'':'s'}</p>}
             {payment.source==='website_checkout'?<div className="mt-2 text-xs leading-5 text-gray-300"><p>Renewal completed {date(payment.renewalCompletedAt||null)}.</p><p>Expiry recorded for this renewal: {date(payment.renewalExpiresAt||null)}.</p><p className="mt-1 text-gray-400">Your current saved service details are shown above and may include later changes.</p></div>:<p className="mt-2 text-xs text-gray-400">Payment recorded. This receipt alone does not confirm a service extension.</p>}
             <details className="mt-2 text-xs text-gray-500"><summary className="cursor-pointer">Payment reference for support</summary><p className="mt-2 break-all">{payment.id}</p></details>
           </div>)}</div>
           {!snapshot.payments.some(p=>p.customerId===service.customerId)&&<p className="mt-3 text-sm text-gray-400">No payment amounts are listed on this page. Older records may be available below. Contact support if you need a receipt.</p>}
           </>}
+          </>}
         </article>)}</div>
-        {!connectionsOnly&&paymentPages.length>1&&<button type="button" disabled={loading} onClick={()=>void load(paymentPages[paymentPages.length-2]??null,'previous')} className="mr-3 mt-5 min-h-11 rounded-xl border border-gray-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Newer payments</button>}
-        {!connectionsOnly&&snapshot.nextCursor&&<button type="button" disabled={loading} onClick={()=>void load(snapshot.nextCursor,'next')} className="mt-5 min-h-11 rounded-xl border border-gray-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Load older payments</button>}
+        {showPayments&&paymentPages.length>1&&<button type="button" disabled={loading} onClick={()=>void load(paymentPages[paymentPages.length-2]??null,'previous')} className="mr-3 mt-5 min-h-11 rounded-xl border border-gray-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Newer payments</button>}
+        {showPayments&&snapshot.nextCursor&&<button type="button" disabled={loading} onClick={()=>void load(snapshot.nextCursor,'next')} className="mt-5 min-h-11 rounded-xl border border-gray-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Load older payments</button>}
         <p className="mt-4 text-xs text-gray-500">Records checked {date(snapshot.checkedAt)}.</p>
       </>}
       {!connectionsOnly&&snapshot.services.length>0&&<div className="mt-5 flex flex-wrap items-center gap-4"><Link to="/client/support/new" className="inline-flex min-h-11 items-center rounded-xl bg-primary px-5 py-2 font-semibold text-white">Get account help</Link>{existingLinkAvailable&&<Link to={`${EXISTING_CUSTOMER_CONNECT_PATH}?additional=1`} className="inline-flex min-h-11 items-center text-sm text-primary underline">Connect another subscription</Link>}</div>}

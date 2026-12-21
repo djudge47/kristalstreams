@@ -69,6 +69,18 @@ try{
   if(mode==='hidden')assert.equal(tree,null);
  }
  console.log('PASS: missing links and read failures are distinct from unpaid/inactive service; unavailable rollout stays hidden');
+ const historical={...payment,id:id(98),amountCents:7500,method:'manual_historical_cash',paidAt:'2026-08-03T04:00:00Z',months:null,connections:null};
+ reset();globalThis.__portalAccount=owner;globalThis.fetch=async()=>Response.json({...snapshot,payments:[historical],nextCursor:null});
+ render(Customer,{accountId:owner});await drain();markup=html(render(Customer,{accountId:owner}));
+ assert.ok(markup.includes('$75.00 · Cash'));assert.ok(markup.includes('Received Aug 3, 2026'));assert.ok(!markup.includes('12:00 AM EDT'));assert.ok(!markup.includes('Requested package:'));assert.ok(markup.includes('This receipt alone does not confirm a service extension'));assert.ok(markup.includes(service.username));
+ reset();globalThis.fetch=async()=>Response.json(snapshot);
+ render(Customer,{accountId:owner,view:'summary'});await drain();tree=render(Customer,{accountId:owner,view:'summary'});markup=html(tree);
+ assert.ok(markup.includes(service.username));assert.ok(markup.includes('Saved service expiration'));assert.ok(markup.includes('href="/client/subscription"'));assert.ok(markup.includes('View payment history'));assert.ok(!markup.includes('$95.00'));assert.equal(button(tree,'Load older payments'),undefined);
+ reset();globalThis.fetch=async()=>Response.json(snapshot);render(Customer,{accountId:owner});await drain();tree=render(Customer,{accountId:owner});
+ globalThis.fetch=async()=>Response.json({}, {status:503});button(tree,'Load older payments').props.onClick();await drain();markup=html(render(Customer,{accountId:owner}));
+ assert.ok(markup.includes('previous payment page remains displayed'));assert.ok(markup.includes('$95.00'));assert.ok(markup.includes('do not pay again'));
+ console.log('PASS: historical received dates never imply an invented time or service extension; summary links to full history; failed pagination identifies the retained page');
+
  reset();globalThis.__portalAccount=id(3);let linked=false;const adminRequests=[];
  const review={customerId:customer,panelId:1001,username:service.username,customerName:service.name,userId:owner,email:'owner@example.invalid',emailConfirmedAt:'2026-01-01T00:00:00Z',linked:false};
  globalThis.fetch=async(url,options)=>{const body=JSON.parse(options.body);adminRequests.push(body);if(body.action==='link')linked=true;return Response.json({review:{...review,linked}});};
@@ -92,7 +104,7 @@ try{
  render(Subscription,{accountId:owner});await drain();tree=render(Subscription,{accountId:owner});assert.ok(!html(tree).includes(websiteExpiryLabel));
  const serviceNode=()=>nodes(tree).find(n=>typeof n.type==='function'&&n.type.name==='FixtureService');assert.ok(serviceNode());
  serviceNode().props.onServiceStateChange({accountId:owner,status:'linked'});tree=render(Subscription,{accountId:owner});markup=html(tree);
- assert.ok(markup.includes('Apr 22, 2027'));assert.ok(markup.includes('6 Months + 3 Connections'));assert.ok(!markup.includes(websiteExpiryLabel));assert.ok(!markup.includes('Bronze'));assert.ok(!markup.includes('Website Plan Access Period'));
+ assert.ok(markup.includes('Apr 22, 2027'));assert.ok(markup.indexOf('Your streaming service:')<markup.indexOf('Website payment history'));assert.ok(markup.includes('do not add the two lists together'));assert.ok(markup.includes('6 Months + 3 Connections'));assert.ok(!markup.includes(websiteExpiryLabel));assert.ok(!markup.includes('Bronze'));assert.ok(!markup.includes('Website Plan Access Period'));
  for(const status of ['loading','unavailable','signed_out']){serviceNode().props.onServiceStateChange({accountId:owner,status});tree=render(Subscription,{accountId:owner});assert.ok(!html(tree).includes(websiteExpiryLabel));}
  serviceNode().props.onServiceStateChange({accountId:other,status:'unlinked'});tree=render(Subscription,{accountId:owner});assert.ok(!html(tree).includes(websiteExpiryLabel));
  serviceNode().props.onServiceStateChange({accountId:owner,status:'unlinked'});tree=render(Subscription,{accountId:owner});markup=html(tree);
