@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { supabase } from '../../lib/supabase';
 
 type Values = { package_name: string | null; connections_allowed: number; expiration_at: string | null; account_status: string; monthly_price: number | null; renewal_at: string | null };
@@ -16,6 +16,7 @@ export default function ManualCrmAdjustment({customer,onClose,onSaved}:{customer
  const [reason,setReason]=useState('');
  const [review,setReview]=useState<Values|null>(null);
  const [saving,setSaving]=useState(false);
+ const inFlight=useRef(false);
  const [error,setError]=useState('');
  const billingProtected=customer.trial||['trial','personal'].includes(customer.payment_status||'')||customer.source==='roomba_preview_trial';
  const enabled=import.meta.env.VITE_KS_CRM_MANUAL_ADJUSTMENT==='1';
@@ -34,7 +35,7 @@ export default function ManualCrmAdjustment({customer,onClose,onSaved}:{customer
    }catch(e){setError(e instanceof Error?e.message:'Enter valid values.');}
  };
  const save=async()=>{
-   if(!review||saving||!enabled)return;setSaving(true);setError('');
+   if(!review||inFlight.current||!enabled)return;inFlight.current=true;setSaving(true);setError('');
    try{
     const {data}=await supabase.auth.getSession();if(!data.session?.access_token)throw Error('Please sign in again.');
     const res=await fetch('/api/ks-roomba-crm?view=manual-adjustment',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+data.session.access_token},body:JSON.stringify({customerId:customer.id,panelId:customer.external_id,expected,proposed:review,reason:reason.trim(),confirmed:true})});
@@ -42,7 +43,7 @@ export default function ManualCrmAdjustment({customer,onClose,onSaved}:{customer
     if(!res.ok||result.status!=='saved'||result.customerId!==customer.id)throw Error('Adjustment could not be verified. Close and refresh before retrying.');
     onSaved();
    }catch(e){setError(e instanceof Error?e.message:'Save outcome unknown. Refresh the record.');setReview(null);}
-   finally{setSaving(false);}
+   finally{inFlight.current=false;setSaving(false);}
  };
  const input=(key:keyof Form,type='text',locked=false)=><label className="block text-sm text-gray-300">{labels[key]}<input className={className} type={type} step={type==='datetime-local'?'1':key==='monthly_price'?'0.01':undefined} value={form[key]} disabled={saving||!!review||locked} onChange={e=>change(key,e.target.value)}/></label>;
  return <div role="dialog" aria-modal="true" aria-label="Manual CRM adjustment" className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 sm:items-center sm:p-4">

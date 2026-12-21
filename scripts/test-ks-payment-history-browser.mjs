@@ -13,11 +13,12 @@ const website={id:'cs_live_BrowserHistory',customerId:customer,source:'website_c
 const payments=[website,...Array.from({length:52},(_,n)=>({id:`55555555-5555-4555-8555-${String(n+1).padStart(12,'0')}`,customerId:customer,method:'manual_paypal',amountCents:9500,months:12,connections:1,paidAt:new Date(Date.parse(website.paidAt)-(n+1)*60000).toISOString()}))];
 const result=await build({stdin:{contents:`import React from'react';import{createRoot}from'react-dom/client';import{MemoryRouter}from'react-router-dom';import Status from'status-component';
 createRoot(document.getElementById('root')).render(<MemoryRouter><main className="mx-auto max-w-5xl p-4"><Status accountId="${owner}"/><button id="switch" className="min-h-12 p-4" onClick={()=>{globalThis.__owner='${other}';globalThis.__listeners.forEach(f=>f('SIGNED_IN',{user:{id:'${other}'}}));}}>Switch fixture account</button></main></MemoryRouter>);`,resolveDir:process.cwd(),loader:'jsx'},
-  bundle:true,write:false,format:'iife',platform:'browser',jsx:'automatic',define:{'process.env.NODE_ENV':'"production"'},plugins:[{name:'offline-status',setup(b){
+  bundle:true,write:false,format:'iife',platform:'browser',jsx:'automatic',define:{'process.env.NODE_ENV':'"production"','import.meta.env':'{}'},plugins:[{name:'offline-status',setup(b){
     b.onResolve({filter:/^status-component$/},()=>({path:resolve('src/components/CustomerCrmService.tsx')}));
     b.onResolve({filter:/\/lib\/supabase$/},()=>({path:'auth',namespace:'fixture'}));
     b.onLoad({filter:/.*/,namespace:'fixture'},()=>({loader:'js',contents:`
       globalThis.__owner='${owner}'; globalThis.__listeners=[];
+      export const readRecoveryCrmService=(token,query,signal)=>fetch('/functions/v1/recovery-crm-service-read'+(query.size?'?'+query.toString():''),{headers:{Authorization:'Bearer '+token},signal});
       export const supabase={auth:{
         getSession:async()=>({data:{session:{access_token:'fictional',user:{id:globalThis.__owner}}}}),
         onAuthStateChange(f){
@@ -37,9 +38,9 @@ try{
     await context.route('**/*',route=>{
       const request=route.request(),url=new URL(request.url());if(url.origin!=='http://payment-history.invalid')return route.abort();
       if(url.pathname==='/')return route.fulfill({contentType:'text/html',body:html});
-      assert.equal(url.pathname,'/api/ks-customer-setup');assert.equal(request.method(),'GET');
+      assert.equal(url.pathname,'/functions/v1/recovery-crm-service-read');assert.equal(request.method(),'GET');assert.equal(request.headers().authorization,'Bearer fictional');
       if(mode==='failure')return route.fulfill({status:503,contentType:'application/json',body:'{"error":"The saved renewal could not be checked."}'});
-      assert.equal(url.searchParams.get('view'),'crm-service');
+      assert.ok([...url.searchParams.keys()].every(key=>['beforeId','beforeAt'].includes(key)));
       const before=url.searchParams.get('beforeId'),index=before?payments.findIndex(p=>p.id===before)+1:0;
       if(before)assert.ok(index>0);const items=payments.slice(index,index+20),last=items.at(-1);
       return route.fulfill({contentType:'application/json',body:JSON.stringify({accountId:owner,checkedAt:'2026-10-25T11:00:00Z',services:[service],payments:items,nextCursor:index+20<payments.length?{paidAt:last.paidAt,id:last.id}:null})});
@@ -68,3 +69,4 @@ try{
   }
   console.log(`${passed} actual merged payment-history browser journeys passed. All Auth/HTTP intercepted; no provider, email or payment requests.`);
 }finally{await browser.close();}
+

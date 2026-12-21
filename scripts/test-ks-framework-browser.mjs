@@ -16,6 +16,7 @@ const executablePath = process.env.KS_BROWSER_EXECUTABLE ?? await bundled?.execu
 assert.ok(executablePath, 'Supply an isolated Chromium executable');
 const directory = await mkdtemp(resolve(tmpdir(), 'ks-framework-browser-app-'));
 let server, browser;
+const fixtureOrigin = 'https://jvmaliylbifeboxavrox.supabase.co';
 let serviceMode = 'linked', profileMode = 'normal', dashboardTicketMode = 'normal';
 const id = n => `55555555-5555-4555-8555-${String(n).padStart(12, '0')}`;
 const rows = Array.from({ length: 12 }, (_, i) => ({
@@ -28,31 +29,22 @@ const rows = Array.from({ length: 12 }, (_, i) => ({
 }));
 const methods = [], profileWrites = [], replyWrites = [], ticketWrites = [], pageErrors = [], blocked = [];
 const recoveryExchanges = [], recoveryWrites = [];
-const resetRequests = [];
+const resetRequests = [], notificationRequests = [], trialStatusRequests = [];
 let releasePasswordUpdate;
 let releaseResetRequest;
-let profile = { id: id(100), full_name: 'Fictional account name', updated_at: '2026-10-24T08:00:00.123456+00:00' };
+const profile = { id: id(100), full_name: 'Fictional account name', updated_at: '2026-10-24T08:00:00.123456+00:00' };
 const websiteProfile = { id: id(100), subscription_tier: 'bronze', subscription_status: 'active', connections_allowed: 1, subscription_expires_at: '2026-11-12T22:45:08Z', updated_at: '2026-10-24T08:00:00Z' };
 const supportTickets = Array.from({ length: 12 }, (_, i) => ({ id: id(400 + i), user_id: id(100), subject: `Fictional support ${String(i + 1).padStart(2, '0')}`, description: 'Fictional support problem', category: 'Technical Issue', priority: 'normal', status: 'open', created_at: '2026-10-24T08:00:00Z' }));
 const supportReplies = Array.from({ length: 45 }, (_, i) => ({ id: id(645 - i), ticket_id: id(400), user_id: i % 2 ? id(200) : id(100), message: `Fictional conversation reply ${45 - i}`, is_staff: Boolean(i % 2), delivery_status: i % 2 ? 'sent' : 'not_requested', created_at: '2026-10-24T09:00:00Z' }));
 try {
-  // This build uses only fictional service configuration and copies no APK/assets.
+  // Exercise the actual restricted recovery client. External requests are fulfilled or aborted, never continued.
+  // Keep the separate account-profile unit suite for successful owner/revision-bound edits;
+  // this recovery build deliberately rejects that mutation at its transport guard.
   await build({ publicDir: false, logLevel: 'silent', define: {
-    'import.meta.env.VITE_SUPABASE_URL': JSON.stringify('https://fictional.supabase.co'),
-    'import.meta.env.VITE_SUPABASE_ANON_KEY': JSON.stringify('fictional-publishable-key'),
+    'import.meta.env.VITE_KS_CRM_MANUAL_ADJUSTMENT': JSON.stringify('0'),
   }, build: { outDir: directory, emptyOutDir: true } });
   server = createServer(async (req, res) => {
     if (req.method !== 'GET') { methods.push(req.method); res.writeHead(405); res.end(); return; }
-    if (req.url === '/api/ks-customer-setup?view=crm-service') {
-      methods.push(req.method);
-      assert.ok(req.headers.authorization?.startsWith('Bearer '));
-      res.writeHead(serviceMode === 'hidden' ? 404 : serviceMode === 'failure' ? 503 : 200, { 'Content-Type': 'application/json', 'Cache-Control': 'private, no-store' });
-      res.end(JSON.stringify(serviceMode === 'failure' ? { error: 'PRIVATE-FIXTURE-ERROR' } : {
-        accountId: id(100), checkedAt: '2026-10-22T12:00:00Z', payments: serviceMode === 'unlinked' ? [] : [{ id: id(300), customerId: id(1), amountCents: 9500, method: 'manual_paypal', paidAt: '2026-08-03T20:17:00Z', months: 6, connections: 3 }], nextCursor: null,
-        services: serviceMode === 'unlinked' ? [] : [{ customerId: id(1), username: 'user_1', name: 'Fictional Customer 01', packageName: '6 Months + 3 Connections', connections: 3, expiresAt: '2030-10-28T12:00:00Z', savedStatus: 'active', legacyPaid: false, updatedAt: '2026-10-22T12:00:00Z' }],
-      }));
-      return;
-    }
     if (req.url.startsWith('/api/')) { res.writeHead(503, { 'Content-Type': 'application/json' }); res.end('{"error":"Offline fixture: provider operations unavailable"}'); return; }
     let file = resolve(directory, '.' + new URL(req.url, 'http://fixture.invalid').pathname);
     if (!file.startsWith(directory + sep)) file = resolve(directory, 'index.html');
@@ -65,9 +57,9 @@ try {
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const origin = `http://127.0.0.1:${server.address().port}`;
-  browser = await chromium.launch({ executablePath, args: (bundled?.args ?? ['--no-sandbox', '--disable-dev-shm-usage']).filter(arg => !['--single-process', '--disable-web-security', '--allow-running-insecure-content'].includes(arg)), headless: true });
+  browser = await chromium.launch({ executablePath, args: [...(bundled?.args ?? ['--no-sandbox', '--disable-dev-shm-usage']).filter(arg => !['--single-process', '--disable-web-security', '--allow-running-insecure-content'].includes(arg)), '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1'], headless: true });
   async function contextFor(email, recovery = false, resetRequest = false) {
-    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
     const user = { id: id(100), email, email_confirmed_at: '2026-01-01T00:00:00Z', is_anonymous: false, app_metadata: {}, user_metadata: {}, aud: 'authenticated', role: 'authenticated', created_at: '2026-01-01T00:00:00Z' };
     await context.addInitScript(({ user, recovery }) => {
       if (location.protocol !== 'http:') return;
@@ -81,11 +73,38 @@ try {
     }, { user, recovery });
     await context.route('**/*', async route => {
       const request = route.request(), url = new URL(request.url());
-      if (url.origin === origin) return route.continue();
-      if (url.origin !== 'https://fictional.supabase.co') { blocked.push(url.origin); return route.abort(); }
+      if (url.origin === origin) {
+        if (request.method() === 'POST' && url.pathname === '/api/ks-trial-pilot') {
+          assert.equal(url.search, ''); assert.deepEqual(request.postDataJSON(), {action:'status'});
+          assert.ok(request.headers().authorization?.endsWith('.fictional-signature'));
+          trialStatusRequests.push(true); methods.push(request.method());
+          return route.fulfill({status:503,contentType:'application/json',body:'{"error":"Offline trial-status fixture"}'});
+        }
+        assert.equal(request.method(), 'GET', 'No other same-origin mutation is permitted');
+        return route.continue();
+      }
+      if (url.origin !== fixtureOrigin) { blocked.push(url.origin); return route.abort(); }
       const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, apikey, x-client-info, content-type, x-supabase-api-version', 'access-control-allow-methods': 'GET, HEAD, PATCH, POST, PUT, OPTIONS', 'content-type': 'application/json' };
       if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+      if (url.pathname === '/functions/v1/recovery-crm-service-read') {
+        methods.push(request.method());
+        assert.equal(request.method(), 'GET');
+        assert.ok(request.headers().authorization?.endsWith('.fictional-signature'));
+        return route.fulfill({status:serviceMode==='hidden'?404:serviceMode==='failure'?503:200,headers,body:JSON.stringify(serviceMode==='failure'?{error:'PRIVATE-FIXTURE-ERROR'}:{
+          accountId:id(100),checkedAt:'2026-10-22T12:00:00Z',payments:serviceMode==='unlinked'?[]:[{id:id(300),customerId:id(1),amountCents:9500,method:'manual_paypal',paidAt:'2026-08-03T20:17:00Z',months:6,connections:3}],nextCursor:null,
+          services:serviceMode==='unlinked'?[]:[{customerId:id(1),username:'user_1',name:'Fictional Customer 01',packageName:'6 Months + 3 Connections',connections:3,expiresAt:'2030-10-28T12:00:00Z',savedStatus:'active',legacyPaid:false,updatedAt:'2026-10-22T12:00:00Z'}]
+        })});
+      }
       methods.push(request.method());
+      if (url.pathname === '/functions/v1/recovery-support-notifications') {
+        assert.equal(request.method(), 'POST');
+        const payload = request.postDataJSON();
+        assert.deepEqual(payload, notificationRequests.length === 0
+          ? {kind:'customer_reply',source:id(999),revision:null}
+          : {kind:'new_ticket',source:id(1000),revision:null});
+        notificationRequests.push(payload); assert.ok(notificationRequests.length <= 2);
+        return route.fulfill({status:200,headers,body:JSON.stringify({state:'not_sent'})});
+      }
       if (url.pathname === '/auth/v1/recover') {
         assert.equal(resetRequest, true); assert.equal(request.method(), 'POST');
         assert.deepEqual([...url.searchParams.keys()], ['redirect_to']);
@@ -121,14 +140,9 @@ try {
           return route.fulfill({ status: profileMode === 'failure' ? 403 : 200, headers, body: JSON.stringify(profileMode === 'failure' ? { message: 'PRIVATE-PLAN-ERROR' } : profileMode === 'missing' ? [] : [websiteProfile]) });
         }
         assert.equal(url.searchParams.get('select'), 'id,full_name,updated_at');
-        if (request.method() === 'PATCH') {
-          assert.deepEqual([...url.searchParams.keys()].sort(), ['id', 'select', 'updated_at']);
-          const body = request.postDataJSON(); assert.deepEqual(Object.keys(body), ['full_name']);
-          assert.equal(body.full_name, 'Fictional revised name');
-          assert.equal(url.searchParams.get('updated_at'), 'eq.' + profile.updated_at);
-          assert.equal(request.headers().prefer, 'return=representation');
-          profileWrites.push(body); profile = { ...profile, ...body, updated_at: '2026-10-24T08:01:00.123456+00:00' };
-        } else { assert.equal(request.method(), 'GET'); assert.deepEqual([...url.searchParams.keys()].sort(), ['id', 'select']); }
+        if (request.method() === 'PATCH') profileWrites.push(request.postDataJSON());
+        assert.equal(request.method(), 'GET', 'The restricted recovery client must not dispatch profile edits');
+        assert.deepEqual([...url.searchParams.keys()].sort(), ['id', 'select']);
         if (request.method() === 'GET' && profileMode === 'missing') return route.fulfill({ status: 200, headers, body: '[]' });
         return route.fulfill({ status: 200, headers, body: JSON.stringify([profile]) });
       }
@@ -163,7 +177,7 @@ try {
         const body = request.headers().accept?.includes('object') ? data[0] ?? null : data;
         return route.fulfill({ status: 200, headers, body: JSON.stringify(body) });
       }
-      assert.equal(request.method(), 'GET', 'Only separately validated fictional writes are allowed');
+      assert.equal(request.method(), 'GET', 'Only separately validated fictional writes are allowed: ' + url.pathname);
       if (url.pathname === '/auth/v1/user') return route.fulfill({ status: 200, headers, body: JSON.stringify(user) });
       const table = url.pathname.split('/').at(-1);
       assert.ok(['iptv_customers', 'iptv_payments', 'iptv_customer_activity', 'iptv_reminder_queue'].includes(table), `Unexpected fixture read: ${table}`);
@@ -187,8 +201,21 @@ try {
   assert.equal(await page.locator('article').count(), 1);
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await page.getByRole('heading', { name: 'Edit IPTV Customer', exact: true }).waitFor();
-  assert.equal(await page.getByLabel('IPTV username', { exact: true }).inputValue(), 'user_6');
-  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  assert.equal(await page.getByText('user_6 · Panel ID 6', { exact: true }).count(), 1);
+  await page.getByRole('button', { name: 'Manual CRM adjustment', exact: true }).click();
+  const adjustment = page.getByRole('dialog', { name: 'Manual CRM adjustment' });
+  await adjustment.waitFor();
+  assert.equal(await adjustment.getByText('Panel ID 6', { exact: true }).count(), 1);
+  assert.equal(await adjustment.getByLabel('Package label', { exact: true }).inputValue(), '6 Months + 3 Connections');
+  await adjustment.getByLabel('Connection limit', { exact: true }).fill('2');
+  await adjustment.getByLabel('Reason for adjustment (required; do not enter credentials)', { exact: true }).fill('Fictional review with no live changes');
+  await adjustment.getByRole('button', { name: 'Review changes', exact: true }).click();
+  await adjustment.getByText('Review changed values', { exact: true }).waitFor();
+  assert.equal(await adjustment.getByText('Before: 3', { exact: true }).count(), 1);
+  assert.equal(await adjustment.getByText('After: 2', { exact: true }).count(), 1);
+  assert.equal(await adjustment.getByRole('button', { name: 'Confirm CRM correction', exact: true }).isDisabled(), true);
+  await adjustment.getByRole('button', { name: 'Cancel', exact: true }).click();
+  assert.equal(await adjustment.count(), 0);
   await page.goBack(); await list.waitFor();
   assert.ok((await page.getByRole('navigation', { name: 'Customer list pages' }).innerText()).includes('Page 2 of 3'));
   await page.getByLabel('Find a customer', { exact: true }).fill('user_12');
@@ -221,7 +248,7 @@ try {
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
   serviceMode = 'unlinked';
   await page.getByRole('button', { name: 'Refresh service details', exact: true }).click();
-  await page.getByText('Your streaming account has not been linked', { exact: false }).waitFor();
+  await page.getByText('Your streaming service has not been linked', { exact: false }).waitFor();
   assert.equal(await page.getByText('Connections allowed', { exact: true }).count(), 0);
   serviceMode = 'failure';
   await page.getByRole('button', { name: 'Refresh service details', exact: true }).click();
@@ -248,11 +275,10 @@ try {
   for (const label of ['Save name', 'Cancel']) { const box = await page.getByRole('button', { name: label, exact: true }).boundingBox(); assert.ok(box.height >= 48); }
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
   await page.getByRole('button', { name: 'Save name', exact: true }).click();
-  await page.getByText('Your name has been saved.', { exact: true }).waitFor();
-  await page.getByText('Fictional revised name', { exact: true }).waitFor();
-  assert.equal(profileWrites.length, 1);
+  await page.getByText('The name update could not be confirmed. Reload your profile before trying again.', { exact: true }).waitFor();
+  assert.equal(profileWrites.length, 0);
   await page.getByRole('button', { name: 'Reload profile', exact: true }).click();
-  await page.getByText('Fictional revised name', { exact: true }).waitFor();
+  await page.getByText('Fictional account name', { exact: true }).waitFor();
   await page.goto(origin + '/dashboard');
   await page.getByRole('heading', { name: 'Dashboard', exact: true }).waitFor();
   const recentTickets = page.getByRole('list', { name: 'Recent support tickets', exact: true });
@@ -268,7 +294,7 @@ try {
   assert.equal(await recentTickets.getByRole('listitem').count(), 5);
   assert.equal(await page.getByText('6 Months + 3 Connections', { exact: true }).count(), 1);
   profileMode = 'normal'; await page.getByRole('button', { name: 'Refresh account', exact: true }).click();
-  await page.getByText('Fictional revised name', { exact: true }).waitFor();
+  await page.getByText('Fictional account name', { exact: true }).waitFor();
   dashboardTicketMode = 'failure'; await page.getByRole('button', { name: 'Refresh tickets', exact: true }).click();
   await page.getByText('Your support summary could not be loaded.', { exact: false }).waitFor();
   assert.equal(await page.getByText('No support tickets yet.', { exact: true }).count(), 0);
@@ -410,9 +436,15 @@ try {
   assert.equal(await requestPage.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
   await requestContext.close();
   const beforeSignedOut = methods.length;
-  const signedOut = await browser.newContext({ viewport: { width: 320, height: 760 } });
+  const signedOut = await browser.newContext({ viewport: { width: 320, height: 760 }, serviceWorkers: 'block' });
   await signedOut.addInitScript(() => { if (location.protocol === 'http:') localStorage.setItem('installPromptDismissed9506', String(Date.now())); });
-  await signedOut.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
+  await signedOut.route('**/*', route => {
+    const request = route.request(), url = new URL(request.url());
+    if (url.origin === fixtureOrigin || (url.origin === origin && ['/api/ks-trial-pilot','/api/ks-customer-setup','/api/ks-roomba-crm','/api/ks-live-streaming-login'].includes(url.pathname))) {
+      methods.push(request.method()); return route.abort();
+    }
+    return url.origin === origin ? route.continue() : route.abort();
+  });
   const noSession = await signedOut.newPage(); noSession.on('pageerror', error => pageErrors.push(error.message));
   await noSession.goto(origin + '/client/devices');
   await noSession.getByRole('link', { name: 'Sign in to your website account', exact: true }).waitFor();
@@ -447,18 +479,19 @@ try {
   assert.equal(await noSession.getByLabel('Website account email', { exact: true }).inputValue(), '');
   assert.equal(methods.length, beforeSignedOut, 'Opening the public reset-request page makes no private/account/email request');
   await signedOut.close();
-  assert.deepEqual(pageErrors, []); assert.ok(methods.length > 0 && methods.filter(method => !['GET', 'HEAD'].includes(method)).length === 6 && profileWrites.length === 1 && replyWrites.length === 1 && ticketWrites.length === 1 && recoveryExchanges.length === 1 && recoveryWrites.length === 1 && resetRequests.length === 1 && methods.includes('PATCH') && methods.includes('POST') && methods.includes('PUT'));
-  console.log('PASS: real Chromium/production-code fixture preserves phone paging, selected/Edit identity, browser Back, Back link search state, 320px touch layout, six-panel desktop view and ordinary-user denial.');
+  assert.deepEqual(pageErrors, []); assert.ok(methods.length > 0 && methods.filter(method => !['GET', 'HEAD'].includes(method)).length === 8 && trialStatusRequests.length === 1 && notificationRequests.length === 2 && profileWrites.length === 0 && replyWrites.length === 1 && ticketWrites.length === 1 && recoveryExchanges.length === 1 && recoveryWrites.length === 1 && resetRequests.length === 1 && methods.includes('POST') && methods.includes('PUT'));
+  console.log('PASS: real Chromium/production-code fixture preserves phone paging, selected/Edit identity, review-only manual adjustment with confirmation disabled, browser Back, Back link search state, 320px touch layout, six-panel desktop view and ordinary-user denial.');
   console.log('PASS: customer Devices shows verified allowance without session controls/receipts, separates missing links and failed reads, recovers on refresh, and History discloses unavailable activity at 320px.');
-  console.log('PASS: customer Account at 320px supports Cancel, an owner/revision-bound name save, confirmed returned details and reload; signed-out users make no private profile request.');
+  console.log('PASS: customer Account at 320px supports Cancel, blocks profile writes in recovery mode, reports the unconfirmed outcome and verifies unchanged details on reload; signed-out users make no private profile request.');
   console.log('PASS: 320px Support uses five-ticket pages and one selected thread, pages twenty replies without mixing them, confirms one fictional reply and returns to the directory; signed-out Support makes no private request.');
   console.log('PASS: 320px verified new-ticket creation validates the exact fictional insert and return-to-list result; signed-out creation offers sign-in without a form or private requests.');
   console.log('PASS: Dashboard at 320px and desktop bounds recent tickets to five, counts all active tickets independently, isolates profile/count failures, refreshes safely and opens the exact owned thread; signed-out Dashboard makes no private request.');
   console.log('PASS: 320px Subscription retains linked service without a profile, labels unlinked website data separately, distinguishes missing/error, suppresses website fallback during service failure and recovers hidden checks by refreshing.');
   console.log('PASS: 320px recovery uses an actual SDK PKCE exchange before the lazy form mounts, clears/disables password inputs during one pinned update, verifies completion and denies normal/signed-out sessions and reload-based recovery without overflow.');
   console.log('PASS: 320px Login/reset-link recovery opens the dedicated request page, focuses 48px controls, retains a pending request across SPA navigation, clears the address, reports eligibility without delivery claims, and opens a blank draft only after settlement/cooldown without an automatic resend.');
-  console.log('Offline fictional Auth/data only; external network blocked; exactly six separately validated fictional writes (profile, reply, ticket, PKCE exchange, password update and recovery request), no real record/Auth write, provider, payment or email operation.');
+  console.log('Offline fictional Auth/data only; external network blocked; five validated fictional data/Auth writes (reply, ticket, PKCE exchange, password update and recovery request), two simulated notification attempts and one read-only trial-status POST, no real record/Auth write, provider, payment or email operation.');
 } finally {
   await browser?.close(); if (server) await new Promise(resolve => server.close(resolve));
   await rm(directory, { recursive: true, force: true });
 }
+
