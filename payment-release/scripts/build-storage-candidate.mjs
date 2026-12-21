@@ -2,6 +2,7 @@ import {spawnSync} from 'node:child_process';
 import {readFile} from 'node:fs/promises';
 import {pilotReleasePhase} from '../_server/ks-pilot-release-phase.js';
 import {paidChoiceDatabaseReady} from '../_server/ks-paid-choice-production-gates.js';
+import {observeProviderPreflightFetch} from './ks-provider-preflight-diagnostics.mjs';
 import {paidChoiceBuildMode,checkPaidChoiceBuildCatalog,applyPaidChoiceBuildFlags} from './ks-paid-choice-build-gate.mjs';
 if(process.env.VERCEL_ENV==='preview')process.env.VITE_KS_CHECKOUT_SCREEN_REVIEW='1';else delete process.env.VITE_KS_CHECKOUT_SCREEN_REVIEW;
 if(process.env.VERCEL_ENV==='preview'&&process.env.VERCEL_GIT_COMMIT_REF==='dev/ks-self-service-trial-candidate-20261216')process.env.VITE_KS_TRIAL_PREVIEW='1';else delete process.env.VITE_KS_TRIAL_PREVIEW;
@@ -55,12 +56,19 @@ if(process.env.VERCEL_ENV==='production'&&['locked','receipt','automatic'].inclu
  finally{await client.end().catch(()=>{});}
 }
 // Public catalog cutover: production credentials, no provider writes or test payments.
+// Only fixed stage labels are emitted; original admission rules remain unchanged.
+let catalogStage='module_load';
 if(process.env.VERCEL_ENV==='production'&&['receipt','automatic'].includes(phase))try{
  const {createHash}=await import('node:crypto');
  const {createLiveProviderReadAdapter}=await import('../_server/ks-live-provider-read.js');
  const {buildPaidPlanMapping,validateMappedPackage}=await import('../../_server/ks-roomba-plan-mapping.js');
  const {creditUnits}=await import('../../_server/ks-paid-approval.js');
- const snap=await createLiveProviderReadAdapter({env:{...process.env,KS_LIVE_PROVIDER_WRITE_ENABLED:'false'}}).snapshot();
+ const {fetch}=await import('undici');
+ catalogStage='provider_configuration';
+ const adapter=createLiveProviderReadAdapter({env:{...process.env,KS_LIVE_PROVIDER_WRITE_ENABLED:'false'},fetchImpl:observeProviderPreflightFetch(fetch)});
+ catalogStage='provider_snapshot';
+ const snap=await adapter.snapshot();
+ catalogStage='catalog_mapping';
  const mapping=buildPaidPlanMapping({schemaVersion:1,readOnly:true,checkedAt:new Date(snap.checkedAt).toISOString(),packages:snap.packages});
  const validatedPackages=[];
  const values=mapping.entries.map(entry=>{
@@ -68,14 +76,18 @@ if(process.env.VERCEL_ENV==='production'&&['receipt','automatic'].includes(phase
    validatedPackages.push(pkg);
    return [entry.tier,entry.connections,pkg.id,entry.provider.fingerprint,String(creditUnits(pkg.credits)),entry.customerPriceCents];
  }).sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:a[1]-b[1]);
+ catalogStage='credit_balance_validation';
  const balance=creditUnits(snap.account.credits);
+ catalogStage='reviewed_catalog_identity';
  const proof=createHash('sha256').update(JSON.stringify([String(snap.account.id),values])).digest('hex');
  if(values.length!==20||proof!=='ff99e7fe921e779daac5b83d1dc4eff27cfce2b51da716711dc48077dff35e04')throw Error('Catalog or reseller mismatch');
+ catalogStage='credit_reserve';
  const availablePlans=values.filter(p=>balance>=BigInt(p[4])+2000000n).length;
  if(!availablePlans)throw Error('No affordable plan preserves reserve');
+ catalogStage='paid_choice_catalog';
  if(choiceMode!=='legacy')choiceCatalogVerified=checkPaidChoiceBuildCatalog(process.env,validatedPackages);
  console.log('PASS: Fresh production provider identity and 20/20 exact reviewed catalog mappings; ' + availablePlans + '/20 currently affordable after two-credit reserve; no provider writes.');
-}catch{throw Error('Public catalog read-only cutover preflight failed; no provider write dispatched');}
+}catch{throw Error('Public catalog read-only cutover preflight failed at '+catalogStage+'; no provider write dispatched');}
 applyPaidChoiceBuildFlags(process.env,choiceMode,{databaseVerified:choiceDatabaseVerified,catalogVerified:choiceCatalogVerified,phase,approved:approvedPaidChoicePolicy});
 if(choiceMode!=='legacy')console.log('PASS: Paid-choice exact reviewed programming, restricted database activation and live package read; '+(choiceMode==='admission'?'new checkout interface approved for this build':'completion only, new checkout interface locked')+'; no provider writes.');
 // Fixture processes receive only execution essentials, never real credentials or activation switches.
