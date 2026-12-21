@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {pathToFileURL} from 'node:url';
+const {PGlite}=await import(pathToFileURL(process.env.KS_PGLITE_MODULE).href);
+const db=new PGlite();
+const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
+const customer=id(1),actor=id(2),trial=id(3),stripe=id(4),other=id(5);
+try{
+ await db.exec(`create role anon;create role authenticated;create role service_role;
+ create table public.iptv_customers(id uuid primary key,external_id bigint,trial boolean,payment_status text,source text,monthly_price numeric,renewal_at timestamptz);
+ create table public.iptv_payments(id uuid primary key,customer_id uuid,amount numeric,payment_method text,payment_status text,paid_at timestamptz,reference text,notes text);
+ create table public.iptv_customer_activity(id uuid primary key,customer_id uuid,activity_type text,title text,details text);
+ grant select,update on public.iptv_customers to service_role;
+ grant select,insert,update on public.iptv_payments to service_role;
+ grant select,insert on public.iptv_customer_activity to service_role;
+ insert into public.iptv_customers values ('${customer}',12,false,null,'manual',95,'2027-01-01T00:00:00Z'),('${trial}',13,true,'trial','manual',0,null),('${other}',14,false,null,'manual',95,null);
+ insert into public.iptv_payments values ('${stripe}','${customer}',95,'stripe','paid','2020-01-03T12:00Z','stripe-ref',null);`);
+ await db.exec(await readFile(new URL('./ks-crm-historical-payment-schema.sql',import.meta.url),'utf8'));
+ const first={amountCents:7500,paidDate:'2020-01-02',method:'cash'},second={...first,amountCents:8000,method:'zelle'};
+ const run=(op=10,proposed=first,payment=null,expected=null,c=customer,panel=12)=>db.query('select public.ks_crm_historical_payment($1::uuid,$2::bigint,$3::uuid,$4::uuid,$5::uuid,$6::jsonb,$7::jsonb,$8::text) as result',[c,panel,actor,id(op),payment,expected===null?null:JSON.stringify(expected),JSON.stringify(proposed),'Confirmed actual payment']);
+ await db.exec('set role authenticated');await assert.rejects(run());await db.exec('reset role;set role service_role');
+ await assert.rejects(run(11,first,null,null,trial,13));await assert.rejects(run(11,first,null,null,customer,99));
+ assert.equal((await run()).rows[0].result.paymentId,id(10));await run();
+ await assert.rejects(run(11));await assert.rejects(run(11,second,stripe,first));
+ await assert.rejects(run(11,second,id(10),first,other,14));
+ await assert.rejects(run(11,second,id(10),{...first,amountCents:7499}));
+ await run(12,second,id(10),first);await run(12,second,id(10),first);await run();
+ await assert.rejects(run(13,first,id(10),first));
+ await db.exec('reset role');
+ const p=(await db.query('select * from public.iptv_payments order by id')).rows;assert.equal(p.length,2);
+ assert.equal(p[0].reference,'stripe-ref');assert.equal(Number(p[0].amount),95);
+ assert.equal(Number(p[1].amount),80);assert.equal(p[1].payment_method,'manual_historical_zelle');assert.equal(p[1].payment_status,'paid');
+ const c=(await db.query('select * from public.iptv_customers where id=$1',[customer])).rows[0];assert.equal(Number(c.monthly_price),95);assert.equal(c.payment_status,null);assert.equal(new Date(c.renewal_at).toISOString(),'2027-01-01T00:00:00.000Z');
+ const audit=(await db.query('select details from public.iptv_customer_activity order by id')).rows.map(r=>JSON.parse(r.details));assert.equal(audit.length,2);assert.deepEqual(audit[1].expected,first);assert.deepEqual(audit[1].proposed,second);assert.equal(audit[1].actor,actor);
+ console.log('PASS: historical receipt creation, duplicate protection, replay, restricted corrections, original amount and audit, unchanged customer pricing/status/renewal and Stripe receipt.');
+}finally{await db.close();}

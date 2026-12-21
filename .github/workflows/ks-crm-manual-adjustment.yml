@@ -26,12 +26,16 @@ jobs:
           node-version: '24'
           package-manager-cache: false
       - run: node scripts/test-ks-crm-manual-adjustment.mjs
+      - run: node scripts/test-ks-crm-historical-payment.mjs
       - name: Verify isolated SQL adjustment, no connected database
         run: |
           npm install --prefix /tmp/ks-manual-crm-fixtures --no-save --ignore-scripts --no-audit --no-fund @electric-sql/pglite@0.5.10
           KS_PGLITE_MODULE=/tmp/ks-manual-crm-fixtures/node_modules/@electric-sql/pglite/dist/index.js node scripts/test-ks-crm-manual-adjustment-db.mjs
+          KS_PGLITE_MODULE=/tmp/ks-manual-crm-fixtures/node_modules/@electric-sql/pglite/dist/index.js node scripts/test-ks-crm-historical-payment-db.mjs
       - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: node scripts/test-ks-crm-historical-payment-ui.mjs
       - run: npm run typecheck
       - run: npm run lint -- --max-warnings 0
       - run: node scripts/test-ks-restored-crm-read-route.mjs
       - run: npm run build
+
