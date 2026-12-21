@@ -145,6 +145,7 @@ const adminPages = {
   Modules: lazyRetry(() => import('./pages/admin/AdminModules')),
   UnavailableModule: lazyRetry(() => import('./pages/admin/AdminModuleUnavailable')),
   CRM: lazyRetry(() => import('./pages/admin/CRMDashboard')),
+  ProgrammingManager: lazyRetry(() => import('./pages/admin/ProgrammingManager')),
 };
 
 const LoadingFallback = () => <div className="flex min-h-screen items-center justify-center bg-gray-900 text-gray-300">Loading...</div>;
@@ -280,6 +281,7 @@ function App() {
             <Route path="demo-reel" element={<A.DemoReelManager />} />
             <Route path="programs" element={<A.UnavailableModule />} />
             <Route path="crm" element={<A.CRM />} />
+            <Route path="crm/programming" element={<A.ProgrammingManager />} />
             <Route path="crm/customer/:customerId" element={<A.CRM />} />
             <Route path="crm/contacts" element={<A.UnavailableModule />} />
             <Route path="crm/companies" element={<A.UnavailableModule />} />
@@ -299,5 +301,6 @@ export default App;
 function PaymentUnavailable(){return <main className="min-h-screen bg-dark-300 px-6 py-16 text-white"><section className="mx-auto max-w-xl rounded-xl border border-gray-700 p-8"><h1 className="text-2xl font-bold">Online payments temporarily unavailable</h1><p className="mt-4 text-gray-300">Existing streaming subscriptions are unchanged. For a new subscription, renewal, or help with a previous payment, please contact support. Do not submit another payment if you already paid.</p><a className="mt-6 inline-block rounded-lg bg-primary px-5 py-3 font-semibold" href="/support">Contact support</a><a className="mt-4 block underline" href="/login">Sign in to your website account</a></section></main>;}
 
 function TrialAvailability(){return <div className="min-h-screen bg-dark-300 px-6 py-16 text-white"><section className="mx-auto max-w-2xl rounded-xl border border-gray-700 bg-dark-100 p-8"><h1 className="text-3xl font-bold">Free trial availability</h1><p className="mt-4 leading-relaxed text-gray-300">Automatic online trial activation is currently unavailable. Contact Kristal Streams support to confirm whether a trial is available for your device. No payment or account change is made on this page.</p><div className="mt-6 flex flex-wrap gap-3"><Link to="/support#contact-section" className="rounded-lg bg-primary px-5 py-3 font-semibold">Ask support about a trial</Link><Link to="/pricing" className="rounded-lg border border-gray-600 px-5 py-3 font-semibold">View plans</Link><Link to="/support/devices" className="rounded-lg border border-gray-600 px-5 py-3 font-semibold">Device setup guides</Link></div></section></div>;}
+
 
 

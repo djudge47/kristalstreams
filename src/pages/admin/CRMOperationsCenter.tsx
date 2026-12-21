@@ -421,6 +421,7 @@ const CRMOperationsCenter: React.FC = () => {
           <p className="mt-2 hidden max-w-3xl text-sm leading-6 text-gray-400 lg:block">Review customer records, edit contact and device details, and check current XUI service information.</p>
         </div>
         <div className="flex gap-2">
+          <Link to="/admin/crm/programming" className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl border border-gray-700 bg-gray-800 px-4 py-2.5 text-sm font-semibold text-gray-200 hover:bg-gray-700 sm:flex-none">Programming Manager</Link>
           <button onClick={() => void refresh()} className="inline-flex flex-1 items-center justify-center rounded-xl border border-gray-700 bg-gray-800 px-4 py-2.5 text-sm font-semibold text-gray-200 sm:flex-none"><RefreshCw className="mr-2 h-4 w-4" />Refresh</button>
         </div>
       </header>
@@ -523,4 +524,5 @@ const CRMOperationsCenter: React.FC = () => {
 };
 
 export default CRMOperationsCenter;
+
 
