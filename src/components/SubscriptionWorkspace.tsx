@@ -24,7 +24,6 @@ export default function SubscriptionWorkspace({ accountId }: { accountId: string
   const refresh = () => { generation.current += 1; setService(null); setRevision(generation.current); };
   return <div className="min-w-0 space-y-5">
     <header className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-2xl font-bold text-white sm:text-3xl">Subscription Details</h1><button type="button" onClick={refresh} className="min-h-12 rounded-xl border border-gray-600 px-4 text-sm font-semibold text-white">Refresh subscription</button></header>
-    <RecoveryPaymentHistory key={'payments:'+accountId+':'+revision} accountId={accountId}/>
     <CustomerCrmService key={`${accountId}:${revision}`} accountId={accountId} onServiceStateChange={serviceChanged} />
     {showWebsite && <section aria-label="Saved website plan" className="min-w-0 rounded-xl border border-gray-800 bg-dark-100 p-5 sm:p-8">
       <h2 className="text-xl font-semibold text-white">Saved website plan</h2>
@@ -36,6 +35,7 @@ export default function SubscriptionWorkspace({ accountId }: { accountId: string
         <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2"><div><dt className="text-gray-400">Website record updated</dt><dd className="mt-1 break-words text-white">{date(profile.value.updatedAt)}</dd></div><div><dt className="text-gray-400">Website access expires</dt><dd className="mt-1 break-words text-white">{date(profile.value.expiresAt)}</dd></div></dl>
       </>}
     </section>}
+    <RecoveryPaymentHistory key={'payments:'+accountId+':'+revision} accountId={accountId}/>
     {!service && <p role="status" className="text-sm text-gray-400">Checking this account’s streaming service before showing any website-plan fallback…</p>}
     <nav aria-label="Subscription help" className="flex flex-wrap gap-3"><Link to="/client/support/new" className="inline-flex min-h-12 items-center rounded-xl bg-primary px-4 font-semibold text-white">Get subscription help</Link><Link to="/pricing" className="inline-flex min-h-12 items-center rounded-xl border border-gray-600 px-4 text-sm font-semibold text-white">View current plans</Link></nav>
   </div>;
