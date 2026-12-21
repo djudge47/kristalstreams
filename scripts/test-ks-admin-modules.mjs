@@ -50,7 +50,7 @@ const nodes = element => !React.isValidElement(element) ? [] : [element, ...Reac
 const drain = async () => { for (let i = 0; i < 5; i++) await new Promise(resolve => setImmediate(resolve)); };
 function unmount() { for (const effect of hooks?.effects ?? []) effect?.cleanup?.(); }
 function fresh() { unmount(); hooks = { states: [], effects: [], pending: [], stateIndex: 0, effectIndex: 0 }; redirects = []; }
-function renderLayout(Component) { hooks.stateIndex = 0; hooks.effectIndex = 0; const tree = Component(); for (const effect of hooks.pending.splice(0)) effect(); return tree; }
+function renderLayout(Component) { hooks.stateIndex = 0; hooks.effectIndex = 0; const tree = Component({}); for (const effect of hooks.pending.splice(0)) effect(); return tree; }
 try {
   const { unavailableAdminModules: modules, unavailableAdminModule, adminShortcuts } = await compile('src/lib/admin-modules.ts');
   assert.equal(modules.length, 5); assert.equal(new Set(modules.map(module => module.path)).size, 5);
@@ -176,3 +176,4 @@ try {
   for (const [name, descriptor] of originals) { if (descriptor) Object.defineProperty(globalThis, name, descriptor); else delete globalThis[name]; }
   await rm(directory, { recursive: true, force: true });
 }
+

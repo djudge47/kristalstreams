@@ -24,7 +24,7 @@ set('__ksPasswordMain', { auth: {
 set('__ksPasswordOptions', []);
 set('__ksPasswordFetch', async (url, options) => {
   const parsed = new URL(url);
-  assert.equal(parsed.origin, 'https://fictional-auth.invalid');
+  assert.equal(parsed.origin, 'https://jvmaliylbifeboxavrox.supabase.co');
   const body = options.body ? JSON.parse(options.body) : null;
   calls.push({ path: parsed.pathname, search: parsed.search, method: options.method, body });
   const json = (value, status = 200) => Response.json(value, { status, headers: { 'X-Supabase-Api-Version': '2024-01-01' } });
@@ -154,3 +154,4 @@ try {
   delete globalThis.__ksPasswordAuthChange;
   await rm(directory, { recursive: true, force: true });
 }
+

@@ -49,7 +49,15 @@ try {
   const browse = renderToStaticMarkup(browseTree);
   const artworkManifest = JSON.parse(await readFile('public/featured/dec2026/artwork-sources.json', 'utf8')).filter(entry => entry.variant === 'image');
   const posterNodes = nodes(browseTree).filter(node => node.type === 'img');
-  assert.equal(posterNodes.length, 9);
+  assert.equal(posterNodes.length, 11);
+  const awardSection = nodes(browseTree).find(node => node.type === 'section' && node.props['aria-labelledby'] === 'award-posters-title');
+  assert.ok(awardSection);
+  const awardPosters = nodes(awardSection).filter(node => node.type === 'img');
+  assert.equal(awardPosters.length, 2);
+  assert.deepEqual(catalog.awardCatalogPreviewItems.map(item => [item.id, item.type, item.image]), [
+    [610, 'special', '/featured/awards/83rd-golden-globe-awards-2026.webp'],
+    [611, 'special', '/featured/awards/32nd-actor-awards-2026.webp']
+  ]);
   for (const item of catalog.catalogPreviewItems) {
     const poster = posterNodes.find(node => node.props.src === item.image);
     const artwork = artworkManifest.find(entry => entry.asset === item.image);
@@ -57,19 +65,32 @@ try {
     assert.deepEqual([poster.props.width, poster.props.height], artwork.dimensions, item.title);
     assert.ok(poster.props.width / poster.props.height > 0.66 && poster.props.width / poster.props.height < 0.68);
     assert.match(poster.props.className, /\bw-full\b/);
-    assert.match(poster.props.className, /\bh-auto\b/);
-    assert.doesNotMatch(poster.props.className, /object-cover|object-fill|h-full/);
+    assert.match(poster.props.className, /\bobject-contain\b/);
+    assert.doesNotMatch(poster.props.className, /object-cover|object-fill/);
   }
-  console.log('PASS: all nine poster frames use natural portrait dimensions and full-width, automatic-height rendering without crop or stretch');
+  for (const item of catalog.awardCatalogPreviewItems) {
+    const poster = awardPosters.find(node => node.props.src === item.image);
+    assert.ok(poster, item.title);
+    assert.equal(posterNodes.filter(node => node.props.src === item.image).length, 1);
+    const bytes = await readFile('public' + item.image);
+    assert.equal(bytes.toString('ascii', 0, 4), 'RIFF');
+    assert.equal(bytes.toString('ascii', 8, 16), 'WEBPVP8 ');
+    assert.equal(bytes.subarray(23, 26).toString('hex'), '9d012a');
+    assert.deepEqual([bytes.readUInt16LE(26) & 0x3fff, bytes.readUInt16LE(28) & 0x3fff], [1024, 1536]);
+    assert.deepEqual([poster.props.width, poster.props.height], [1024, 1536]);
+    assert.match(poster.props.className, /\bobject-contain\b/);
+    assert.doesNotMatch(poster.props.className, /object-cover|object-fill/);
+  }
+  console.log('PASS: nine carousel posters retain manifest dimensions; both approved awards appear exactly once in the separate Award Shows section; all use contain sizing');
   assert.equal(catalog.catalogPreviewItems.length, 9);
   assert.match(browse, /Catalog Preview/); assert.match(browse, /current availability/);
   const checkedLinks = [...hrefs(browse)];
   const titleLinks = hrefs(browse).filter(url => url.startsWith('/content/'));
-  assert.equal(titleLinks.length, catalog.catalogPreviewItems.length, 'Each title must render exactly one catalog link');
+  assert.equal(titleLinks.length, catalog.catalogPreviewItems.length + catalog.awardCatalogPreviewItems.length, 'Each title must render exactly one catalog link');
   const unique = new Set(titleLinks);
-  assert.equal(unique.size, 9);
+  assert.equal(unique.size, 11);
   for (const type of ['movie', 'live', 'tv']) assert.equal(catalog.catalogPreviewItems.filter(item => item.type === type).length, 3);
-  for (const item of catalog.catalogPreviewItems) {
+  for (const item of [...catalog.catalogPreviewItems, ...catalog.awardCatalogPreviewItems]) {
     const url = `/content/${item.type}/${item.id}`; assert.ok(unique.has(url));
     globalThis.__catalogTestParams = { type: item.type, id: String(item.id) };
     const tree = render(Detail, true), html = renderToStaticMarkup(tree);
@@ -77,8 +98,13 @@ try {
     assert.match(html, /Catalog Preview/); assert.match(html, /example title information/);
     assert.equal(nodes(tree).find(node => node.type === 'img').props.src, item.image);
     assert.ok(text(tree).includes(item.description));
-    assert.match(html, /Principal cast/);
-    assert.ok(item.cast.length >= 3);
+    if (item.type === 'special') {
+      assert.match(html, /Host/);
+      assert.equal(item.cast.length, 1);
+    } else {
+      assert.match(html, /Principal cast/);
+      assert.ok(item.cast.length >= 3);
+    }
     for (const name of item.cast) assert.ok(text(tree).includes(name), `Missing cast member: ${name}`);
 
     assert.ok(hrefs(html).includes('/support/getting-started'));
@@ -88,7 +114,7 @@ try {
     checkedLinks.push(...hrefs(html));
   }
   assert.doesNotMatch(JSON.stringify(catalog.catalogPreviewItems), /streamUrl|\.m3u8|test-streams/);
-  console.log('PASS: all nine shared catalog examples have keyboard-accessible detail links, clear viewing guidance and no title-associated sample stream');
+  console.log('PASS: all eleven shared catalog examples have keyboard-accessible detail links, clear viewing guidance and no title-associated sample stream');
   for (const params of [{ type: 'movie', id: '501junk' }, { type: 'tv', id: '501' }, { type: 'movie', id: '0501' }, { type: 'movie', id: '999' }, { type: 'movie', id: '9007199254740993' }, {}]) {
     globalThis.__catalogTestParams = params;
     const html = renderToStaticMarkup(render(Detail));
@@ -144,3 +170,4 @@ try {
   delete globalThis.__catalogTestParams;
   await rm(directory, { recursive: true, force: true });
 }
+

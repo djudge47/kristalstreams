@@ -13,6 +13,7 @@ const require = createRequire(import.meta.url), supplied = require(process.env.K
 const config = JSON.parse(await readFile('vercel.json', 'utf8'));
 const worker = await readFile('public/sw.js', 'utf8'), apk = 'dist/downloads/KristalStreams.apk';
 const bytes = (await stat(apk)).size;
+assert.equal(bytes,160058490,'Exact approved December installer size');
 const bundle = await build({ stdin: { contents: `import React from 'react';import{createRoot}from'react-dom/client';import{MemoryRouter}from'react-router-dom';import DownloadApp from './src/pages/DownloadApp';createRoot(document.getElementById('root')).render(<MemoryRouter><DownloadApp/></MemoryRouter>);`,
   resolveDir: process.cwd(), loader: 'jsx' }, bundle: true, write: false, format: 'iife', platform: 'browser', jsx: 'automatic',
   define: { 'process.env.NODE_ENV': '"production"' } });
@@ -44,12 +45,13 @@ try {
     });
     const link = page.getByRole('link', { name: 'Download Android APK', exact: true });
     assert.equal(await link.getAttribute('download'), null);
+    assert.equal(await link.getAttribute('href'), '/downloads/KristalStreams.apk');
     const waiting = page.waitForEvent('download', { timeout: 20000 }); await link.click();
     const download = await waiting; assert.equal(download.suggestedFilename(), 'KristalStreams.apk');
     const file = join(directory, `download-${webview}.apk`); await download.saveAs(file);
     assert.equal(await download.failure(), null);
-    assert.equal(createHash('sha256').update(await readFile(file)).digest('hex'), '47e4658b604479d9fad04a1876e92de500d6f0808dc67300a20df3ac0699ccd7');
-    const cached = await page.evaluate(async url => Boolean(await caches.match(url)), `${origin}/downloads/KristalStreams.apk?v=2026102001`);
+    assert.equal(createHash('sha256').update(await readFile(file)).digest('hex'), 'bf361aee36acb870bcbc255a75cc241333c794ac0a14845b0e04187a962287a8');
+    const cached = await page.evaluate(async url => Boolean(await caches.match(url)), `${origin}/downloads/KristalStreams.apk`);
     assert.equal(cached, false);
     console.log(`PASS: ${webview ? 'Android-WebView user-agent' : 'desktop'} plain-link click downloads the full approved APK with the actual service worker active and no installer cache`);
     await context.close();
@@ -58,3 +60,4 @@ try {
 } finally {
   await browser.close(); await new Promise(resolve => server.close(resolve)); await rm(directory, { recursive: true, force: true });
 }
+

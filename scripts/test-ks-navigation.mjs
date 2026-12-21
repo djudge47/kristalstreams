@@ -64,12 +64,12 @@ try {
 
   for (const [url, tag] of [
     ['/', 'P.Home'], ['/accessibility', 'P.Accessibility'], ['/privacy', 'P.Privacy'],
-    ['/support/ai-chat', 'S.AIChat'], ['/client/support/new', 'C.NewTicket'],
+    ['/client/support/new', 'C.NewTicket'],
     ['/client/subscription', 'C.Subscription'], ['/admin', 'A.Dashboard'], ['/admin/crm', 'A.CRM'],
     ['/admin/crm/contacts', 'A.UnavailableModule'], ['/content/movie/1', 'P.ContentDetail'],
     ['/support/article/getting-started', 'S.Article'], ['/support/guide/android-tv', 'S.Guide'],
   ]) assert.equal(leaf(url)?.handle.tag, tag, url);
-  for (const [url, to] of [['/account', '/client/account'], ['/support/technical', '/support/streaming'], ['/support/device-setup', '/support/devices']]) {
+  for (const [url, to] of [['/account', '/client/account'], ['/support/ai-chat', '/support'], ['/support/technical', '/support/streaming'], ['/support/device-setup', '/support/devices']]) {
     assert.equal(leaf(url)?.handle.tag, 'Navigate'); assert.equal(leaf(url).handle.to, to);
   }
   assert.match(app, /Accessibility: lazyRetry\(\(\) => import\('\.\/pages\/Accessibility'\)\)/);
@@ -102,3 +102,4 @@ try {
   console.log('PASS: Accessibility and the actual footer link to real destinations and the owner-specified support inbox; disclosures avoid unsupported certification claims');
   console.log('4 navigation regression groups passed. No real account, database, provider, mail or payment was accessed.');
 } finally { globalThis.fetch = originalFetch; await rm(directory, { recursive: true, force: true }); }
+

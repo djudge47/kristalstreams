@@ -24,12 +24,12 @@ globalThis.__activityAccount={status:'loading',accountId:null,retry(){}};
 const hookSource=`import React from ${JSON.stringify(import.meta.resolve('react'))};export default React;export const {useState,useRef,useCallback,useEffect}=globalThis.__activityHooks;`;
 let serial=0;
 async function compile(entry,page=false){
- const built=await build({entryPoints:[entry],bundle:true,write:false,platform:'node',format:'esm',jsx:'automatic',packages:'external',plugins:[{name:'activity-offline',setup(b){
+ const built=await build({entryPoints:[entry],bundle:true,write:false,platform:'node',format:'esm',jsx:'automatic',packages:'external',define:{'import.meta.env':'{}'},plugins:[{name:'activity-offline',setup(b){
   b.onResolve({filter:/^file:/},a=>({path:a.path,external:true}));
   b.onResolve({filter:/^react$/},()=>({path:'hooks',namespace:'fixture'}));
   b.onResolve({filter:/(?:^|\/)lib\/supabase$|^\.\/supabase$/},()=>({path:'client',namespace:'fixture'}));
   if(page){b.onResolve({filter:/\/useVerifiedWebsiteAccount$/},()=>({path:'account',namespace:'fixture'}));b.onResolve({filter:/\/CustomerCrmService$/},()=>({path:'service',namespace:'fixture'}));}
-  b.onLoad({filter:/.*/,namespace:'fixture'},a=>({contents:a.path==='hooks'?hookSource:a.path==='client'?'export const supabase=globalThis.__activityClient;':a.path==='account'?'export const useVerifiedWebsiteAccount=()=>globalThis.__activityAccount;':'export default function ConnectionFixture(){return null;}'}));
+  b.onLoad({filter:/.*/,namespace:'fixture'},a=>({contents:a.path==='hooks'?hookSource:a.path==='client'?'export const supabase=globalThis.__activityClient;export const readRecoveryCrmService=(token,query,signal)=>fetch("/functions/v1/recovery-crm-service-read"+(query.size?"?"+query.toString():""),{method:"GET",headers:{Authorization:"Bearer "+token},signal});':a.path==='account'?'export const useVerifiedWebsiteAccount=()=>globalThis.__activityAccount;':'export default function ConnectionFixture(){return null;}'}));
  }}]});const path=join(directory,`${++serial}.mjs`);await writeFile(path,built.outputFiles[0].text);return import(pathToFileURL(path));
 }
 function unmount(){for(const e of hooks?.effects??[])e?.cleanup?.();if(hooks)hooks.dead=true;}
@@ -72,7 +72,7 @@ try{
  fresh();account=owner;const requests=[];globalThis.fetch=async(url,options)=>{requests.push({url,options});return Response.json(snapshot);};
  const props={accountId:owner,view:'connections'};render(Service,props);await drain();let tree=render(Service,props),markup=html(tree);
  assert.match(markup,/Your connection allowance/);assert.match(markup,/simultaneous streams/);assert.equal((markup.match(/Connections allowed/g)||[]).length,2);assert.match(markup,/>3<\/dd>/);assert.match(markup,/>1<\/dd>/);assert.doesNotMatch(markup,/\$95|Payment history|Load older payments|active streaming sessions|Current streams/);
- assert.equal(requests[0].url,'/api/ks-customer-setup?view=crm-service');assert.equal(requests[0].options.method,'GET');assert.ok(!requests[0].url.includes(owner));
+ assert.equal(requests[0].url,'/functions/v1/recovery-crm-service-read');assert.equal(requests[0].options.method,'GET');assert.ok(!requests[0].url.includes(owner));
  tree=render(Service,{accountId:other,view:'connections'});assert.doesNotMatch(html(tree),/Fictional service/);
  console.log('PASS: connections view uses the owner-bound service endpoint, shows each saved allowance separately and omits receipts/live-use claims; a new owner cannot render an old snapshot.');
  for(const mode of ['empty','failure','hidden']){
@@ -86,3 +86,4 @@ try{
  unmount();globalThis.fetch=originalFetch;if(originalWindow===undefined)delete globalThis.window;else globalThis.window=originalWindow;
  for(const name of ['__activityHooks','__activityClient','__activityAccount'])delete globalThis[name];await rm(directory,{recursive:true,force:true});
 }
+
