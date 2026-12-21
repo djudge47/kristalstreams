@@ -395,12 +395,37 @@ try{
     await db.exec(`reset role;update auth.users set email_confirmed_at=null where id='${f.state.user.id}';set role service_role;`);await assert.rejects(()=>adminHistory(f),/payment_history_admin_required/);
   });
   await check('admin GET handler verifies server identity, strips private fields and never accepts target or actor overrides',async()=>{
-    const f=await ownerFixture(),handler=createAdminPaymentHistoryHandler({env,createClient:(_url,key)=>key==='fictional-anon'?{auth:{getUser:async()=>({data:{user:f.state.user},error:null})}}:f.admin});
-    const call=async(patch={})=>{const res={headers:{},code:200,setHeader(k,v){this.headers[k]=v;},status(c){this.code=c;return this;},json(body){this.body=body;return this;}};await handler({method:'GET',headers:{authorization:'Bearer fictional'},query:{view:'admin-website-payments'},...patch},res);return res;};
-    const ok=await call();assert.equal(ok.code,200);assert.equal(ok.headers['Cache-Control'],'private, no-store');assert.ok(ok.body.payments.some(p=>p.id===f.reference));
-    const calls=f.state.rpcs;for(const patch of[{method:'POST'},{query:{view:'admin-website-payments',actorId:f.owner}},{query:{view:'admin-website-payments',customerId:f.customer}},{headers:{}}])assert.ok((await call(patch)).code>=400);assert.equal(f.state.rpcs,calls);
-    const old=f.state.user;f.state.user={...old,email:'customer@example.invalid'};assert.equal((await call()).code,403);f.state.user=old;
-    const loaded=await loadAdminWebsitePayments({auth:{getSession:async()=>({data:{session:{access_token:'fictional',user:{id:old.id}}}})}},{fetchImpl:async url=>{const q=Object.fromEntries(new URL(url,'https://fixture.invalid').searchParams);const r=await call({query:q});return Response.json(r.body,{status:r.code});}});assert.equal(loaded.error,null);assert.ok(loaded.data.some(p=>p.id===f.reference));
+    const f=await ownerFixture(),restoredProject='https://jvmaliylbifeboxavrox.supabase.co';
+    // The historical renewal fixtures above use the original project binding.
+    // The admin history endpoint has distinct current Production/Preview allowlists.
+    const createHandler=(deploymentEnv,url)=>createAdminPaymentHistoryHandler({
+      env:{...env,VERCEL_ENV:deploymentEnv,VITE_SUPABASE_URL:url},
+      createClient:(actualUrl,key)=>{
+        assert.equal(actualUrl,url);
+        assert.ok(['fictional-anon','fictional-service'].includes(key));
+        return key==='fictional-anon'?{auth:{getUser:async()=>({data:{user:f.state.user},error:null})}}:f.admin;
+      }
+    });
+    const call=async(handler,patch={})=>{const res={headers:{},code:200,setHeader(k,v){this.headers[k]=v;},status(c){this.code=c;return this;},json(body){this.body=body;return this;}};await handler({method:'GET',headers:{authorization:'Bearer fictional'},query:{view:'admin-website-payments'},...patch},res);return res;};
+    for(const [deploymentEnv,url,endpoint] of [
+      ['production',restoredProject,'/api/ks-roomba-crm'],
+      ['preview',project,'/api/ks-preview-paid-orders'],
+    ]){
+      const handler=createHandler(deploymentEnv,url);
+      const ok=await call(handler);assert.equal(ok.code,200);assert.equal(ok.headers['Cache-Control'],'private, no-store');assert.ok(ok.body.payments.some(p=>p.id===f.reference));
+      const calls=f.state.rpcs;for(const patch of[{method:'POST'},{query:{view:'admin-website-payments',actorId:f.owner}},{query:{view:'admin-website-payments',customerId:f.customer}},{headers:{}}])assert.ok((await call(handler,patch)).code>=400);assert.equal(f.state.rpcs,calls);
+      const old=f.state.user;f.state.user={...old,email:'customer@example.invalid'};assert.equal((await call(handler)).code,403);f.state.user=old;
+      const loaded=await loadAdminWebsitePayments({supabaseUrl:url,auth:{getSession:async()=>({data:{session:{access_token:'fictional',user:{id:old.id}}}})}},{fetchImpl:async target=>{
+        const requestUrl=new URL(target,'https://fixture.invalid');assert.equal(requestUrl.pathname,endpoint);
+        const r=await call(handler,{query:Object.fromEntries(requestUrl.searchParams)});return Response.json(r.body,{status:r.code});
+      }});assert.equal(loaded.error,null);assert.ok(loaded.data.some(p=>p.id===f.reference));
+    }
+    const calls=f.state.rpcs;
+    for(const [deploymentEnv,url] of [['production',project],['preview',restoredProject]]){
+      const handler=createAdminPaymentHistoryHandler({env:{...env,VERCEL_ENV:deploymentEnv,VITE_SUPABASE_URL:url},createClient:()=>assert.fail('wrong project must be rejected before either client is constructed')});
+      assert.equal((await call(handler)).code,503);
+    }
+    assert.equal(f.state.rpcs,calls);
   });
   await check('website payment loader reads every page, rejects partial/repeated/foreign data and discards changed-account results',async()=>{
     const f=await ownerFixture(),example=(await adminHistory(f)).payments.find(p=>p.id===f.reference),rows=Array.from({length:401},(_,n)=>({...example,id:`cs_live_Loader${String(9999-n).padStart(5,'0')}`}));let actor=f.state.user.id;
@@ -413,3 +438,4 @@ try{
   });
   console.log(`${passed} paid-renewal verification SQL/handler/recovery checks passed. Fictional data and provider only.`);
 }finally{await db.close();}
+

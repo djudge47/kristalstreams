@@ -9,8 +9,8 @@ import { build } from 'esbuild';
 const directory = await mkdtemp(join(process.cwd(), 'node_modules', '.ks-login-flow-'));
 try {
   const result = await build({ entryPoints: ['src/pages/Login.tsx'], bundle: true, write: false,
-    format: 'esm', platform: 'node', jsx: 'transform', plugins: [{ name: 'isolated-login', setup(builder) {
-      builder.onResolve({ filter: /^(react|react-router-dom)$|\/lib\/supabase$/ }, args => ({ path: args.path, namespace: 'fixture' }));
+    format: 'esm', platform: 'node', jsx: 'transform', define: {'import.meta.env':'{}'}, plugins: [{ name: 'isolated-login', setup(builder) {
+      builder.onResolve({ filter: /^(react|react-router-dom)$|\/lib\/supabase$|^\.\/supabase$/ }, args => ({ path: args.path, namespace: 'fixture' }));
       builder.onLoad({ filter: /.*/, namespace: 'fixture' }, args => ({ loader: 'js', contents:
         args.path === 'react' ? `
           export default {createElement:(type,props,...children)=>({type,props:{...props,children}})};
@@ -24,9 +24,12 @@ try {
           export const useNavigate=()=>globalThis.ksLoginFixture.navigate;
         ` : `
           export const hasSupabaseConfig=globalThis.ksLoginFixture.configured;
+          export const readRecoveryCrmService=()=>{throw Error('No live connection allowed');};
           export const supabase={auth:{
             signInWithPassword:(...args)=>globalThis.ksLoginFixture.signIn(...args),
-            resetPasswordForEmail:(...args)=>globalThis.ksLoginFixture.reset(...args)}};
+            getUser:()=>globalThis.ksLoginFixture.getUser(),
+            resetPasswordForEmail:(...args)=>globalThis.ksLoginFixture.reset(...args)},
+            from:(table)=>{if(table!=='profiles')throw Error('Unexpected table');return {select:(cols)=>{if(cols!=='id')throw Error('Unexpected columns');return {eq:(key,owner)=>{if(key!=='id'||owner!=='fixture')throw Error('Unexpected owner');return {maybeSingle:async()=>({data:{id:'fixture'},error:null})};}}},insert:()=>{throw Error('Unexpected insert');}}}};
         ` }));
     } }],
   });
@@ -37,6 +40,7 @@ try {
       navigate: (...args) => f.navigations.push(args),
       signIn: signIn ?? (async () => ({ data: { session: { user: { id: 'fixture' } } }, error: null })),
       reset: reset ?? (async () => ({ error: null })),
+      getUser:async()=>({data:{user:{id:'fixture',email:'fictional@example.invalid',email_confirmed_at:'2026-01-01',is_anonymous:false}},error:null}),
     };
     globalThis.ksLoginFixture = f;
     const { default: Login } = await import(`${pathToFileURL(file).href}?case=${run++}`);
@@ -90,3 +94,4 @@ try {
   });
   console.log(`${count} isolated login-handler checks passed. No browser or live Auth request.`);
 } finally { delete globalThis.ksLoginFixture; await rm(directory, { recursive: true, force: true }); }
+

@@ -22,8 +22,10 @@ const hookSource=`import React from ${JSON.stringify(reactPath)};export default 
  const same=(a,b)=>a&&a.length===b.length&&a.every((x,i)=>x===b[i]);
  export const useCallback=(f,deps)=>{const h=globalThis.__portalHooks,i=h.memoIndex++;if(!same(h.memos[i]?.deps,deps))h.memos[i]={f,deps};return h.memos[i].f;};
  export const useEffect=(f,deps)=>{const h=globalThis.__portalHooks,i=h.effectIndex++;if(!same(h.effects[i]?.deps,deps)){const old=h.effects[i];h.effects[i]={deps};h.pending.push(()=>{old?.cleanup?.();h.effects[i].cleanup=f();});}};`;
-const authSource=`export const supabase={auth:{getUser:async()=>({data:{user:{id:globalThis.__portalAccount,is_anonymous:false,email_confirmed_at:'2026-01-01T00:00:00Z'}},error:null}),getSession:async()=>({data:{session:{access_token:'fictional-token',user:{id:globalThis.__portalAccount}}}}),onAuthStateChange:callback=>{globalThis.__portalAuthChange=callback;return{data:{subscription:{unsubscribe(){}}}};}},from:table=>{if(table!=='profiles')throw Error('Unexpected fixture read');const q={select:()=>q,eq:()=>q,abortSignal:()=>q,maybeSingle:async()=>({data:globalThis.__portalProfile,error:null})};return q;}};`;
-async function compile(entry,name){const built=await build({entryPoints:[entry],bundle:true,write:false,format:'esm',platform:'node',jsx:'automatic',external:['react/jsx-runtime','react-router-dom','lucide-react'],plugins:[{name:'portal-fixture',setup(b){
+const authSource=`export const supabase={auth:{getUser:async()=>({data:{user:{id:globalThis.__portalAccount,is_anonymous:false,email_confirmed_at:'2026-01-01T00:00:00Z'}},error:null}),getSession:async()=>({data:{session:{access_token:'fictional-token',user:{id:globalThis.__portalAccount}}}}),onAuthStateChange:callback=>{globalThis.__portalAuthChange=callback;return{data:{subscription:{unsubscribe(){}}}};}},from:table=>{if(table!=='profiles')throw Error('Unexpected fixture read');const q={select:()=>q,eq:()=>q,abortSignal:()=>q,maybeSingle:async()=>({data:globalThis.__portalProfile,error:null})};return q;}};
+ export const readRecoveryCrmService=(token,query,signal)=>fetch('https://fixture.invalid/functions/v1/recovery-crm-service-read?'+query.toString(),{method:'GET',signal,headers:{Authorization:'Bearer '+token}});
+ export const requestRecoveryPortalLink=(token,body,signal)=>fetch('https://fixture.invalid/functions/v1/recovery-crm-portal-link',{method:'POST',signal,headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body)});`;
+async function compile(entry,name){const built=await build({entryPoints:[entry],bundle:true,write:false,format:'esm',platform:'node',jsx:'automatic',define:{'import.meta.env':'{}'},external:['react/jsx-runtime','react-router-dom','lucide-react'],plugins:[{name:'portal-fixture',setup(b){
  b.onResolve({filter:/^file:/},a=>({path:a.path,external:true}));b.onResolve({filter:/^react$/},()=>({path:'hooks',namespace:'fixture'}));b.onResolve({filter:/\/lib\/supabase$/},()=>({path:'auth',namespace:'fixture'}));
  if(name==='subscription'){
   b.onResolve({filter:/\/CustomerCrmService$/},()=>({path:'service',namespace:'fixture'}));
@@ -32,7 +34,7 @@ async function compile(entry,name){const built=await build({entryPoints:[entry],
  }
  b.onLoad({filter:/.*/,namespace:'fixture'},a=>({loader:'js',contents:a.path==='auth'?authSource:a.path==='service'
   ?`import React from ${JSON.stringify(reactPath)};export default function FixtureService(){return React.createElement('section',{},'Your streaming service: 6 Months + 3 Connections. Saved service expiration Apr 22, 2027.');}`
-  :a.path==='router'?`import React from ${JSON.stringify(reactPath)};export const Link=({to,state,...props})=>React.createElement('a',{...props,href:to});const navigate=()=>{};export const useNavigate=()=>navigate;`:a.path==='checkout'?'export const restoreSessionAfterStripe=async()=>false;':hookSource}));
+  :a.path==='router'?`import React from ${JSON.stringify(reactPath)};export const Link=({to,state,...props})=>React.createElement('a',{...props,href:to});const navigate=()=>{};export const useNavigate=()=>navigate;`:a.path==='checkout'?'export const restoreSessionAfterStripe=async()=>false; export const callRecoveryCheckout=async body=>{if(body?.action!=="history")throw Error("Fixture refuses checkout actions");return {accountId:globalThis.__portalAccount,receipts:[]};};':hookSource}));
  }}]});const file=join(directory,name+'.mjs');await writeFile(file,built.outputFiles[0].text);return(await import(pathToFileURL(file))).default;}
 const reset=()=>{globalThis.__portalHooks={values:[],refs:[],memos:[],effects:[],pending:[],index:0,refIndex:0,memoIndex:0,effectIndex:0};};
 const render=(Component,props)=>{const h=globalThis.__portalHooks;h.index=0;h.refIndex=0;h.memoIndex=0;h.effectIndex=0;const tree=Component(props);for(const f of h.pending.splice(0))f();return tree;};
@@ -62,7 +64,7 @@ try{
  for(const mode of ['unlinked','failure','hidden']){
   reset();globalThis.__portalAccount=owner;globalThis.fetch=async()=>mode==='failure'?Response.json({error:'internal database details'},{status:503}):mode==='hidden'?Response.json({}, {status:404}):Response.json({...snapshot,services:[],payments:[],nextCursor:null});
   render(Customer,{accountId:owner});await drain();tree=render(Customer,{accountId:owner});markup=html(tree);
-  if(mode==='unlinked'){assert.ok(markup.includes('has not been linked'));assert.ok(markup.includes('does not mean your service is inactive'));}
+  if(mode==='unlinked'){assert.ok(markup.includes('has not been linked'));assert.ok(markup.includes('does not mean your existing service is inactive or your payment is missing'));}
   if(mode==='failure'){assert.ok(markup.includes('do not pay again'));assert.ok(!markup.includes('internal database'));assert.ok(!markup.includes('$95.00'));}
   if(mode==='hidden')assert.equal(tree,null);
  }

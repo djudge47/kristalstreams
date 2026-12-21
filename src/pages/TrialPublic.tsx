@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useRef,useState,useCallback} from 'react';
 import type {Session} from '@supabase/supabase-js';
 import {Link} from 'react-router-dom';
 import {Download} from 'lucide-react';
@@ -15,20 +15,21 @@ export default function TrialPublic(){
  const active=useRef<Session|null>(null),generation=useRef(0),running=useRef(false);
  useEffect(()=>{
   let mounted=true,observed=false;
+  const sessionGeneration=generation,sessionRef=active;
   const replace=(next:Session|null)=>{if(!mounted)return;const changed=active.current?.access_token!==next?.access_token;if(changed){generation.current++;running.current=false;setBusy(false);setLogin(undefined);setShow(false);setResult(null);setError('');}active.current=next;setSession(next);setChecking(false);};
   const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,next)=>{observed=true;replace(next);});
   void supabase.auth.getSession().then(({data})=>{if(!observed)replace(data.session);}).catch(()=>{if(!observed)replace(null);});
-  return()=>{mounted=false;generation.current++;active.current=null;subscription.unsubscribe();};
+  return()=>{mounted=false;sessionGeneration.current++;sessionRef.current=null;subscription.unsubscribe();};
  },[]);
- async function request(action:string,fields:Record<string,unknown>={}):Promise<TrialStatus>{
+ const request=useCallback(async(action:string,fields:Record<string,unknown>={}):Promise<TrialStatus>=>{
   const original=active.current;if(!original)return {state:'sign_in_required'};
   const version=generation.current;
   const response=await fetch('/api/ks-trial-public',{method:'POST',cache:'no-store',headers:{Authorization:'Bearer '+original.access_token,'Content-Type':'application/json'},body:JSON.stringify({action,...fields})});
   const payload=await response.json().catch(()=>({state:'unavailable'}));
   if(version!==generation.current||active.current?.access_token!==original.access_token)throw Error('session_changed');
   return payload;
- }
- async function run(action:string,fields:Record<string,unknown>={}){
+ },[]);
+ const run=useCallback(async(action:string,fields:Record<string,unknown>={})=>{
   if(running.current)return;running.current=true;const version=generation.current;setBusy(true);setError('');
   try{
    const next=await request(action,fields);if(version!==generation.current)return;
@@ -39,8 +40,9 @@ export default function TrialPublic(){
    else{setResult(next);if(next.state!=='credentials_ready'){setLogin(undefined);setShow(false);}}
   }catch{if(version===generation.current)setError('The result could not be checked. Use Check status before attempting another activation.');}
   finally{if(version===generation.current){running.current=false;setBusy(false);}}
- }
- useEffect(()=>{if(session)void run('status');},[session?.access_token]);
+ },[request]);
+ const accessToken=session?.access_token;
+ useEffect(()=>{if(accessToken)void run('status');},[accessToken,run]);
  const signedIn=!!session;
  return <main className="min-h-screen bg-black py-24 px-4 text-white"><section className="mx-auto max-w-xl rounded-2xl border border-zinc-800 bg-zinc-950 p-6 sm:p-10">
   <h1 className="text-3xl font-bold text-amber-300">Kristal Streams free trial</h1><p className="mt-3 text-zinc-300">36 hours · One streaming connection · No payment required.</p>

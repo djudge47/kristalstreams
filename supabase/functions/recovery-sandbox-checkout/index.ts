@@ -1,5 +1,9 @@
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import {createClient} from 'npm:@supabase/supabase-js@2.49.4';
+// Structural types for the validated database and Stripe response fields.
+type CheckoutRequest={user_id:string;request_id:string;customer_email:string;return_origin:string;kind:string;tier:string;connections:number;duration_days:number;amount_cents:number;currency:string;livemode:boolean;binding_version:number;created_epoch:number;expires_epoch:number;checkout_session_id:string|null;bound_at:string};
+type CheckoutSession={id:string;livemode:boolean;mode:string;client_reference_id:string;customer_email:string;currency:string;amount_total:number;amount_subtotal:number;expires_at:number;metadata:Record<string,string>;payment_intent:string;payment_status:string;status:string;url:string};
+
 const ORIGIN="https://kristalstreams-8lmsmgaet-djudge47-7683s-projects.vercel.app";
 const EMAIL='dejudge67@gmail.com', REQUEST='ba7d3c3c-7d84-4274-a9ce-7ff61bb996ac';
 const ENV={url:Deno.env.get('SUPABASE_URL'),anon:Deno.env.get('SUPABASE_ANON_KEY'),service:Deno.env.get('SUPABASE_SERVICE_ROLE_KEY'),stripe:Deno.env.get('STRIPE_SANDBOX_SECRET_KEY')};
@@ -13,10 +17,10 @@ async function stripe(path:string,body?:URLSearchParams){
  if(result?.livemode!==false)throw Error('test_mode_required');
  return result;
 }
-function validRow(r:any,uid:string){
+function validRow(r:CheckoutRequest,uid:string){
  return !!r&&r.user_id===uid&&r.request_id===REQUEST&&r.customer_email===EMAIL&&r.return_origin===ORIGIN&&r.livemode===false&&r.binding_version===1&&r.tier==='bronze'&&r.connections===1&&r.duration_days===30&&r.amount_cents===2000&&r.currency==='usd'&&r.kind==='requires_review'&&Number.isSafeInteger(r.created_epoch)&&r.expires_epoch===r.created_epoch+3600&&(r.checkout_session_id===null||sessionId(r.checkout_session_id));
 }
-function validSession(s:any,r:any,uid:string){
+function validSession(s:CheckoutSession,r:CheckoutRequest,uid:string){
  const m=s?.metadata;
  return sessionId(s?.id)&&s.livemode===false&&s.mode==='payment'&&s.client_reference_id===uid&&s.customer_email===EMAIL&&s.currency==='usd'&&s.amount_total===2000&&s.amount_subtotal===2000&&s.expires_at===r.expires_epoch&&m?.user_id===uid&&m.plan==='bronze'&&m.interval==='monthly'&&m.price==='20'&&m.connections==='1'&&m.duration_days==='30'&&m.checkout_binding_version==='1'&&m.checkout_request_id===REQUEST&&m.purchase_kind==='requires_review';
 }
@@ -67,5 +71,5 @@ Deno.serve(async req=>{
  const {data:r,error:receiptError}=await admin.rpc('ks_record_paid_checkout',{p_session_id:s.id,p_payment_intent_id:s.payment_intent,p_user_id:actor.id,p_livemode:false,p_tier:'bronze',p_connections:1,p_duration_days:30,p_amount_cents:2000,p_currency:'usd'});
  if(receiptError||r?.ok!==true||r.payment_recorded!==true||r.receipt_reference!==s.id||r.account_id!==actor.id||r.test_mode!==true||r.activated!==false||r.provider_activated!==false||r.order_queued!==true)throw Error('receipt_needs_review');
  return reply(200,{ok:true,payment_recorded:true,test_mode:true,activated:false,provider_activated:false,receipt_reference:s.id});
- }catch(e){console.log('KS_SANDBOX_CHECKOUT: request not confirmed');return reply(503,{error:'Sandbox operation needs review. Do not pay again.'});}
+ }catch{console.log('KS_SANDBOX_CHECKOUT: request not confirmed');return reply(503,{error:'Sandbox operation needs review. Do not pay again.'});}
 });

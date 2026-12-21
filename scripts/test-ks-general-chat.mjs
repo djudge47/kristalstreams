@@ -28,6 +28,7 @@ const client = new FunctionsClient('https://fictional-chat.invalid/functions/v1'
     calls.push(call); return respond(call);
   },
 });
+replace('__chatAnonKey', null);
 replace('__chatMain', { auth: {
   getSession: () => readSession(),
   onAuthStateChange(callback) { callbacks.add(callback); return { data: { subscription: { unsubscribe() { callbacks.delete(callback); } } } }; },
@@ -51,7 +52,7 @@ async function compile(entry, ui = false) {
         build.onResolve({ filter: /^react$/ }, () => ({ path: 'hooks', namespace: 'fixture' }));
         build.onResolve({ filter: /^react-router-dom$/ }, () => ({ path: 'router', namespace: 'fixture' }));
       }
-      build.onLoad({ filter: /.*/, namespace: 'fixture' }, args => ({ contents: args.path === 'sdk' ? 'export const createClient=()=>globalThis.__chatMain;' : args.path === 'hooks' ? hookSource : `import React from ${JSON.stringify(import.meta.resolve('react'))};export const Link=({to,children,...props})=>React.createElement('a',{href:to,...props},children);` }));
+      build.onLoad({ filter: /.*/, namespace: 'fixture' }, args => ({ contents: args.path === 'sdk' ? 'export const createClient=(url,key)=>{globalThis.__chatAnonKey=key;return globalThis.__chatMain;};' : args.path === 'hooks' ? hookSource : `import React from ${JSON.stringify(import.meta.resolve('react'))};export const Link=({to,children,...props})=>React.createElement('a',{href:to,...props},children);` }));
     } }] });
   const file = join(directory, `${++fileNumber}.mjs`); await writeFile(file, built.outputFiles[0].text); return import(pathToFileURL(file));
 }
@@ -79,7 +80,8 @@ try {
   assert.equal(calls[0].body.message, 'Fictional question');
   assert.deepEqual(calls[0].body.conversationHistory, history.slice(5, 15).map(({ role, content }) => ({ role, content })));
   current = null; await api.requestGeneralReply('Public question', [], null, signal());
-  assert.equal(calls.at(-1).authorization, 'Bearer fictional-anon-key');
+  assert.equal(calls.at(-1).authorization, 'Bearer '+globalThis.__chatAnonKey);
+  assert.equal(JSON.parse(Buffer.from(calls.at(-1).authorization.slice(7).split('.')[1], 'base64url')).role, 'anon');
   const count = calls.length;
   current = b; await assert.rejects(api.requestGeneralReply('Old owner question', [], a, signal())); assert.equal(calls.length, count);
   const stopped = new AbortController(); stopped.abort(); await assert.rejects(api.requestGeneralReply('Cancelled question', [], b, stopped.signal)); assert.equal(calls.length, count);
@@ -169,3 +171,4 @@ try {
   for (const [name, descriptor] of originals) { if (descriptor) Object.defineProperty(globalThis, name, descriptor); else delete globalThis[name]; }
   await rm(directory, { recursive: true, force: true });
 }
+

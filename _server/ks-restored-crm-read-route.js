@@ -1,3 +1,4 @@
+import {createManualCrmAdjustment} from './ks-crm-manual-adjustment.js';
 import {randomBytes} from 'node:crypto';
 import {createAdminOriginalLoginRecovery} from './ks-admin-original-login-recovery.js';
 import {createServiceSyncHandler} from './ks-crm-service-sync.js';
@@ -15,10 +16,12 @@ export function createRestoredCrmReadRoute({env=process.env,createClient,readFac
  const comparison=createCustomerStatusHandler({...readSettings,comparePackage:true});
  const serviceSync=createServiceSyncHandler(settings);
  const paymentHistory=createAdminPaymentHistoryHandler({env:internalEnv,createClient});
+ const manualAdjustment=createManualCrmAdjustment({env:internalEnv,createClient});
  const originalLoginRecovery=createAdminOriginalLoginRecovery({env:internalEnv,createClient,now});
  return async(req,res)=>{
   res.setHeader('Cache-Control','private, no-store');
   // Target-scoped original login recovery is independent of provider availability.
+  if(req.query?.view==='manual-adjustment')return manualAdjustment(req,res);
   if(req.query?.view==='original-login-recovery')return originalLoginRecovery(req,res);
   // Payment history depends on admin/database authorization, never the XUI write/read switches.
   if(req.query?.view==='admin-website-payments'&&internalEnv.VERCEL_ENV==='production')return paymentHistory(req,res);

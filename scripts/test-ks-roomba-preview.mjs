@@ -48,9 +48,10 @@ await check('the existing cron secret cannot authorize the Roomba test', async (
   assert.equal(result.code, 401); assert.equal(result.calls.length, 0);
 });
 await check('missing settings are identified by name without exposing their values', async () => {
-  for (const name of ['ROOMBA_API_URL', 'ROOMBA_API_KEY', 'FIXIE_URL']) {
+  for (const [name,label] of [['ROOMBA_API_URL','API URL'],['ROOMBA_API_KEY','API key'],['FIXIE_URL','proxy']]) {
     const result = await run({ overrides: { [name]: '' } });
-    assert.equal(result.code, 503); assert.deepEqual(result.body.missing, [name]);
+    assert.equal(result.code, 503); assert.deepEqual(result.body.missing, [label]);
+    assert.ok(!JSON.stringify(result.body).includes(name));
     assert.equal(result.calls.length, 0);
   }
   const result = await run({ auth: '', overrides: { ROOMBA_API_KEY: '' } });

@@ -154,6 +154,8 @@ await test('deployment stays within twelve functions and client uses the shared 
   const entries = await readdir(new URL('../api/', import.meta.url));
   assert.equal(entries.filter(name => /\.(js|ts)$/.test(name)).length, 12);
   const client = await readFile(new URL('../src/pages/admin/RoombaCustomerStatus.tsx', import.meta.url), 'utf8');
-  assert.ok(client.includes('/api/ks-roomba-crm?view=customer-status&customerId='));
+  assert.ok(client.includes('await checkCrmStatus({ customerId'));
+  const retry = await readFile(new URL('../_shared/ks-crm-status-retry.js', import.meta.url), 'utf8');
+  assert.ok(retry.includes('/api/ks-roomba-crm?view=customer-status&customerId='));
 });
 console.log(`${count} customer status checks passed. No live provider requests or database writes.`);

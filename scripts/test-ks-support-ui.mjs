@@ -9,13 +9,13 @@ const reactPath=import.meta.resolve('react');
 const hookSource=`import React from ${JSON.stringify(reactPath)};export default React;
 export const useState=initial=>{const h=globalThis.__supportHooks,i=h.index++;if(!(i in h.values))h.values[i]=typeof initial==='function'?initial():initial;return[h.values[i],v=>h.values[i]=typeof v==='function'?v(h.values[i]):v];};
 export const useRef=initial=>{const h=globalThis.__supportHooks,i=h.refIndex++;return h.refs[i]??(h.refs[i]={current:initial});};
-export const useMemo=f=>f();export const useCallback=f=>f;export const useEffect=f=>{const h=globalThis.__supportHooks,i=h.effectIndex++;if(!h.effects[i]){h.effects[i]=true;h.pending.push(f);}};export const memo=f=>f;`;
-const authSource=`export const supabase={from:table=>{if(table!=='support_tickets')throw Error('Unexpected fixture table');const q={select:()=>q,order:async()=>({data:globalThis.__supportTickets,error:null})};return q;}};`;
+export const useMemo=f=>f();export const useCallback=f=>f;export const useEffect=(f,deps)=>{const h=globalThis.__supportHooks,i=h.effectIndex++,old=h.effects[i];if(!old||!deps||!old.deps||deps.length!==old.deps.length||deps.some((v,j)=>!Object.is(v,old.deps[j]))){const next={deps,cleanup:undefined};h.effects[i]=next;h.pending.push(()=>{old?.cleanup?.();next.cleanup=f();});}};export const memo=f=>f;`;
+const authSource=`export const supabase={from:table=>{if(table==='support_tickets'){const q={select:()=>q,order:async()=>({data:globalThis.__supportTickets,error:null})};return q;}if(table==='ticket_replies'){const q={select:()=>q,eq:()=>q,order:()=>q,limit:async()=>({data:[],error:null})};return q;}throw Error('Unexpected fixture table');}};`;
 const mailSource=`export const requestSupportMail=input=>globalThis.__supportMail(input);`;
 async function compile(entry,name){const result=await build({entryPoints:[entry],bundle:true,write:false,format:'esm',platform:'node',jsx:'automatic',external:['react/jsx-runtime','lucide-react'],plugins:[{name:'support-fixtures',setup(b){
- b.onResolve({filter:/^file:/},a=>({path:a.path,external:true}));b.onResolve({filter:/^react$/},()=>({path:'hooks',namespace:'fixture'}));b.onResolve({filter:/\/lib\/supabase$/},()=>({path:'auth',namespace:'fixture'}));b.onResolve({filter:/\/lib\/support-mail$/},()=>({path:'mail',namespace:'fixture'}));
+ b.onResolve({filter:/^file:/},a=>({path:a.path,external:true}));b.onResolve({filter:/^react-router-dom$/},()=>({path:'router',namespace:'fixture'}));b.onResolve({filter:/^react$/},()=>({path:'hooks',namespace:'fixture'}));b.onResolve({filter:/\/lib\/supabase$/},()=>({path:'auth',namespace:'fixture'}));b.onResolve({filter:/\/lib\/support-mail$/},()=>({path:'mail',namespace:'fixture'}));
  b.onResolve({filter:/\/lib\/email-service$/},()=>({path:'newsletter',namespace:'fixture'}));
- b.onLoad({filter:/.*/,namespace:'fixture'},a=>({loader:'js',contents:a.path==='auth'?authSource:a.path==='mail'?mailSource:a.path==='newsletter'?`export const validateEmail=()=>true;export const emailRateLimit={canSend:()=>true};export const sendNewsletterConfirmation=input=>globalThis.__supportMail(input);`:hookSource}));
+ b.onLoad({filter:/.*/,namespace:'fixture'},a=>({loader:'js',contents:a.path==='router'?`import React from ${JSON.stringify(reactPath)};export const Link=({to,...props})=>React.createElement('a',{...props,href:to});`:a.path==='auth'?authSource:a.path==='mail'?mailSource:a.path==='newsletter'?`export const validateEmail=()=>true;export const emailRateLimit={canSend:()=>true};export const sendNewsletterConfirmation=input=>globalThis.__supportMail(input);`:hookSource}));
 }}]});const file=join(directory,name+'.mjs');await writeFile(file,result.outputFiles[0].text);return(await import(pathToFileURL(file))).default;}
 const reset=()=>globalThis.__supportHooks={values:[],refs:[],effects:[],pending:[],index:0,refIndex:0,effectIndex:0};
 const render=C=>{const h=globalThis.__supportHooks;h.index=h.refIndex=h.effectIndex=0;const tree=C({});for(const effect of h.pending.splice(0))effect();return tree;};
@@ -36,7 +36,10 @@ try{
  globalThis.__supportMail=async()=>({success:true,state:'sent'});button(tree,'Send Reply').props.onClick();await drain();tree=render(Admin);assert.ok(text(tree).includes('accepted by the email provider'));assert.equal(textarea().props.value,'');
  console.log('PASS: actual admin form uses only ticket ID/message, works without a browser email, blocks double clicks and distinguishes unknown from sent');
  const Newsletter=await compile('src/components/NewsletterSignup.tsx','newsletter');reset();tree=render(Newsletter);
- globalThis.__supportMail=async()=>({success:false,error:'Confirm your website email first.'});nodes(tree).find(e=>e.type==='input'&&e.props.type==='email').props.onChange({target:{value:'fixture@example.invalid'}});tree=render(Newsletter);
- await nodes(tree).find(e=>e.type==='form').props.onSubmit({preventDefault(){}});tree=render(Newsletter);assert.ok(text(tree).includes('Confirm your website email first.'));assert.ok(!text(tree).includes('Newsletter request recorded.'));
- console.log('PASS: actual newsletter form reads result.success and cannot claim success merely because an error result is an object');
+ globalThis.__supportMail=()=>{throw Error('Newsletter landing card must never send mail');};
+ assert.ok(nodes(tree).some(e=>e.props.to==='/client/support/new?request=newsletter'));
+ assert.ok(nodes(tree).some(e=>e.type==='a'&&e.props.href?.startsWith('mailto:support@kristalstream.com?')));
+ assert.ok(!nodes(tree).some(e=>e.type==='form'||e.type==='input'));
+ assert.ok(text(tree).includes('does not automatically subscribe you'));
+ console.log('PASS: actual newsletter card routes requests through verified support or explicit email; no anonymous form or automatic subscription');
 }finally{for(const name of ['__supportHooks','__supportTickets','__supportMail'])delete globalThis[name];await rm(directory,{recursive:true,force:true});}

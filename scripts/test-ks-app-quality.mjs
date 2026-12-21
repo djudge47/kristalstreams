@@ -21,6 +21,10 @@ replaceGlobal('__ksQualityHooks', {
     if (!(i in hooks.slots)) hooks.slots[i] = typeof initial === 'function' ? initial() : initial;
     return [hooks.slots[i], v => { hooks.slots[i] = typeof v === 'function' ? v(hooks.slots[i]) : v; }];
   },
+  useRef(initial) {
+    const i = hooks.index++;
+    return hooks.slots[i] ??= {current:initial};
+  },
   useCallback(fn, deps) {
     const i = hooks.index++;
     if (!sameDeps(hooks.slots[i]?.deps, deps)) hooks.slots[i] = { fn, deps };
@@ -36,9 +40,10 @@ replaceGlobal('__ksQualityHooks', {
   },
 });
 function resetHooks() { hooks = { slots: [], pending: [], index: 0 }; }
-function render(fn) {
+function render(fn, attach = () => {}) {
   hooks.index = 0;
   const value = fn();
+  attach(value);
   for (const effect of hooks.pending.splice(0)) effect();
   return value;
 }
@@ -46,7 +51,7 @@ function unmount() { for (const slot of hooks.slots) slot?.cleanup?.(); }
 const nodes = e => !React.isValidElement(e) ? [] : [e, ...React.Children.toArray(e.props.children).flatMap(nodes)];
 const hookSource = `import React from ${JSON.stringify(import.meta.resolve('react'))};
 export default React;
-export const {useState,useCallback,useEffect}=globalThis.__ksQualityHooks;`;
+export const {useState,useCallback,useEffect,useRef}=globalThis.__ksQualityHooks;`;
 let fileNumber = 0;
 async function compile(entry, fixtures = {}) {
   const result = await build({
@@ -118,7 +123,7 @@ try {
   ]) {
     const Component = (await compile(entry, {
       react: hookSource,
-      'react-router-dom': 'export const useParams=()=>({slug:"fictional-unknown"}); export const Link=()=>null;',
+      'react-router-dom': 'export const useParams=()=>({slug:"fictional-unknown"}); export const Link=()=>null; export const Navigate=()=>null;',
       '../../lib/supabase': 'throw Error("Public help must not read connected data");',
     })).default;
     resetHooks();
@@ -128,30 +133,40 @@ try {
   }
   console.log('PASS: actual article and guide screens provide safe not-found navigation without querying missing sources or counters');
 
-  const checkoutAdapter = (await compile('api/confirm-checkout.ts', {
-    '../_server/ks-payments.js': `
-      export class PaymentError extends Error { constructor(status,message){super(message);this.status=status;} }
-      export const runtime=()=>{throw Error('Unexpected runtime or payment access');};
-      export const authenticate=()=>{throw Error('Unexpected authentication access');};
-      export const fulfill=()=>{throw Error('Unexpected fulfillment access');};
-      export const respondError=(res,error)=>res.status(error.status).json({error:error.message});`,
-  })).default;
+  // The old confirm-checkout serverless function was retired. Exercise its
+  // replacement: the live payment status handler's actual input and authorization gates.
+  const {createLivePaymentStatus} = await compile('payment-release/_server/ks-live-payment-status.js', {
+    './ks-preview-payment-adapter.js': 'export const createLiveBindingReader=()=>{throw Error("Unexpected default binding read");};',
+    '../../_server/ks-checkout-intent.js': 'export const verifiedCheckoutIntent=()=>{throw Error("Unexpected intent access");};',
+    './ks-payment-validation.js': 'export const validatePaidSession=()=>{throw Error("Unexpected payment validation");};',
+    './ks-paid-settlement.js': 'export const verifySettledPaidIntent=()=>{throw Error("Unexpected payment settlement");};',
+  });
+  let access = 0;
+  const forbidden = () => {access++; throw Error('Unexpected auth, binding or payment access');};
+  const enabledEnv = {VERCEL_ENV:'production',KS_LIVE_PAYMENT_STATUS_ENABLED:'true',KS_LIVE_PAYMENTS_ENABLED:'false'};
+  const dependencies = {auth:{auth:{getUser:forbidden}},admin:{rpc:forbidden},stripe:{checkout:{sessions:{retrieve:forbidden}}},loadBinding:forbidden};
+  const status = createLivePaymentStatus({env:enabledEnv,...dependencies});
   const response = () => ({
     code: 200, headers: {}, body: null,
     setHeader(name, value) { this.headers[name] = value; },
     status(code) { this.code = code; return this; },
     json(body) { this.body = body; return this; },
   });
+  const headers = {origin:'https://kristalstream.com','content-type':'application/json',authorization:'Bearer fictional-token'};
   let res = response();
-  await checkoutAdapter({ method: 'GET' }, res);
-  assert.equal(res.code, 405);
-  for (const sessionId of [null, {}, 'not-a-session', 'cs_test_bad;input']) {
+  await createLivePaymentStatus({env:{},...dependencies})({method:'POST',headers,body:{sessionId:'cs_live_Fictional'}},res);
+  assert.equal(res.code,503);
+  res=response(); await status({method:'GET',headers},res); assert.equal(res.code,405);
+  res=response(); await status({method:'POST',headers:{...headers,origin:'https://other.invalid'}},res); assert.equal(res.code,403);
+  res=response(); await status({method:'POST',headers:{...headers,authorization:''}},res); assert.equal(res.code,401);
+  for (const sessionId of [null, {}, 'not-a-session', 'cs_test_bad;input', 'cs_live_bad;input']) {
     res = response();
-    await checkoutAdapter({ method: 'POST', body: { sessionId } }, res);
-    assert.equal(res.code, 400);
-    assert.equal(res.headers['Cache-Control'], 'no-store');
+    await status({ method:'POST',headers, body:{sessionId} }, res);
+    assert.equal(res.code,400);
+    assert.equal(res.headers['Cache-Control'],'private, no-store, max-age=0');
   }
-  console.log('PASS: the actual typed checkout adapter rejects invalid methods and sessions before any payment access');
+  assert.equal(access,0);
+  console.log('PASS: the actual replacement payment-status handler rejects disabled runtime, invalid methods, origins, missing token and invalid references before authentication or payment access');
 
   let handler, signatureCalls = 0, failure = new Error('Fictional invalid signature');
   replaceGlobal('Deno', { env: { get: () => 'fictional-fixture' }, serve: fn => { handler = fn; } });
@@ -210,31 +225,45 @@ try {
   assert.equal(disconnected, 1);
   console.log('PASS: the actual intersection hook updates visibility and disconnects its observer');
 
-  const intervals = new Map(), timeouts = new Map();
-  let timerId = 0;
-  replaceGlobal('setInterval', fn => { intervals.set(++timerId, fn); return timerId; });
-  replaceGlobal('clearInterval', id => intervals.delete(id));
-  replaceGlobal('setTimeout', fn => { timeouts.set(++timerId, fn); return timerId; });
-  replaceGlobal('clearTimeout', id => timeouts.delete(id));
+  // The current hero preloads and decodes a second keyed layer before fading,
+  // rather than immediately swapping an image on an interval.
+  const timeouts = new Map(), frames = new Map();
+  let timerId = 0, resolveDecode;
+  const fakeImage = { classList:{contains:name=>name==='hero-desktop-image'}, naturalWidth:1920,
+    decode:()=>new Promise(resolve=>{resolveDecode=resolve;}) };
+  const layer = {querySelectorAll:()=>[fakeImage]};
+  const setTimer=(fn,ms)=>{timeouts.set(++timerId,{fn,ms});return timerId;};
+  const tickTimer=ms=>{const pair=[...timeouts].find(([,v])=>v.ms===ms);assert.ok(pair,'Expected timer '+ms);timeouts.delete(pair[0]);pair[1].fn();};
+  const tickFrame=()=>{const pair=[...frames][0];assert.ok(pair);frames.delete(pair[0]);pair[1]();};
+  replaceGlobal('Image',class {});
+  replaceGlobal('window',{setTimeout:setTimer,clearTimeout:id=>timeouts.delete(id),
+    requestAnimationFrame:fn=>{frames.set(++timerId,fn);return timerId;},cancelAnimationFrame:id=>frames.delete(id),
+    matchMedia:query=>({matches:query==='(min-width: 768px)'})});
   const Hero = (await compile('src/components/Hero.tsx', {
     react: hookSource, 'react-router-dom': 'export const useNavigate=()=>()=>{};',
   })).default;
   resetHooks();
-  let tree = render(Hero);
-  const imageTitle = () => nodes(tree).find(e => e.type === 'img').props.alt;
-  const initial = imageTitle();
-  [...intervals.values()][0](); tree = render(Hero);
-  const next = imageTitle();
-  assert.notEqual(next, initial);
-  [...intervals.values()][0](); tree = render(Hero);
-  assert.equal(imageTitle(), next, 'Auto-advance must respect the current transition guard');
-  for (const [id, fn] of [...timeouts]) { timeouts.delete(id); fn(); }
-  tree = render(Hero);
-  [...intervals.values()][0](); tree = render(Hero);
-  assert.notEqual(imageTitle(), next);
-  unmount();
-  assert.equal(intervals.size, 0);
-  console.log('PASS: the actual hero advances, blocks overlapping transitions and clears its interval on unmount');
+  const draw=()=>render(Hero,tree=>{const incoming=nodes(tree).find(e=>e.props['data-hero-state']==='incoming');if(incoming?.ref)incoming.ref.current=layer;});
+  let tree=draw();
+  const findLayer=state=>nodes(tree).find(e=>e.props['data-hero-state']===state);
+  const initial=findLayer('current').props['data-hero-title'];
+  assert.equal(findLayer('incoming'),undefined);
+  tickTimer(8000);tree=draw();
+  const next=findLayer('incoming').props['data-hero-title'];
+  assert.notEqual(next,initial);
+  assert.equal(findLayer('current').props['data-hero-title'],initial);
+  assert.equal(findLayer('incoming').props.style.opacity,0,'Incoming image must remain hidden until decoded');
+  const other=nodes(tree).find(e=>e.type==='button'&&e.props['aria-label']?.startsWith('Show ')&&![initial,next].some(t=>e.props['aria-label']==='Show '+t));
+  assert.ok(other);other.props.onClick();tree=draw();
+  assert.equal(findLayer('incoming').props['data-hero-title'],next,'Overlapping transitions must be ignored');
+  resolveDecode();await Promise.resolve();await Promise.resolve();
+  tickFrame();tree=draw();assert.equal(findLayer('incoming').props.style.opacity,0);
+  tickFrame();tree=draw();assert.equal(findLayer('incoming').props.style.opacity,1);
+  tickTimer(1000);tree=draw();
+  assert.equal(findLayer('current').props['data-hero-title'],next);
+  assert.equal(findLayer('incoming'),undefined);
+  unmount();assert.equal(timeouts.size,0);assert.equal(frames.size,0);
+  console.log('PASS: the actual hero keeps the current image until decoding and two animation frames, rejects overlapping transitions, then promotes the decoded layer and clears timers');
   console.log('9 application-quality regression scenarios passed. No connected service was called.');
 } finally {
   for (const [name, descriptor] of originals) {

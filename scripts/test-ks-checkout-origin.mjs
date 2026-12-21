@@ -63,10 +63,25 @@ try {
     process.env.VERCEL_ENV = 'development';
     assert.equal(checkoutOrigin(), 'http://127.0.0.1:5174');
   });
-  const source = await readFile(new URL('../api/checkout.js', import.meta.url), 'utf8');
-  check('Checkout uses the validated request origin for both success and cancellation', () => {
-    assert.match(source, /const origin = checkoutOrigin\(req\);/);
-    assert.match(source, /checkoutParameters\(\{[\s\S]*origin, suffix/);
+    const source = await readFile(new URL('../api/checkout.js', import.meta.url), 'utf8').catch(error => {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  });
+  if (source === null) {
+    const config = JSON.parse(await readFile(new URL('../vercel.json', import.meta.url), 'utf8'));
+    check('retired legacy checkout route is explicitly blocked before routing', () => {
+      const route = config.routes[0];
+      assert.equal(route.status, 403);
+      assert.ok(new RegExp(route.src).test('/api/checkout'));
+      assert.equal(route.headers['Cache-Control'], 'no-store');
+    });
+  } else {
+    check('active Checkout handler supplies its validated request origin', () => {
+      assert.match(source, /const origin = checkoutOrigin\(req\);/);
+      assert.match(source, /checkoutParameters\(\{[\s\S]*origin, suffix/);
+    });
+  }
+  check('Checkout parameter helper uses the approved origin for success and cancellation', () => {
     const params = checkoutParameters({ order: getPlan('bronze', 1), userId: 'fixture', email: 'fixture@example.invalid', origin: `https://${branch}`, suffix: 'abcdefgh' });
     assert.equal(params.success_url, `https://${branch}/payment-success?session_id={CHECKOUT_SESSION_ID}`);
     assert.equal(params.cancel_url, `https://${branch}/pricing?payment=cancelled`);
@@ -78,3 +93,4 @@ try {
   }
 }
 console.log(`${passed} checkout return checks passed. No Stripe request, charge, email or account change was made.`);
+

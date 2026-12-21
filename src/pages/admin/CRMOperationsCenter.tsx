@@ -1,3 +1,4 @@
+import ManualCrmAdjustment from './ManualCrmAdjustment';
 import AdminPaymentHistory from './AdminPaymentHistory';
 import {paymentDateLabel,adminPaymentMethod} from '../../../_shared/ks-admin-payment-history.js';
 import { paymentMethodLabel } from '../../../_shared/ks-crm-renewal-payment.js';
@@ -162,6 +163,7 @@ const CRMOperationsCenter: React.FC = () => {
   const [visiblePasswords, setVisiblePasswords] = useState<Record<string, boolean>>({});
   const [editing, setEditing] = useState<Customer | null>(null);
   const [showForm, setShowForm] = useState(false);
+  const [manualCustomer,setManualCustomer]=useState<Customer|null>(null);
   const [form, setForm] = useState<FormState>(emptyForm);
   const [historyCustomer, setHistoryCustomer] = useState<Customer | null>(null);
   const [paymentReadError,setPaymentReadError]=useState<string|null>(null);
@@ -188,7 +190,7 @@ const CRMOperationsCenter: React.FC = () => {
   useEffect(() => {
     historyGeneration.current++;
     setVisiblePasswords({});
-    setShowForm(false); setEditing(null);
+    setShowForm(false); setEditing(null); setManualCustomer(null);
     setHistoryCustomer(null); setPortalCustomer(null);
     if (typeof document !== 'undefined') document.getElementById('admin-main-content')?.scrollTo({ top: 0 });
   }, [customerId]);
@@ -391,6 +393,7 @@ const CRMOperationsCenter: React.FC = () => {
                 {pendingIds.has(c.id) && <div className="border-t border-gray-800 bg-yellow-500/5 px-4 py-2 text-xs font-medium text-yellow-300"><Bell className="mr-1.5 inline h-3.5 w-3.5" />Renewal follow-up queued</div>}
                 <div className="grid grid-cols-2 gap-2 border-t border-gray-800 p-3 sm:grid-cols-3"><button disabled={isPreviewPaidCustomer(c)} onClick={() => openEdit(c)} className="inline-flex min-h-11 items-center justify-center rounded-lg bg-gray-800 px-3 py-2 text-xs font-semibold text-gray-200"><Edit3 className="mr-1.5 h-3.5 w-3.5" />Edit</button><button onClick={() => void openHistory(c)} className="inline-flex min-h-11 items-center justify-center rounded-lg bg-purple-500/10 px-3 py-2 text-xs font-semibold text-purple-300"><History className="mr-1.5 h-3.5 w-3.5" />History</button><button disabled={!c.xui_line_url} onClick={() => c.xui_line_url && window.open(c.xui_line_url, '_blank', 'noopener,noreferrer')} className="inline-flex min-h-11 items-center justify-center rounded-lg bg-cyan-500/10 px-3 py-2 text-xs font-semibold text-cyan-300 disabled:opacity-40"><ExternalLink className="mr-1.5 h-3.5 w-3.5" />XUI</button></div>
                 {!isPreviewPaidCustomer(c) && c.source !== 'roomba_preview_trial' && <div className="border-t border-gray-800 px-4 py-3"><button type="button" onClick={() => setPortalCustomer(c)} className="min-h-11 rounded-xl border border-cyan-500/30 px-4 py-2 text-sm font-semibold text-cyan-200">Link website account</button></div>}
+                <p className="px-3 pt-2 text-xs text-gray-400">Saved service expiration: {dateTime(c.expiration_at)} (CRM)</p>
                 <RoombaCustomerStatus customerId={c.id} panelId={c.external_id} username={c.username} savedExpiresAt={c.expiration_at} />
                 {customerId===c.id&&c.source==='roomba_live_paid'&&import.meta.env.VITE_KS_CRM_ORIGINAL_LOGIN_RECOVERY==='1'&&<OriginalStreamingLoginRecovery key={c.id} customerId={c.id} panelId={c.external_id} />}
               </article>
@@ -443,7 +446,7 @@ const CRMOperationsCenter: React.FC = () => {
 
       <section className="grid grid-cols-2 gap-3 md:grid-cols-4 2xl:grid-cols-8">
         {metricCards.map(([name, value, Icon, color]) => (
-          <button key={name} disabled={name === 'Online now'} title={name === 'Online now' ? 'Live activity unavailable' : undefined} onClick={() => {
+          <button key={name} onClick={() => {
             setPage(1);
             document.getElementById('crm-customer-list')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
             if (name === 'Active service') setFilter('active');
@@ -496,7 +499,8 @@ const CRMOperationsCenter: React.FC = () => {
 
       {showForm && editing && <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 sm:items-center sm:p-4"><div className="max-h-[94vh] w-full overflow-y-auto rounded-t-3xl border border-gray-700 bg-gray-900 sm:max-w-4xl sm:rounded-3xl"><div className="sticky top-0 z-10 flex items-center justify-between border-b border-gray-800 bg-gray-900/95 px-4 py-4 sm:px-6"><div><p className="text-xs font-semibold uppercase tracking-widest text-red-400">Customer Record</p><h2 className="mt-1 text-xl font-bold text-white">Edit IPTV Customer</h2></div><button type="button" disabled={saving} onClick={closeForm} className="rounded-xl bg-gray-800 p-2 text-gray-400"><X className="h-5 w-5" /></button></div><form onSubmit={saveCustomer} className="space-y-6 p-4 sm:p-6">
         <p className="text-sm text-gray-300">{editing.username} · Panel ID {editing.external_id}</p>
-        <p className="text-sm text-amber-200">Edit contact details, device information and notes. Streaming credentials and provider service dates are protected.</p>
+        <p className="text-sm text-amber-200">Edit contact details, device information and notes. Streaming credentials remain protected.</p>
+        <button type="button" disabled={saving||isPreviewPaidCustomer(editing)||editing.external_id===3363337} onClick={()=>{setManualCustomer(editing);closeForm();}} className="rounded-xl border border-cyan-800 px-4 py-2 text-sm font-semibold text-cyan-200">Manual CRM adjustment</button>
         <div><h3 className="mb-3 text-sm font-semibold text-white">Customer details</h3><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{field('customer_name','Customer name')}{field('email','Email','email')}{field('phone','Phone','tel')}{field('device_name','Device name')}{field('device_type','Device type')}</div></div>
         <div className="grid gap-4 sm:grid-cols-2"><label><span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-400">Device notes</span><textarea value={form.device_notes} onChange={e=>setForm(f=>({...f,device_notes:e.target.value}))} rows={3} className="w-full rounded-xl border border-gray-700 bg-gray-950 px-3 py-2.5 text-sm text-white" /></label><label><span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-400">Internal notes</span><textarea value={form.notes} onChange={e=>setForm(f=>({...f,notes:e.target.value}))} rows={3} className="w-full rounded-xl border border-gray-700 bg-gray-950 px-3 py-2.5 text-sm text-white" /></label></div>
         {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
@@ -504,6 +508,7 @@ const CRMOperationsCenter: React.FC = () => {
       </form></div></div>}
 
 
+      {manualCustomer && <ManualCrmAdjustment key={manualCustomer.id} customer={manualCustomer} onClose={()=>setManualCustomer(null)} onSaved={()=>{setManualCustomer(null);setMessage('Manual CRM correction saved. XUI and payments were not changed.');void refresh();}} />}
       {portalCustomer && <CustomerPortalLink key={portalCustomer.id} customer={portalCustomer} onClose={() => setPortalCustomer(null)} />}
       {historyCustomer && <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/70 sm:items-center sm:p-4"><div className="max-h-[90vh] w-full overflow-y-auto rounded-t-3xl border border-gray-700 bg-gray-900 sm:max-w-2xl sm:rounded-3xl"><div className="sticky top-0 z-10 flex items-center justify-between border-b border-gray-800 bg-gray-900/95 px-5 py-4"><div><p className="text-xs font-semibold uppercase tracking-widest text-purple-400">Customer History</p><h2 className="mt-1 text-xl font-bold text-white">{historyCustomer.customer_name || historyCustomer.username}</h2></div><button onClick={() => { historyGeneration.current++; setHistoryCustomer(null); setHistoryActivities([]); }} className="rounded-xl bg-gray-800 p-2 text-gray-400"><X className="h-5 w-5" /></button></div><div className="grid gap-5 p-5 md:grid-cols-2">
         <div><div className="mb-3 flex items-center gap-2"><CreditCard className="h-4 w-4 text-green-400" /><h3 className="text-sm font-semibold text-white">Payment History</h3></div>{isLegacyPaidCustomer(historyCustomer) && <p className="mb-3 rounded-xl border border-cyan-500/20 bg-cyan-500/5 p-4 text-sm text-cyan-200">Paid under old pricing — confirmed by owner using XUI activation. Recorded payment amounts and dates are listed below. Any older $0 CRM entries are retained; they do not establish the amount received.</p>}<AdminPaymentHistory key={historyCustomer.id} payments={payments.filter(p=>p.customer_id===historyCustomer.id)} loading={loading} error={paymentReadError}/></div>

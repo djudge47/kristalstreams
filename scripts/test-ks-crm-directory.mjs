@@ -72,7 +72,7 @@ try{
  console.log('PASS: actual phone workspace renders five compact links, searches beyond row 1,000, resets pagination, saves list state privately and mounts summaries only on request.');
  fresh(390,{crmList:carried},id(6));tree=await loaded();assert.equal(nodes(tree).filter(n=>n.type==='article').length,1);assert.ok(text(tree).includes('Fictional 0006'));assert.ok(!text(tree).includes('Fictional 0001'));
  const back=nodes(tree).find(n=>n.type?.name==='Link'&&n.props.to==='/admin/crm');assert.deepEqual(back.props.state.crmList,carried);
- nodes(tree).find(n=>n.type==='button'&&text(n)==='Edit').props.onClick();tree=render();assert.match(renderToStaticMarkup(tree),/Edit IPTV Customer/);assert.equal(hooks.states[12].id,id(6));
+ nodes(tree).find(n=>n.type==='button'&&text(n)==='Edit').props.onClick();tree=render();assert.match(renderToStaticMarkup(tree),/Edit IPTV Customer/);assert.match(renderToStaticMarkup(tree),/user_6 · Panel ID 6/);
  fresh(390,back.props.state);tree=await loaded();assert.equal(directory(tree).props.rows[0].id,id(6));
  fresh(390,null,id(9999));tree=await loaded();assert.equal(nodes(tree).filter(n=>n.type==='article').length,0);assert.match(text(tree),/record is not available/);
  fresh(1280);tree=await loaded();assert.equal(nodes(tree).filter(n=>n.type==='article').length,6);assert.equal(directory(tree),undefined);assert.ok(nodes(tree).some(n=>n.props.id==='crm-workspace-tools'));
@@ -87,3 +87,4 @@ try{
  for(const key of ['__directoryHooks','__directoryClient','__directoryRoute'])delete globalThis[key];
  await rm(dir,{recursive:true,force:true});
 }
+

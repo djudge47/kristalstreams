@@ -1,0 +1,26 @@
+import assert from 'node:assert/strict';
+import {createManualCrmAdjustment} from '../_server/ks-crm-manual-adjustment.js';
+const id='11111111-1111-4111-8111-111111111111', actor='22222222-2222-4222-8222-222222222222';
+const env={VERCEL_ENV:'production',KS_CRM_MANUAL_ADJUSTMENT_ENABLED:'true',VITE_SUPABASE_URL:'https://jvmaliylbifeboxavrox.supabase.co',VITE_SUPABASE_ANON_KEY:'fixture',SUPABASE_SERVICE_ROLE_KEY:'fixture-service'};
+const before={package_name:'12 Months + 1 connection',connections_allowed:1,expiration_at:'2026-12-19T17:11:48.000Z',account_status:'active',monthly_price:null,renewal_at:null};
+const req={method:'POST',query:{view:'manual-adjustment'},headers:{origin:'https://www.kristalstream.com',host:'www.kristalstream.com','content-type':'application/json',authorization:'Bearer fixture'},body:{customerId:id,panelId:1261888,expected:before,proposed:{...before,expiration_at:'2027-12-19T21:58:41.000Z'},reason:'Verified provider expiration',confirmed:true}};
+let calls=[];
+let user={id:actor,email:'djudge47@gmail.com',email_confirmed_at:'2026-01-01'};
+let rpcResult={data:{customerId:id}};
+const createClient=(_url,key)=>key==='fixture'?{auth:{getUser:async()=>({data:{user}})}}:{rpc:async(name,args)=>{calls.push({name,args});return rpcResult;}};
+async function invoke(reqValue=req,envValue=env){let status,body;await createManualCrmAdjustment({env:envValue,createClient})(reqValue,{setHeader(){},status(v){status=v;return this;},json(v){body=v;return this;}});return {status,body};}
+assert.equal((await invoke()).status,200);
+assert.equal(calls.length,1);assert.equal(calls[0].name,'ks_crm_manual_adjustment');assert.equal(calls[0].args.p_actor,actor);assert.deepEqual(calls[0].args.p_proposed,req.body.proposed);
+calls=[];
+assert.equal((await invoke(req,{...env,VERCEL_ENV:'preview'})).status,503);
+assert.equal((await invoke(req,{...env,KS_CRM_MANUAL_ADJUSTMENT_ENABLED:'false'})).status,503);
+assert.equal((await invoke({...req,method:'GET'})).status,405);
+assert.equal((await invoke({...req,headers:{...req.headers,origin:'https://example.com'}})).status,403);
+assert.equal((await invoke({...req,headers:{...req.headers,authorization:''}})).status,401);
+assert.equal((await invoke({...req,body:{...req.body,confirmed:false}})).status,400);
+assert.equal((await invoke({...req,body:{...req.body,proposed:{...req.body.proposed,iptv_password:'forbidden'}}})).status,400);
+assert.equal((await invoke({...req,body:{...req.body,proposed:{...req.body.proposed,connections_allowed:100}}})).status,400);
+assert.equal((await invoke({...req,body:{...req.body,reason:'short'}})).status,400);
+user={...user,email:'customer@example.com'};assert.equal((await invoke()).status,403);assert.equal(calls.length,0);
+user={...user,email:'djudge47@gmail.com'};rpcResult={error:{message:'stale_adjustment'}};assert.equal((await invoke()).status,409);
+console.log('PASS: manual CRM endpoint authorization, disabled preview/runtime, same-origin, field allowlist, confirmation, invalid values, stale response and exact approved RPC payload.');
