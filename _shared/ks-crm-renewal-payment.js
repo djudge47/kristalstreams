@@ -1,5 +1,5 @@
 export const paymentMethods = Object.freeze({cash:'Cash',cash_app:'Cash App',zelle:'Zelle',paypal:'PayPal',venmo:'Venmo',bank_transfer:'Bank transfer',card_external:'Card payment received elsewhere',other:'Other'});
-export const paymentMethodLabel=value=>typeof value==='string'?(paymentMethods[value.replace(/^manual_/, '')]||value):'Not recorded';
+export const paymentMethodLabel=value=>typeof value==='string'?(paymentMethods[value.replace(/^manual_(?:historical_)?/, '')]||value):'Not recorded';
 export const paymentUuid=v=>typeof v==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(v);
 export function amountToCents(value){
   if(typeof value!=='string'||!/^\d{1,5}(?:\.\d{1,2})?$/.test(value.trim()))return null;
@@ -40,3 +40,4 @@ export function renewalPaymentApi({getToken,fetchImpl=fetch}){
     }finally{clearTimeout(timer);}
   };
 }
+

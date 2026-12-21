@@ -27,6 +27,7 @@ const {originalLoginRecoveryEnabled}=await import('../../_server/ks-admin-origin
 if(originalLoginRecoveryEnabled(process.env))process.env.VITE_KS_CRM_ORIGINAL_LOGIN_RECOVERY='1';else delete process.env.VITE_KS_CRM_ORIGINAL_LOGIN_RECOVERY;
 if(JSON.parse(await readFile('package.json','utf8')).dependencies?.pg!=='8.16.3')throw Error('Permanent PostgreSQL dependency missing');
 if(process.env.VERCEL_ENV==='production'&&process.env.KS_CRM_MANUAL_ADJUSTMENT_ENABLED==='true')process.env.VITE_KS_CRM_MANUAL_ADJUSTMENT='1';else delete process.env.VITE_KS_CRM_MANUAL_ADJUSTMENT;
+if(process.env.VERCEL_ENV==='production'&&process.env.KS_CRM_HISTORICAL_PAYMENT_ENABLED==='true')process.env.VITE_KS_CRM_HISTORICAL_PAYMENT='1';else delete process.env.VITE_KS_CRM_HISTORICAL_PAYMENT;
 const phase=pilotReleasePhase(process.env);
 const approvedPaidChoicePolicy=JSON.parse(await readFile(new URL('../config/ks-paid-choice-approved-bouquets.json',import.meta.url),'utf8'));
 const choiceMode=paidChoiceBuildMode(process.env,phase,approvedPaidChoicePolicy);
@@ -84,5 +85,6 @@ for(const [cmd,args] of [[process.execPath,['scripts/ks-customer-access-release-
 
 
 // The full gateway permission suite was independently passed on native PostgreSQL; PGlite session identity differs. Preserve the fixture for investigation and use native-worker-gateway.sql as the authority for that suite.
+
 
 
