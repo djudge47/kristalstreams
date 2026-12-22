@@ -3,19 +3,24 @@ import { createClient } from '@supabase/supabase-js';
 import { createLiveWebhookCandidate } from './ks-live-webhook-candidate.js';
 import { createLiveBindingReader } from './ks-preview-payment-adapter.js';
 import { verifiedCheckoutIntent } from '../../_server/ks-checkout-intent.js';
+import { createRenewalReceiptHandoff, renewalReceiptEnabled } from './ks-renewal-receipt-handoff.js';
 import {automaticProductionEnabled} from './ks-live-worker-contract.js';
 const target='https://jvmaliylbifeboxavrox.supabase.co';
-export function createReleaseCore({enabled=false,stripe,admin,signingSecret}={}){
+export function createReleaseCore({enabled=false,stripe,admin,signingSecret,env={}}={}){
  if(enabled!==true)return createLiveWebhookCandidate();
+ const allowRenewal=renewalReceiptEnabled(env);
  const checkedStripe={webhooks:stripe.webhooks,checkout:{sessions:{async retrieve(id,options){
   const session=await stripe.checkout.sessions.retrieve(id,options);
   if(session?.id===id&&session.livemode===true&&session.payment_status==='paid'){
    const intent=await verifiedCheckoutIntent(session,{admin,environment:'production',live:true});
-   if(intent.kind!=='new_service'||intent.newServiceAttested!==true||intent.sessionId!==id||intent.receiptOnly!==true)throw Error('unsupported_purchase_binding');
+   const newService=intent.kind==='new_service'&&intent.newServiceAttested===true;
+   const renewal=allowRenewal&&intent.kind==='renewal'&&intent.newServiceAttested===false&&session.metadata.checkout_binding_version==='2';
+   if((!newService&&!renewal)||intent.sessionId!==id||intent.receiptOnly!==true)throw Error('unsupported_purchase_binding');
   }
   return session;
  }}}};
- return createLiveWebhookCandidate({enabled:true,stripe:checkedStripe,signingSecret,bindings:createLiveBindingReader(admin),admin});
+ return createLiveWebhookCandidate({enabled:true,stripe:checkedStripe,signingSecret,bindings:createLiveBindingReader(admin,{allowRenewal}),admin,
+  ...(allowRenewal?{renewalHandoff:createRenewalReceiptHandoff({env})}:{})});
 }
 export function releaseEnabled(env=process.env){
  return env.VERCEL_ENV==='production'&&env.KS_LIVE_RECEIPT_WEBHOOK_ENABLED==='true';
@@ -53,10 +58,11 @@ export default async function productionWebhook(req,res){
   let size=0;const chunks=[];for await(const chunk of req){const bytes=Buffer.isBuffer(chunk)?chunk:Buffer.from(chunk);size+=bytes.length;if(size>1048576)return reply(413,'payload_too_large');chunks.push(bytes);}
   const stripe=new Stripe(key,{timeout:10000,maxNetworkRetries:0});
   const admin=createClient(target,adminKey,{auth:{persistSession:false,autoRefreshToken:false}});
-  const core=createReleaseCore({enabled:true,stripe,admin,signingSecret});
+  const core=createReleaseCore({enabled:true,stripe,admin,signingSecret,env:process.env});
   const result=await core({method:req.method,rawBody:Buffer.concat(chunks,size),signature:signatures[0]});
   const wake=await wakeAfterVerifiedReceipt({result});
   if(wake.state!=='not_triggered')console.log('Automatic receipt wake: '+wake.state);
   return reply(result.status,result.body.code);
  }catch{return reply(503,'payment_requires_review');}
 }
+

@@ -37,7 +37,7 @@ function checkoutMode(context) {
   throw new PaymentError(503, 'The updated checkout is not configured for this environment.');
 }
 
-function validateRow(row, { userId, requestId, order, kind, origin, email, live = false, bindingVersion = 1, renewalCustomerId }) {
+function validateRow(row, { userId, requestId, order, kind, origin, email, live = false, bindingVersion = 1, renewalCustomerId, expectedExternalId }) {
   if (!row || row.user_id !== userId || row.request_id !== requestId || row.livemode !== live
     || row.tier !== order.tier || row.connections !== order.connections || row.duration_days !== order.days
     || row.amount_cents !== order.cents || row.currency !== 'usd' || row.kind !== kind
@@ -45,6 +45,7 @@ function validateRow(row, { userId, requestId, order, kind, origin, email, live 
     || (bindingVersion === 2 && (!live || kind !== 'renewal' || row.renewal_customer_id !== renewalCustomerId
       || !Number.isSafeInteger(row.renewal_external_id) || row.renewal_external_id <= 0))
     || (bindingVersion === 1 && (row.renewal_customer_id != null || row.renewal_external_id != null))
+    || (expectedExternalId !== undefined && (bindingVersion !== 2 || row.renewal_external_id !== expectedExternalId))
     || !Number.isInteger(row.created_epoch) || !Number.isInteger(row.expires_epoch)
     || row.expires_epoch !== row.created_epoch + 3600
     || !(row.checkout_session_id === null || sessionPattern(live).test(row.checkout_session_id))) throw unavailable();
@@ -75,7 +76,7 @@ function payableUrl(session) {
 
 // New live admission also requires receipt-only fulfillment. Existing Preview
 // request IDs, Stripe parameters and idempotency keys retain their v1 protocol.
-export async function createBoundCheckout({ body, user, order, context, origin, env = process.env, now = Date.now }) {
+export async function createBoundCheckout({ body, user, order, context, origin, env = process.env, now = Date.now, expectedExternalId }) {
   const live = checkoutMode(context);
   if (env.KS_CHECKOUT_INTENT_ENABLED !== 'true' || env.VERCEL_ENV !== context.environment
     || (live && context.receiptOnlyLive !== true)) {
@@ -92,7 +93,7 @@ export async function createBoundCheckout({ body, user, order, context, origin, 
   }
   const bindingVersion = selected === undefined ? 1 : 2;
   if (body.checkoutReference !== undefined && !sessionPattern(live).test(body.checkoutReference)) throw conflict();
-  const expected = { userId: user.id, requestId, order, kind, origin, email: user.email, live, bindingVersion, renewalCustomerId: selected };
+  const expected = { userId: user.id, requestId, order, kind, origin, email: user.email, live, bindingVersion, renewalCustomerId: selected, expectedExternalId };
   const { data, error } = await context.admin.rpc(bindingVersion === 2 ? 'ks_reserve_live_service_checkout_request'
     : live ? 'ks_reserve_live_checkout_request' : 'ks_reserve_checkout_request', {
     p_user_id: user.id, p_request_id: requestId, p_tier: order.tier, p_connections: order.connections,

@@ -2,7 +2,7 @@ import { createPaidRenewalReadProvider } from './ks-crm-renewal-live-provider.js
 import { verifyPaidRenewalReview } from './ks-paid-renewal-verification.js';
 import { savePaidRenewalQuoteApproval } from './ks-paid-renewal-approval.js';
 import { PaymentError } from './ks-payment-validation.js';
-const project = 'https://wftfxerblhlsxiijtfbo.supabase.co';
+const project = 'https://jvmaliylbifeboxavrox.supabase.co';
 const options = { auth: { persistSession: false, autoRefreshToken: false } };
 const uuid = v => typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(v);
 export function createPaidRenewalReviewHandler({ createClient, env = process.env, now = Date.now,
