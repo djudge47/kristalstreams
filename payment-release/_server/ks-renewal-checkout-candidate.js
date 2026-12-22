@@ -46,7 +46,7 @@ export async function createRenewalCheckoutCandidate({
   // identity and external line binding, not merely query CRM by UUID.
   if (owned?.userId !== user.id || owned.customer?.id !== selection.customerId
     || owned.approved !== true || owned.customer.trial !== false) throw reviewRequired();
-  const customer = owned.customer;
+  const customer = { ...owned.customer };
   const price = getCustomerRetailPrice(customer);
   if (!price || price.months !== requested.months || price.connections !== requested.connections
     || price.totalCents !== order.cents) throw reviewRequired();
@@ -59,6 +59,12 @@ export async function createRenewalCheckoutCandidate({
   if (review.status !== 'catalog_compatible' || review.currentMonths !== requested.months
     || review.currentConnections !== requested.connections
     || review.packageId !== String(snapshot.line.packageId)) throw reviewRequired();
+  // Reconfirm the exact saved price, service identity and link after provider
+  // reads. The reserve RPC independently checks the current external binding.
+  const current = await resolveOwnedService(selection);
+  const fields = ['id','external_id','username','trial','source','payment_status','package_name','connections_allowed','monthly_price','expiration_at'];
+  if (current?.userId !== user.id || current.approved !== true
+    || fields.some(field => current.customer?.[field] !== customer[field])) throw reviewRequired();
   // Reconfirm readiness after provider reads. No provider mutation here.
   if (await verifyReady(selection) !== true || now() >= Date.parse(review.validUntil)) throw unavailable();
   return createBoundCheckout({ body, user, order, context, origin: 'https://kristalstream.com', env, now,

@@ -77,6 +77,7 @@ for (const [name, change] of [
   ['unexpected client authority', f => f.args.body.externalId = 123],
   ['custom price', f => f.customer.monthly_price = 17],
   ['wrong provider line', f => f.snapshot.line.id = 124],
+  ['saved price changed during provider read', f => f.args.readProviderSnapshot = async () => { f.customer.monthly_price = 17; return f.snapshot; }],
   ['stale provider snapshot', f => f.snapshot.checkedAt = new Date(now - 30000).toISOString()],
   ['insufficient credits', f => f.snapshot.account.credits = 0],
   ['unverified channel group', f => f.snapshot.line.bouquetIds.push(99)],
