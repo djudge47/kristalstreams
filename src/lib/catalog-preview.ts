@@ -287,7 +287,7 @@ export const catalogPreviewItems: readonly CatalogPreviewItem[] = [
 ];
 
 
-/** Standalone award-show posters. Do not add these to the hero or rotating poster list. */
+/** Live TV award-event artwork. Keep these out of both rotating poster lists. */
 export const awardCatalogPreviewItems: readonly CatalogPreviewItem[] = [
   {
     id: 610,
@@ -319,9 +319,15 @@ export const awardCatalogPreviewItems: readonly CatalogPreviewItem[] = [
   }
 ];
 
+// The homepage catalog carousel is for rotating movie and series posters only.
+// Live programs and award broadcasts share the fixed Live TV poster grid.
+export const catalogSliderItems = catalogPreviewItems.filter(item => item.type !== 'live');
+export const liveTvPosterItems = [...catalogPreviewItems.filter(item => item.type === 'live'), ...awardCatalogPreviewItems];
+
 export function findCatalogPreview(type: string | undefined, id: string | undefined) {
   if (!id || !/^[1-9]\d*$/.test(id)) return undefined;
   const number = Number(id);
   if (!Number.isSafeInteger(number)) return undefined;
   return [...catalogPreviewItems, ...awardCatalogPreviewItems, ...previousCatalogPreviewItems].find(item => item.id === number && item.type === type);
 }
+

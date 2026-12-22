@@ -2,7 +2,7 @@ import React, { useCallback, useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
-import { awardCatalogPreviewItems, catalogPreviewItems as trendingContent } from '../lib/catalog-preview';
+import { liveTvPosterItems, catalogSliderItems as trendingContent } from '../lib/catalog-preview';
 import { loopStart, moveLoop, orderedLoop, settleLoop } from '../lib/slider-loop';
 
 const TrendingSlider: React.FC = () => {
@@ -153,10 +153,10 @@ const TrendingSlider: React.FC = () => {
           </button>
         </div>
 
-        <section className="mt-10" aria-labelledby="award-posters-title">
-          <h3 id="award-posters-title" className="mb-4 text-lg font-semibold text-white">Award Shows</h3>
-          <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-            {awardCatalogPreviewItems.map(item => (
+        <section className="mt-10" aria-labelledby="live-tv-posters-title">
+          <h3 id="live-tv-posters-title" className="mb-4 text-lg font-semibold text-white">Live TV</h3>
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+            {liveTvPosterItems.map(item => (
               <Link
                 key={item.id}
                 to={`/content/${item.type}/${item.id}`}
@@ -169,12 +169,12 @@ const TrendingSlider: React.FC = () => {
                     width={item.posterWidth}
                     height={item.posterHeight}
                     className="block h-full w-full object-contain"
-                    loading="lazy"
+                    loading="eager"
                     decoding="async"
                   />
                 </div>
                 <h4 className="mt-2 text-sm font-medium text-white group-hover:text-primary">{item.title}</h4>
-                <p className="mt-1 text-xs text-gray-400">{item.category} · {item.releaseYear}</p>
+                <p className="mt-1 text-xs text-gray-400">{item.category} · {item.featuredLabel ?? item.releaseYear}</p>
               </Link>
             ))}
           </div>
