@@ -35,7 +35,7 @@ function fixture(settings = {}) {
     if (state.wait) await state.wait;
     if (state.providerThrows) throw new Error('sensitive-provider');
     const content = action.readAction === 'user_info' ? { status: 'connected', account: { id: '12', ...state.account } }
-      : { status: 'line_ready', line: { ...line, ...state.line, password: 'sensitive-password' } };
+      : { status: state.lineStatus ?? 'line_ready', line: { ...line, ...state.line, password: 'sensitive-password' } };
     res.status(state.providerCode ?? 200).json({ transport: 'fixie', mode: 'read-only', databaseWrites: false, ...content, ...state.envelope });
   };
   const handler = createCustomerStatusHandler({ env: { ...env, ...state.env }, createClient, readFactory, now: () => time });
@@ -87,9 +87,29 @@ await test('server-selected line and current reseller verified; only safe status
   assert.equal(result.body.line.access, 'within_service_period'); assert.equal(result.body.databaseWrites, false);
 });
 await test('wrong line, username or reseller fails closed without leaking returned identity', async () => {
-  for (const change of [{ id: '999' }, { username: 'sensitive-wrong-customer' }, { resellerId: '99' }]) {
-    const f = fixture({ line: change }); const result = await f.request(); assert.equal(result.code, 502); assert.equal(result.body.line, undefined);
+  for (const [change, failedChecks, labels] of [
+    [{ id: '999' }, ['line_id'], ['panel line ID']],
+    [{ username: 'sensitive-wrong-customer' }, ['username'], ['streaming username']],
+    [{ username: null }, ['username'], ['streaming username']],
+    [{ resellerId: '99' }, ['reseller'], ['reseller ownership']],
+    [{ id: '999', username: 'sensitive-wrong-customer', resellerId: '99' },
+      ['line_id','username','reseller'], ['panel line ID','streaming username','reseller ownership']],
+  ]) {
+    const f = fixture({ line: change }); const result = await f.request();
+    assert.equal(result.code, 502); assert.equal(result.body.line, undefined);
+    assert.deepEqual(result.body.diagnostic, { step: 'line', reason: 'identity_mismatch', failedChecks });
+    for (const label of labels) assert.ok(result.body.error.includes(label));
+    assert.ok(result.body.error.includes('Saved CRM records have not changed.'));
+    assert.ok(!JSON.stringify(result.body).includes('999'));
+    assert.ok(!JSON.stringify(result.body).includes('sensitive-'));
+    assert.deepEqual(f.calls.provider.map(a => a.readAction), ['user_info','get_line']);
   }
+});
+await test('unready provider line reports a fixed response label and does not disclose provider values', async () => {
+  const f = fixture({ lineStatus: 'sensitive-unready' });
+  const result = await f.request(); assert.equal(result.code, 502); assert.equal(result.body.line, undefined);
+  assert.deepEqual(result.body.diagnostic, { step: 'line', reason: 'identity_mismatch', failedChecks: ['line_response'] });
+  assert.ok(result.body.error.includes('provider line response'));
 });
 await test('invalid snapshots and provider failures never appear successful', async () => {
   for (const setting of [{ providerCode: 502 }, { providerThrows: true }, { account: { id: null } }, { envelope: { databaseWrites: true } },
