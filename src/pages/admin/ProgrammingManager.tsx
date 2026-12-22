@@ -156,7 +156,7 @@ export default function ProgrammingManager() {
           </div>
           <span className="rounded-full border border-amber-500/30 bg-yellow-500/10 px-3 py-1 text-sm font-semibold text-amber-200">Draft only · Assignment disabled</span>
         </div>
-        <p className="max-w-3xl text-sm leading-6 text-gray-400">Choose groups for future subscriptions. The saved provider list is from December 18, 2026. Only the three approved defaults have verified provider IDs. Saving changes the CRM draft, not XUI.</p>
+        <p className="max-w-3xl text-sm leading-6 text-gray-400">Choose groups for future subscriptions. The saved provider list is from December 22, 2026. All 110 directory IDs are matched to the provider panel; only approved defaults are authorized for paid provisioning. Saving changes the CRM draft, not XUI.</p>
       </header>
 
       <div className="grid gap-5 lg:grid-cols-2">
@@ -177,7 +177,7 @@ export default function ProgrammingManager() {
                   <input type="checkbox" disabled={readOnly} checked={draft.selected.includes(bouquet)} onChange={event => { try { change(selectCatalogBouquet(draft,bouquet,event.target.checked)); } catch { setError('Selection could not be added. Check the saved catalog and try again.'); } }} className="h-5 w-5 shrink-0" />
                   <span className="min-w-0 break-words">
                     <span className="block font-semibold text-white">{bouquet}</span>
-                    <span className="block text-xs text-gray-400">{Object.prototype.hasOwnProperty.call(VERIFIED_DEFAULT_IDS,bouquet) ? 'Verified default ID ' + VERIFIED_DEFAULT_IDS[bouquet] : 'Provider ID not verified'}</span>
+                    <span className="block text-xs text-gray-400">{Object.prototype.hasOwnProperty.call(VERIFIED_DEFAULT_IDS,bouquet) ? 'Verified default ID ' + VERIFIED_DEFAULT_IDS[bouquet] : (PROGRAMMING_CATALOG.find(item=>item.name===bouquet) ? 'Directory ID '+PROGRAMMING_CATALOG.find(item=>item.name===bouquet)?.providerId+' · Not authorized for automatic assignment' : 'Provider ID not verified')}</span>
                   </span>
                 </label>
                 {PROGRAMMING_CATALOG.some(item => item.name===bouquet) && <span className="text-xs text-gray-400">{PROGRAMMING_CATALOG.filter(item=>item.name===bouquet).map(item => [item.streams===null?'Streams unknown':item.streams>0?item.streams.toLocaleString()+' streams':'',item.movies===null?'Movies unknown':item.movies>0?item.movies.toLocaleString()+' movies':'',item.series===null?'Series unknown':item.series>0?item.series.toLocaleString()+' series':'',item.stations===null?'Stations unknown':item.stations>0?item.stations.toLocaleString()+' stations':''].filter(Boolean).join(' · '))}</span>}
