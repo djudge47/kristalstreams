@@ -1,3 +1,4 @@
+import { renewalReceiptEnabled } from './ks-renewal-receipt-handoff.js';
 import { createBoundCheckout } from '../../_server/ks-checkout-intent.js';
 import { PaymentError, validateOrder } from '../../_server/ks-payment-validation.js';
 import { buildRequestedRenewalReview } from '../../_server/ks-crm-renewal-order-review.js';
@@ -19,12 +20,12 @@ export async function createRenewalCheckoutCandidate({
   body, user, context, origin, env = process.env, now = Date.now,
   resolveOwnedService, readProviderSnapshot, verifyReady,
 } = {}) {
-  if (env.KS_RENEWAL_CHECKOUT_ENABLED !== 'true' || env.KS_CHECKOUT_INTENT_ENABLED !== 'true'
+  if (!renewalReceiptEnabled(env) || env.KS_RENEWAL_CHECKOUT_ENABLED !== 'true' || env.KS_CHECKOUT_INTENT_ENABLED !== 'true'
     || env.VERCEL_ENV !== 'production' || context?.environment !== 'production'
     || context.live !== true || context.receiptOnlyLive !== true
     || typeof verifyReady !== 'function' || typeof resolveOwnedService !== 'function'
     || typeof readProviderSnapshot !== 'function') throw unavailable();
-  if (origin !== 'https://www.kristalstream.com') throw new PaymentError(403, 'Use the Kristal Streams website.');
+  if (!['https://www.kristalstream.com', 'https://kristalstream.com'].includes(origin)) throw new PaymentError(403, 'Use the Kristal Streams website.');
   if (!uuid(user?.id) || user.is_anonymous !== false || !user.email
     || !Number.isFinite(Date.parse(user.email_confirmed_at))) throw new PaymentError(403, 'Confirm your email and sign in.');
   if (!body || typeof body !== 'object' || Array.isArray(body)
@@ -60,6 +61,6 @@ export async function createRenewalCheckoutCandidate({
     || review.packageId !== String(snapshot.line.packageId)) throw reviewRequired();
   // Reconfirm readiness after provider reads. No provider mutation here.
   if (await verifyReady(selection) !== true || now() >= Date.parse(review.validUntil)) throw unavailable();
-  return createBoundCheckout({ body, user, order, context, origin, env, now,
+  return createBoundCheckout({ body, user, order, context, origin: 'https://kristalstream.com', env, now,
     expectedExternalId: Number(customer.external_id) });
 }

@@ -28,7 +28,7 @@ function fixture() {
           assert.equal(p.p_customer, customerId);
           row ??= { user_id: owner, request_id: request, livemode: true, tier: 'bronze',
             connections: 1, duration_days: 30, amount_cents: 2000, currency: 'usd', kind: 'renewal',
-            return_origin: args.origin, customer_email: args.user.email, binding_version: 2,
+            return_origin: 'https://kristalstream.com', customer_email: args.user.email, binding_version: 2,
             renewal_customer_id: customerId, renewal_external_id: args.fixtureExternalId ?? 123, created_epoch: now / 1000,
             expires_epoch: now / 1000 + 3600, checkout_session_id: null };
           return { data: row };
@@ -49,7 +49,9 @@ function fixture() {
         retrieve: async () => session,
       } } } },
     origin: 'https://www.kristalstream.com', env: { KS_RENEWAL_CHECKOUT_ENABLED: 'true',
-      KS_CHECKOUT_INTENT_ENABLED: 'true', VERCEL_ENV: 'production' },
+      KS_CHECKOUT_INTENT_ENABLED: 'true', KS_RENEWAL_RECEIPT_HANDOFF_ENABLED: 'true',
+      KS_LIVE_RECEIPT_WEBHOOK_ENABLED: 'true', KS_LIVE_RECEIPT_ONLY_ENABLED: 'true',
+      KS_LIVE_PAYMENTS_ENABLED: 'false', VERCEL_ENV: 'production' },
     now: () => now, verifyReady: async () => true,
     resolveOwnedService: async () => ({ userId: owner, approved: true, customer }),
     readProviderSnapshot: async () => snapshot,
@@ -66,6 +68,7 @@ test('binds exact fictional service and reuses the session on retry', async () =
 });
 for (const [name, change] of [
   ['disabled', f => delete f.args.env.KS_RENEWAL_CHECKOUT_ENABLED],
+  ['receipt handoff locked', f => delete f.args.env.KS_RENEWAL_RECEIPT_HANDOFF_ENABLED],
   ['missing readiness', f => delete f.args.verifyReady],
   ['readiness denied', f => f.args.verifyReady = async () => false],
   ['readiness revoked after reads', f => { let n = 0; f.args.verifyReady = async () => ++n === 1; }],
