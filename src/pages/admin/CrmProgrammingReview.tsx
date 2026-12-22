@@ -14,8 +14,9 @@ export default function CrmProgrammingReview({customerId,username}:{customerId:s
    if(!data.session?.access_token)throw Error('Sign in as administrator.');
    const response=await fetch('/api/ks-roomba-crm?view=customer-programming&customerId='+encodeURIComponent(customerId),{headers:{Authorization:'Bearer '+data.session.access_token},cache:'no-store'});
    const body=await response.json();
+   if(!response.ok){const step=['account','line','packages'].includes(body?.diagnostic?.step)?body.diagnostic.step:'request';const reason=['identity_mismatch','verification_failed','connection_failed','timeout'].includes(body?.diagnostic?.reason)?body.diagnostic.reason:'unavailable';setError(`Programming check failed: HTTP ${response.status}; ${step}; ${reason}. No changes were made.`);return;}
    const r=body.bouquetReview;
-   if(!response.ok||body.mode!=='read-only'||body.databaseWrites!==false||!r||r.providerWrites!==false||!Array.isArray(r.current)||!Array.isArray(r.allowed)||!r.current.length||!r.current.every((id:number)=>r.allowed.includes(id)))throw Error('Verified programming is unavailable. No changes were made.');
+   if(body.mode!=='read-only'||body.databaseWrites!==false||!r||r.providerWrites!==false||!Array.isArray(r.current)||!Array.isArray(r.allowed)||!r.current.length||!r.current.every((id:number)=>r.allowed.includes(id))){setError('Programming response did not meet the read-only verification contract. No changes were made.');return;}
    setReview(r);setSelected([...r.current]);
   }catch{setError('Verified programming is unavailable. No changes were made.');}
   finally{setBusy(false);}
