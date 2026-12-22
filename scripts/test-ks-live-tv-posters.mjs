@@ -18,5 +18,6 @@ assert.match(component,/aria-labelledby="live-tv-posters-title"/);
 assert.match(component,/liveTvPosterItems\.map/);
 assert.match(component,/grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5/);
 assert.match(component,/object-contain/);
+assert.match(component.split('aria-labelledby="live-tv-posters-title"')[1],/style=\{item\.contrast === undefined/);
 assert.doesNotMatch(component,/awardCatalogPreviewItems\.map/);
 console.log('PASS: five fixed Live TV posters; two current sitcoms; awards absent from homepage; no lost detail links.');
