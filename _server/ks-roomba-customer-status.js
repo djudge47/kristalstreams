@@ -13,7 +13,7 @@ const lineId = value => ['string', 'number'].includes(typeof value) && /^[1-9]\d
 const readLabels = { account: 'account check', line: 'customer line check', packages: 'package list check' };
 const timeoutReasons = new Set(['TIMEOUT','KS_RESPONSE_TIMEOUT','UND_ERR_CONNECT_TIMEOUT','UND_ERR_HEADERS_TIMEOUT','UND_ERR_BODY_TIMEOUT','ETIMEDOUT']);
 class StatusReadFailure extends Error {
-  constructor(step, reason) { super('xui_read_failed'); this.step = step; this.reason = reason; }
+  constructor(step, reason, failedChecks = []) { super('xui_read_failed'); this.step = step; this.reason = reason; this.failedChecks = failedChecks; }
 }
 function readFailure(step, code, body) {
   const reason = timeoutReasons.has(body?.reason) ? 'timeout'
@@ -32,8 +32,14 @@ function failureReply(error, reviewRenewal) {
     provider_refused: 'was refused by XUI', configuration_unavailable: 'could not connect with the configured settings',
     invalid_response: 'returned incomplete or unreadable details', connection_failed: 'could not reach XUI',
     identity_mismatch: 'did not match the saved customer and reseller', verification_failed: 'returned details that could not be verified' };
-  return { error: `The XUI ${readLabels[error.step]} ${description[error.reason]}. Saved CRM records have not changed.`,
-    diagnostic: { step: error.step, reason: error.reason } };
+  // Only fixed field labels are disclosed; never return an unverified provider identity.
+  const labels = { line_response: 'provider line response', line_id: 'panel line ID',
+    username: 'streaming username', reseller: 'reseller ownership' };
+  const failedChecks = error.reason === 'identity_mismatch'
+    ? Object.keys(labels).filter(key => error.failedChecks?.includes(key)) : [];
+  const detail = failedChecks.length ? ` Failed verification: ${failedChecks.map(key => labels[key]).join(', ')}.` : '';
+  return { error: `The XUI ${readLabels[error.step]} ${description[error.reason]}.${detail} Saved CRM records have not changed.`,
+    diagnostic: { step: error.step, reason: error.reason, ...(failedChecks.length ? { failedChecks } : {}) } };
 }
 
 // The server selects the line reference, verifies the current reseller, and
@@ -166,9 +172,13 @@ export function createCustomerStatusHandler({ createClient, env = process.env, n
           if ((!paidBinding&&account.status !== 'connected') || !lineId(account.account?.id)) throw new StatusReadFailure('account', 'verification_failed');
           const result = await read(factory({ readAction: 'get_line', lineId: String(customer.external_id) }), 'line');
           const line = result.line;
-          if (result.status !== 'line_ready' || line?.id !== String(customer.external_id)
-            || typeof line.username !== 'string' || !/^[A-Za-z0-9_.-]{3,64}$/.test(line.username)
-            || (!paidBinding&&line.username !== customer.username) || line.resellerId !== String(account.account.id)) throw new StatusReadFailure('line', 'identity_mismatch');
+          if (result.status !== 'line_ready' || !line) throw new StatusReadFailure('line', 'identity_mismatch', ['line_response']);
+          const failedChecks = [];
+          if (line.id !== String(customer.external_id)) failedChecks.push('line_id');
+          if (typeof line.username !== 'string' || !/^[A-Za-z0-9_.-]{3,64}$/.test(line.username)
+            || (!paidBinding && line.username !== customer.username)) failedChecks.push('username');
+          if (line.resellerId !== String(account.account.id)) failedChecks.push('reseller');
+          if (failedChecks.length) throw new StatusReadFailure('line', 'identity_mismatch', failedChecks);
           if (!Number.isFinite(Date.parse(line.expiresAt)) || !Number.isInteger(line.connections) || line.connections < 1 || line.connections > 32
             || ![line.trial, line.enabled, line.adminEnabled].every(value => typeof value === 'boolean')) throw new StatusReadFailure('line', 'verification_failed');
           let renewalContext;
