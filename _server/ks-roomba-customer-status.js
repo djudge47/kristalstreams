@@ -81,7 +81,7 @@ export function createCustomerStatusHandler({ createClient, env = process.env, n
     const { renewalContext, ...line } = entry;
     if (reviewRequestedOrder) return { line: snapshot(line),
       requestedOrder: buildRequestedRenewalReview({ ...renewalContext, customer }, requested, now()) };
-    return { line: snapshot(line), ...(reviewRenewal ? {
+    return { line: snapshot(line), ...(reviewBouquets ? { bouquetReview: entry.bouquetReview } : {}), ...(reviewRenewal ? {
       renewal: buildRenewalReview(renewalContext, now()),
       preservation: buildPreservationReview(renewalContext, customer, now()),
       testApproval: issueRenewalTestReview({ context: renewalContext, customer, actorId, secret: env.ROOMBA_PREVIEW_SECRET, now: now() }),
