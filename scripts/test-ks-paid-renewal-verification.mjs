@@ -21,7 +21,8 @@ const {PGlite}=await import(process.env.KS_PGLITE_MODULE||'@electric-sql/pglite'
 const db=new PGlite();let sequence=0,passed=0;
 let lastSqlFailure;
 const query=async(sql,args=[])=> {try{return(await db.query(sql,args)).rows;}catch(error){lastSqlFailure={message:error.message,where:error.where};throw error;}};
-const project='https://wftfxerblhlsxiijtfbo.supabase.co';
+const historicalProject='https://wftfxerblhlsxiijtfbo.supabase.co';
+const project='https://jvmaliylbifeboxavrox.supabase.co';
 const env={VERCEL_ENV:'production',VITE_SUPABASE_URL:project,VITE_SUPABASE_ANON_KEY:'fictional-anon',SUPABASE_SERVICE_ROLE_KEY:'fictional-service'};
 async function check(name,fn){await fn();passed++;console.log(`PASS: ${name}`);}
 async function fixture({currentMonths=6}={}){
@@ -396,7 +397,7 @@ try{
   });
   await check('admin GET handler verifies server identity, strips private fields and never accepts target or actor overrides',async()=>{
     const f=await ownerFixture(),restoredProject='https://jvmaliylbifeboxavrox.supabase.co';
-    // The historical renewal fixtures above use the original project binding.
+    // Renewal fixtures now use the restored project; historical Preview retains the original project binding.
     // The admin history endpoint has distinct current Production/Preview allowlists.
     const createHandler=(deploymentEnv,url)=>createAdminPaymentHistoryHandler({
       env:{...env,VERCEL_ENV:deploymentEnv,VITE_SUPABASE_URL:url},
@@ -409,7 +410,7 @@ try{
     const call=async(handler,patch={})=>{const res={headers:{},code:200,setHeader(k,v){this.headers[k]=v;},status(c){this.code=c;return this;},json(body){this.body=body;return this;}};await handler({method:'GET',headers:{authorization:'Bearer fictional'},query:{view:'admin-website-payments'},...patch},res);return res;};
     for(const [deploymentEnv,url,endpoint] of [
       ['production',restoredProject,'/api/ks-roomba-crm'],
-      ['preview',project,'/api/ks-preview-paid-orders'],
+      ['preview',historicalProject,'/api/ks-preview-paid-orders'],
     ]){
       const handler=createHandler(deploymentEnv,url);
       const ok=await call(handler);assert.equal(ok.code,200);assert.equal(ok.headers['Cache-Control'],'private, no-store');assert.ok(ok.body.payments.some(p=>p.id===f.reference));
@@ -421,7 +422,7 @@ try{
       }});assert.equal(loaded.error,null);assert.ok(loaded.data.some(p=>p.id===f.reference));
     }
     const calls=f.state.rpcs;
-    for(const [deploymentEnv,url] of [['production',project],['preview',restoredProject]]){
+    for(const [deploymentEnv,url] of [['production',historicalProject],['preview',restoredProject]]){
       const handler=createAdminPaymentHistoryHandler({env:{...env,VERCEL_ENV:deploymentEnv,VITE_SUPABASE_URL:url},createClient:()=>assert.fail('wrong project must be rejected before either client is constructed')});
       assert.equal((await call(handler)).code,503);
     }
