@@ -15,6 +15,7 @@ export function createRestoredCrmReadRoute({env=process.env,createClient,readFac
  const readSettings={...settings,env:Object.freeze({...internalEnv,KS_LIVE_PROVIDER_WRITE_ENABLED:'false'})};
  const status=createCustomerStatusHandler(readSettings);
  const comparison=createCustomerStatusHandler({...readSettings,comparePackage:true});
+ const programming=createCustomerStatusHandler({...readSettings,reviewBouquets:true});
  const serviceSync=createServiceSyncHandler(settings);
  const paymentHistory=createAdminPaymentHistoryHandler({env:internalEnv,createClient});
  const historicalPayment=createHistoricalPaymentHandler({env:internalEnv,createClient});
@@ -29,6 +30,11 @@ export function createRestoredCrmReadRoute({env=process.env,createClient,readFac
   // Payment history depends on admin/database authorization, never the XUI write/read switches.
   if(req.query?.view==='admin-website-payments'&&internalEnv.VERCEL_ENV==='production')return paymentHistory(req,res);
   if(internalEnv.VERCEL_ENV!=='production'||internalEnv.KS_LIVE_PROVIDER_READ_ENABLED!=='true'||!['true','false'].includes(internalEnv.KS_LIVE_PROVIDER_WRITE_ENABLED))return res.status(503).json({error:'XUI status checks are unavailable.'});
+  if(req.query?.view==='customer-programming'&&internalEnv.KS_CRM_BOUQUET_READ_ENABLED==='true'){
+   if(req.method!=='GET'){res.setHeader('Allow','GET');return res.status(405).json({error:'Method not allowed.'});}
+   if(Object.keys(req.query||{}).some(k=>!['view','customerId'].includes(k)))return res.status(400).json({error:'Choose a saved customer.'});
+   return programming(req,res);
+  }
   if(req.query?.view==='service-sync'){
    // Preserve the pre-existing database-update gate during automatic provisioning.
    if(internalEnv.KS_LIVE_PROVIDER_WRITE_ENABLED!=='false')return res.status(503).json({error:'Bulk CRM updates are unavailable.'});
