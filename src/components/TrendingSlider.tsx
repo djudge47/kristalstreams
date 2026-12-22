@@ -107,6 +107,7 @@ const TrendingSlider: React.FC = () => {
                         className="block h-full w-full object-contain"
                         loading="eager"
                         decoding="async"
+                    style={item.contrast === undefined ? undefined : { filter: `brightness(${item.brightness ?? 1}) saturate(${item.saturation ?? 1}) contrast(${item.contrast})` }}
                         style={{ filter: `brightness(${item.brightness ?? 1}) saturate(${item.saturation ?? 1})` }}
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300">

@@ -2,7 +2,7 @@
 export interface CatalogPreviewItem {
   id: number; title: string; image: string; category: string; releaseYear: number;
   type: 'movie' | 'tv' | 'sports' | 'live' | 'special'; description: string;
-  heroImage?: string; heroTitleImage?: string; posterWidth?: number; posterHeight?: number; featuredLabel?: string; sourceUrl?: string; brightness?: number; saturation?: number;
+  heroImage?: string; heroTitleImage?: string; posterWidth?: number; posterHeight?: number; featuredLabel?: string; sourceUrl?: string; brightness?: number; saturation?: number; contrast?: number;
   cast: readonly string[];
 }
 
@@ -287,7 +287,7 @@ export const catalogPreviewItems: readonly CatalogPreviewItem[] = [
 ];
 
 
-/** Live TV award-event artwork. Keep these out of both rotating poster lists. */
+/** Archived award-event artwork, retained for existing detail links. */
 export const awardCatalogPreviewItems: readonly CatalogPreviewItem[] = [
   {
     id: 610,
@@ -319,15 +319,49 @@ export const awardCatalogPreviewItems: readonly CatalogPreviewItem[] = [
   }
 ];
 
+/** Current broadcast sitcoms, independent of the hero and rotating catalog. */
+export const sitcomLiveTvPosterItems: readonly CatalogPreviewItem[] = [
+  {
+    id: 612,
+    title: "Georgie & Mandy’s First Marriage",
+    image: "/featured/live-tv/georgie-and-mandy.webp",
+    posterWidth: 800,
+    posterHeight: 1200,
+    category: "Comedy",
+    releaseYear: 2026,
+    type: "live",
+    featuredLabel: "CBS • Season 3",
+    description: "Georgie and Mandy navigate young parenthood, marriage and family life in Texas.",
+    cast: ["Montana Jordan", "Emily Osment", "Rachel Bay Jones", "Will Sasso"],
+    sourceUrl: "https://www.cbs.com/shows/georgie-and-mandys-first-marriage/",
+    brightness: 1.02, saturation: 1.01, contrast: 1.03
+  },
+  {
+    id: 613,
+    title: "Abbott Elementary",
+    image: "/featured/live-tv/abbott-elementary.webp",
+    posterWidth: 800,
+    posterHeight: 1000,
+    category: "Comedy",
+    releaseYear: 2026,
+    type: "live",
+    featuredLabel: "ABC • Season 6",
+    description: "A dedicated group of teachers navigates the daily challenges of an underfunded Philadelphia public elementary school.",
+    cast: ["Quinta Brunson", "Tyler James Williams", "Janelle James", "Sheryl Lee Ralph", "Lisa Ann Walter"],
+    sourceUrl: "https://abc.com/show/abbott-elementary",
+    brightness: 1.02, saturation: 1.06, contrast: 1.05
+  }
+];
+
 // The homepage catalog carousel is for rotating movie and series posters only.
-// Live programs and award broadcasts share the fixed Live TV poster grid.
+// Current live programs share the fixed Live TV poster grid.
 export const catalogSliderItems = catalogPreviewItems.filter(item => item.type !== 'live');
-export const liveTvPosterItems = [...catalogPreviewItems.filter(item => item.type === 'live'), ...awardCatalogPreviewItems];
+export const liveTvPosterItems = [...catalogPreviewItems.filter(item => item.type === 'live'), ...sitcomLiveTvPosterItems];
 
 export function findCatalogPreview(type: string | undefined, id: string | undefined) {
   if (!id || !/^[1-9]\d*$/.test(id)) return undefined;
   const number = Number(id);
   if (!Number.isSafeInteger(number)) return undefined;
-  return [...catalogPreviewItems, ...awardCatalogPreviewItems, ...previousCatalogPreviewItems].find(item => item.id === number && item.type === type);
+  return [...catalogPreviewItems, ...sitcomLiveTvPosterItems, ...awardCatalogPreviewItems, ...previousCatalogPreviewItems].find(item => item.id === number && item.type === type);
 }
 
