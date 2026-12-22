@@ -348,7 +348,7 @@ export const sitcomLiveTvPosterItems: readonly CatalogPreviewItem[] = [
     featuredLabel: "ABC • Season 6",
     description: "A dedicated group of teachers navigates the daily challenges of an underfunded Philadelphia public elementary school.",
     cast: ["Quinta Brunson", "Tyler James Williams", "Janelle James", "Sheryl Lee Ralph", "Lisa Ann Walter"],
-    sourceUrl: "https://abc.com/show/abbott-elementary",
+    sourceUrl: "https://abc.com/show/e4f28254-2fc4-4cc1-b9bb-eee0564c178e",
     brightness: 1.02, saturation: 1.06, contrast: 1.05
   }
 ];
