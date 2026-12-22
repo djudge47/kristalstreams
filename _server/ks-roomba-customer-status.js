@@ -1,3 +1,4 @@
+import { buildBouquetReadReview } from './ks-bouquet-read-review.js';
 import { loadPaidLineStatusBinding, PaidLineBindingPermissionDenied } from './ks-paid-line-status-binding.js';
 import { createRoombaPreviewHandler } from './ks-roomba-preview.js';
 import { createFixieDispatcher } from './ks-fixie-proxy.js';
@@ -45,7 +46,7 @@ function failureReply(error, reviewRenewal) {
 // The server selects the line reference, verifies the current reseller, and
 // never persists provider data. Requested term/allowance are read-only inputs.
 export function createCustomerStatusHandler({ createClient, env = process.env, now = Date.now,
-  readFactory, dispatcherFactory = createFixieDispatcher, reviewRenewal = false, reviewRequestedOrder = false, comparePackage = false, productionReadOnly = false } = {}) {
+  readFactory, dispatcherFactory = createFixieDispatcher, reviewRenewal = false, reviewRequestedOrder = false, comparePackage = false, reviewBouquets = false, productionReadOnly = false } = {}) {
   let dispatcher;
   let proxySetting;
   const sharedDispatcher = setting => {
@@ -122,7 +123,7 @@ export function createCustomerStatusHandler({ createClient, env = process.env, n
       }
       // Read the CRM row through the verified caller's RLS policy. Paid status may additionally verify the restricted billing metadata server-side.
       const admin = productionRead?auth:createClient(env.VITE_SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, options);
-      const paidStatusOnly=productionRead&&!comparePackage&&!reviewRenewal&&!reviewRequestedOrder;
+      const paidStatusOnly=productionRead&&!comparePackage&&!reviewBouquets&&!reviewRenewal&&!reviewRequestedOrder;
       const { data: row, error: readError } = await admin.from('iptv_customers')
         .select(reviewRenewal ? 'id,external_id,username,expiration_at' : paidStatusOnly ? 'id,external_id,username,source' : 'id,external_id,username').eq('id', customerId).maybeSingle();
       if (readError) throw new Error('crm_unavailable');
@@ -183,12 +184,17 @@ export function createCustomerStatusHandler({ createClient, env = process.env, n
             || ![line.trial, line.enabled, line.adminEnabled].every(value => typeof value === 'boolean')) throw new StatusReadFailure('line', 'verification_failed');
           let renewalContext;
           let packageComparison;
-          if (reviewRenewal || comparePackage) {
+          let bouquetReview;
+          if (reviewRenewal || comparePackage || reviewBouquets) {
             const catalog = await read(factory({ readAction: 'packages' }), 'packages');
             if (catalog.status !== 'packages_ready' || !Array.isArray(catalog.packages)) throw new StatusReadFailure('packages', 'verification_failed');
             let packages;
             try { packages = buildPackageSummary(catalog.packages, startedAt).packages; }
             catch { throw new StatusReadFailure('packages', 'verification_failed'); }
+            if (reviewBouquets) {
+              try { bouquetReview = buildBouquetReadReview({line,packages,customer,resellerId:account.account.id,checkedAt:startedAt}); }
+              catch { throw new StatusReadFailure('packages','verification_failed'); }
+            }
             if (comparePackage) {
               const pkg = packages.find(item => item.id === line.packageId);
               packageComparison = { packageId: line.packageId, packageName: pkg?.name ?? null };
@@ -215,6 +221,7 @@ export function createCustomerStatusHandler({ createClient, env = process.env, n
             checkedAt: new Date(now()).toISOString(),
             ...(reviewRenewal ? { renewalContext } : {}),
             ...(comparePackage ? { ...packageComparison, packageComparison } : {}),
+            ...(reviewBouquets ? { bouquetReview } : {}),
           };
           if (cache.size >= 100) cache.delete(cache.keys().next().value);
           cache.set(key, safe);
