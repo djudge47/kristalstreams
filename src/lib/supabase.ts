@@ -98,6 +98,7 @@ const recoveryFetch: typeof fetch = async (input, init) => {
 };
 
 
+export const speedTestPublicKey = configuredAnonKey;
 export const hasSupabaseConfig = Boolean(configuredUrl && configuredAnonKey);
 
 const supabaseUrl = configuredUrl || 'https://preview-placeholder.supabase.co';
