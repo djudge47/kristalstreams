@@ -162,13 +162,14 @@ const TrendingSlider: React.FC = () => {
                 to={`/content/${item.type}/${item.id}`}
                 className="group block min-w-0 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
               >
-                <div className="relative aspect-[2/3] overflow-hidden rounded-lg bg-black">
+                <div className="relative isolate aspect-[2/3] overflow-hidden rounded-lg bg-black">
+                  <img src={item.image} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full scale-110 object-cover blur-lg" />
                   <img
                     src={item.image}
                     alt={item.title}
                     width={item.posterWidth}
                     height={item.posterHeight}
-                    className="block h-full w-full object-contain"
+                    className="relative block h-full w-full object-contain"
                     loading="eager"
                     decoding="async"
                     style={item.contrast === undefined ? undefined : { filter: `brightness(${item.brightness ?? 1}) saturate(${item.saturation ?? 1}) contrast(${item.contrast})` }}
