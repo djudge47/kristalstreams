@@ -211,9 +211,9 @@ function App() {
             <Route path="download-app" element={<P.DownloadApp />} />
             <Route path="news" element={<P.News />} />
             <Route path="support/ai-chat" element={<Navigate to="/support" replace />} />
-            <Route path="support/ai-faq" element={<Navigate to="/support/faq" replace />} />
+            <Route path="support/ai-faq" element={<S.AIFaq />} />
             <Route path="support/chat-history" element={<Navigate to="/client/support" replace />} />
-            <Route path="support/ai-help" element={<Navigate to="/support" replace />} />
+            <Route path="support/ai-help" element={<S.AIHelp />} />
             <Route path="support/getting-started" element={<S.GettingStarted />} />
             <Route path="support/billing" element={<S.Billing />} />
             <Route path="support/streaming" element={<S.StreamingHelp />} />
