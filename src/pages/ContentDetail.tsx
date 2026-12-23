@@ -23,8 +23,9 @@ export default function ContentDetail() {
             <p className="text-gray-200">{content.category} · {content.releaseYear} · {content.type === 'special' ? 'Award Show' : content.type === 'tv' ? 'Series' : content.type === 'sports' ? 'Sports' : content.type === 'live' ? 'Live TV' : 'Movie'}</p>
             {content.featuredLabel && <p className="mt-2 text-sm text-gray-300">{content.featuredLabel}</p>}
           </header>
-          <figure className="mx-auto w-full max-w-[16rem] self-start sm:col-start-1 sm:row-span-2 sm:row-start-1">
-            <img src={content.image} alt={content.title} className="mx-auto block h-auto max-h-[min(55svh,24rem)] max-w-full rounded-lg object-contain" />
+          <figure className="relative isolate mx-auto aspect-[2/3] w-full max-w-[16rem] self-start overflow-hidden rounded-lg bg-dark-300 sm:col-start-1 sm:row-span-2 sm:row-start-1">
+            <img src={content.image} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full scale-110 object-cover blur-xl" />
+            <img src={content.image} alt={content.title} className="relative block h-full w-full object-contain" />
           </figure>
           <div className="min-w-0 space-y-5 sm:col-start-2 sm:row-start-2">
             <section aria-labelledby="title-preview-overview">
