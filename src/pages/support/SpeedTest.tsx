@@ -5,6 +5,7 @@ import { Activity, Download, Upload, RefreshCw } from 'lucide-react';
 const SpeedTest: React.FC = () => {
   const [downloadSpeed, setDownloadSpeed] = useState<number | null>(null);
   const [uploadSpeed, setUploadSpeed] = useState<number | null>(null);
+  const [progress, setProgress] = useState('');
   const [testing, setTesting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -49,8 +50,19 @@ const SpeedTest: React.FC = () => {
           return size * 8 / Math.max((performance.now()-start)/1000,0.001);
         } finally { clearTimeout(timeout); }
       };
-      setDownloadSpeed(await transfer('download'));
-      setUploadSpeed(await transfer('upload'));
+      const median = (values: number[]) => [...values].sort((a,b) => a-b)[1];
+      const downloads: number[] = [];
+      const uploads: number[] = [];
+      for (let i=0;i<3;i++) {
+        setProgress(`Download test ${i+1} of 3`);
+        downloads.push(await transfer('download'));
+      }
+      for (let i=0;i<3;i++) {
+        setProgress(`Upload test ${i+1} of 3`);
+        uploads.push(await transfer('upload'));
+      }
+      setDownloadSpeed(median(downloads));
+      setUploadSpeed(median(uploads));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to complete speed test');
     } finally {
@@ -69,9 +81,11 @@ const SpeedTest: React.FC = () => {
 
           <div className="bg-dark-100 rounded-xl p-8 border border-gray-800 mb-8">
             <p className="text-gray-300 mb-6">
-              Estimate your connection speed to our test server. Results include network latency and may differ from your streaming connection. We recommend:
+              Estimate your connection speed to our test server. Each result is the median of three 1 MiB transfers. Results include network latency and may differ from your streaming connection. We recommend:
               <br />
               • At least 5 Mbps for HD streaming
+              <br />
+              • At least 10 Mbps for Full HD streaming (recommended headroom)
               <br />
               • At least 25 Mbps for 4K streaming
             </p>
@@ -84,7 +98,7 @@ const SpeedTest: React.FC = () => {
               {testing ? (
                 <>
                   <RefreshCw className="w-5 h-5 mr-2 animate-spin" />
-                  Testing Speed...
+                  {progress || 'Preparing test...'}
                 </>
               ) : (
                 <>
