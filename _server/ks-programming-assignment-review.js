@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import {parseProgrammingConfig} from '../_shared/ks-programming-config.js';
 import {VERIFIED_DEFAULT_IDS} from '../_shared/ks-programming-catalog.js';
 
@@ -13,4 +14,11 @@ export function reviewNewSubscriptionProgramming({row,allowedIds,operation}={}){
   return id;
  });
  return {revision,bouquetIds,mode:'review-only',providerWrites:false,databaseWrites:false,creditsSpent:0};
+}
+
+export function bindNewSubscriptionProgramming({row,provider,operation}={}){
+ if(!provider||typeof provider.id!=='string'||!provider.id.match(/^[1-9][0-9]{0,11}$/)||!provider.fingerprint?.match(/^[a-f0-9]{64}$/))throw Error('invalid_package_binding');
+ const review=reviewNewSubscriptionProgramming({row,allowedIds:provider.bouquetIds,operation});
+ const binding={revision:review.revision,packageId:provider.id,packageFingerprint:provider.fingerprint,bouquetIds:[...review.bouquetIds].sort((a,b)=>a-b)};
+ return {...review,...binding,fingerprint:createHash('sha256').update(JSON.stringify(binding)).digest('hex')};
 }
