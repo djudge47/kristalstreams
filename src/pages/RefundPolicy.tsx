@@ -161,7 +161,6 @@ const RefundPolicy: React.FC = () => {
                 <div className="bg-dark-200 rounded-lg p-4">
                   <ul className="space-y-2">
                     <li><strong className="text-white">Email:</strong> support@kristalstreams.com</li>
-                    <li><strong className="text-white">Phone:</strong> 1-800-KRISTAL (1-800-574-7825)</li>
                     <li><strong className="text-white">Support Hours:</strong> 24/7 Customer Support</li>
                     <li><strong className="text-white">Response Time:</strong> Within 24 hours</li>
                   </ul>
