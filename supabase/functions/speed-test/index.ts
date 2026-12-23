@@ -1,63 +1,32 @@
-import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
-
-const corsHeaders = {
+const headers = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization, Apikey, X-Client-Info',
+  'Cache-Control': 'no-store, no-transform',
 };
-
-const generateTestData = (size: number) => {
-  return new Uint8Array(size).fill(0);
-};
-
-serve(async (req) => {
-  if (req.method === 'OPTIONS') {
-    return new Response(null, { headers: corsHeaders });
+const limit = 1024 * 1024;
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: {...headers, 'Content-Type': 'application/json'} });
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response(null, {status: 204, headers});
+  const type = new URL(req.url).searchParams.get('type');
+  if (type === 'download' && req.method === 'GET') {
+    const bytes = new Uint8Array(limit);
+    for (let i = 0; i < bytes.length; i += 65536) crypto.getRandomValues(bytes.subarray(i, i + 65536));
+    return new Response(bytes, {headers: {...headers, 'Content-Type': 'application/octet-stream'}});
   }
-
-  try {
-    const url = new URL(req.url);
-    const testType = url.searchParams.get('type');
-
-    if (testType === 'download') {
-      // Generate 10MB of test data
-      const testData = generateTestData(10 * 1024 * 1024);
-      
-      return new Response(testData, {
-        headers: {
-          ...corsHeaders,
-          'Content-Type': 'application/octet-stream',
-          'Content-Length': testData.length.toString(),
-        },
-      });
-    } else if (testType === 'upload') {
-      const data = await req.arrayBuffer();
-      
-      return new Response(JSON.stringify({ 
-        size: data.byteLength,
-        received: true 
-      }), {
-        headers: {
-          ...corsHeaders,
-          'Content-Type': 'application/json',
-        },
-      });
-    }
-
-    return new Response(JSON.stringify({ error: 'Invalid test type' }), {
-      status: 400,
-      headers: {
-        ...corsHeaders,
-        'Content-Type': 'application/json',
-      },
-    });
-  } catch (error) {
-    return new Response(JSON.stringify({ error: error.message }), {
-      status: 500,
-      headers: {
-        ...corsHeaders,
-        'Content-Type': 'application/json',
-      },
-    });
+  if (type === 'upload' && req.method === 'POST') {
+    if (!req.body) return json({error:'Missing test data'}, 400);
+    const reader = req.body.getReader();
+    let size = 0;
+    try {
+      while (true) {
+        const {done,value} = await reader.read();
+        if (done) break;
+        size += value.byteLength;
+        if (size > limit) { await reader.cancel(); return json({error:'Test data too large'}, 413); }
+      }
+    } finally { reader.releaseLock(); }
+    return size === limit ? json({size,received:true}) : json({error:'Unexpected test data size'},400);
   }
+  return json({error:'Invalid test request'},400);
 });
