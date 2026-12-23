@@ -17,6 +17,12 @@ interface SupportSection {
 
 const supportSections: SupportSection[] = [
   {
+    id: 'ai-support', title: 'AI Support',
+    description: 'Live AI chat is temporarily unavailable. Explore help and support alternatives.',
+    icon: <MessageSquare className="w-6 h-6 text-primary" />,
+    links: [{ title: 'AI Support Guide', url: '/support/ai-help' }, { title: 'AI Support FAQ', url: '/support/ai-faq' }, { title: 'Support Tickets', url: '/client/support' }]
+  },
+  {
     id: 'help-center',
     title: 'Help Center',
     description: 'Find answers to common questions and learn how to get the most out of Kristal Streams.',
