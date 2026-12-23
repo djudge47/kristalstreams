@@ -9,9 +9,6 @@ const Footer: React.FC = memo(() => {
 
   const socialLinks = [
     { platform: 'facebook', url: 'https://www.facebook.com/kristalstreams' },
-    { platform: 'twitter', url: 'https://x.com/kristalstreams' },
-    { platform: 'instagram', url: 'https://www.instagram.com/kristalstreams' },
-    { platform: 'youtube', url: 'https://www.youtube.com/@kristalstreams' },
   ];
 
   const getSocialIcon = (platform: string) => {
