@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { supabase, speedTestPublicKey } from '../../lib/supabase';
 import { Activity, Download, Upload, RefreshCw } from 'lucide-react';
 
 const SpeedTest: React.FC = () => {
@@ -24,45 +25,32 @@ const SpeedTest: React.FC = () => {
     setUploadSpeed(null);
 
     try {
-      // Download speed test
-      const downloadStartTime = performance.now();
-      const downloadResponse = await fetch(
-        `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/speed-test?type=download`,
-        {
-          headers: {
-            Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}`,
-          },
-        }
-      );
-
-      if (!downloadResponse.ok) throw new Error('Download test failed');
-
-      const downloadData = await downloadResponse.arrayBuffer();
-      const downloadEndTime = performance.now();
-      const downloadDuration = (downloadEndTime - downloadStartTime) / 1000; // Convert to seconds
-      const downloadSpeedBps = (downloadData.byteLength * 8) / downloadDuration;
-      setDownloadSpeed(downloadSpeedBps);
-
-      // Upload speed test
-      const uploadData = new Uint8Array(5 * 1024 * 1024); // 5MB test file
-      const uploadStartTime = performance.now();
-      const uploadResponse = await fetch(
-        `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/speed-test?type=upload`,
-        {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}`,
-          },
-          body: uploadData,
-        }
-      );
-
-      if (!uploadResponse.ok) throw new Error('Upload test failed');
-
-      const uploadEndTime = performance.now();
-      const uploadDuration = (uploadEndTime - uploadStartTime) / 1000; // Convert to seconds
-      const uploadSpeedBps = (uploadData.length * 8) / uploadDuration;
-      setUploadSpeed(uploadSpeedBps);
+      const endpoint = 'https://jvmaliylbifeboxavrox.supabase.co/functions/v1/speed-test';
+      const { data: { session } } = await supabase.auth.getSession();
+      const token = session?.access_token || speedTestPublicKey;
+      const headers = { Authorization: `Bearer ${token}`, apikey: speedTestPublicKey };
+      const size = 1024 * 1024;
+      const transfer = async (type: 'download' | 'upload') => {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 15000);
+        try {
+          const body = type === 'upload' ? new Uint8Array(size) : undefined;
+          if (body) for (let i=0;i<size;i+=65536) crypto.getRandomValues(body.subarray(i,i+65536));
+          const start = performance.now();
+          const response = await fetch(endpoint + '?type=' + type, {
+            method: body ? 'POST' : 'GET', headers, body, cache:'no-store',
+            redirect:'error', signal:controller.signal
+          });
+          if (!response.ok) throw new Error(type + ' test unavailable. Please try again later.');
+          if (body) {
+            const result = await response.json();
+            if (result.received !== true || result.size !== size) throw new Error('Upload could not be verified.');
+          } else if ((await response.arrayBuffer()).byteLength !== size) throw new Error('Download could not be verified.');
+          return size * 8 / Math.max((performance.now()-start)/1000,0.001);
+        } finally { clearTimeout(timeout); }
+      };
+      setDownloadSpeed(await transfer('download'));
+      setUploadSpeed(await transfer('upload'));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to complete speed test');
     } finally {
@@ -81,7 +69,7 @@ const SpeedTest: React.FC = () => {
 
           <div className="bg-dark-100 rounded-xl p-8 border border-gray-800 mb-8">
             <p className="text-gray-300 mb-6">
-              Test your connection speed to ensure optimal streaming quality. We recommend:
+              Estimate your connection speed to our test server. Results include network latency and may differ from your streaming connection. We recommend:
               <br />
               • At least 5 Mbps for HD streaming
               <br />
