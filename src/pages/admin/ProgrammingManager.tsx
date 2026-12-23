@@ -109,7 +109,7 @@ export default function ProgrammingManager() {
       if (controller.signal.aborted) return;
       setCentral(config);
       setDraft(config.draft);
-      setMessage('Draft saved centrally in the CRM. No customer or XUI changes were made.');
+      setMessage('Programming configuration saved centrally in the CRM. No customer or XUI changes were made.');
     } catch (reason: unknown) {
       if (controller.signal.aborted) return;
       setError(reason instanceof Error ? reason.message : 'Save could not be confirmed. Reload the CRM configuration.');
@@ -154,9 +154,9 @@ export default function ProgrammingManager() {
             <Tv className="h-7 w-7 text-red-400" aria-hidden="true" />
             <h1 className="text-2xl font-bold text-white sm:text-3xl">Programming Manager</h1>
           </div>
-          <span className="rounded-full border border-amber-500/30 bg-yellow-500/10 px-3 py-1 text-sm font-semibold text-amber-200">Draft only · Assignment disabled</span>
+          <span className="rounded-full border border-amber-500/30 bg-yellow-500/10 px-3 py-1 text-sm font-semibold text-amber-200">{loading ? 'Loading configuration…' : reloadRequired || !central ? 'Configuration unavailable · Reload required' : saving ? 'Saving configuration…' : saved ? 'Configuration saved' : 'Unsaved changes'}</span>
         </div>
-        <p className="max-w-3xl text-sm leading-6 text-gray-400">Choose groups for future subscriptions. The saved provider list is from December 22, 2026. All 110 directory IDs are matched to the provider panel; only approved defaults are authorized for paid provisioning. Saving changes the CRM draft, not XUI.</p>
+        <p className="max-w-3xl text-sm leading-6 text-gray-400">Choose groups for future subscriptions. The saved provider list is from December 22, 2026. All 110 directory IDs are matched to the provider panel; only approved defaults are authorized for paid provisioning. Saving updates the central CRM configuration. Live XUI assignment is locked.</p>
       </header>
 
       <div className="grid gap-5 lg:grid-cols-2">
@@ -205,18 +205,18 @@ export default function ProgrammingManager() {
               {[
                 ['Existing customers', 'Unchanged'],
                 ['Renewals', 'Preserve current programming'],
-                ['Automatic assignment', 'Disabled'],
+                ['Automatic assignment', 'Locked · Not active'],
                 ['Provider writes', 'Unavailable'],
                 ['Customer overrides', 'Not enabled'],
               ].map(([label, value]) => <div key={label} className="flex flex-wrap justify-between gap-2 border-b border-gray-700 py-2"><dt className="text-gray-400">{label}</dt><dd className="font-medium text-white">{value}</dd></div>)}
             </dl>
           </section>
           <section className="space-y-3 rounded-2xl border border-gray-700 bg-gray-800/90 p-4 sm:p-5">
-            <h2 className="font-semibold text-white">Review configuration</h2>
+            <h2 className="font-semibold text-white">Programming configuration</h2>
             <p className="text-sm text-gray-400" aria-live="polite">{loading ? 'Loading saved CRM configuration…' : central ? (saved && !reloadRequired ? 'Saved centrally in the CRM · Revision ' + central.revision : 'Unsaved changes or reload required.') : 'Central configuration unavailable.'} XUI assignment remains disabled.</p>
             {hasLocalDraft && <button type="button" disabled={readOnly} onClick={() => change(previousLocal.draft)} className="inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-gray-600 px-4 font-semibold disabled:opacity-50">Use previous browser draft</button>}
             <button type="button" disabled={loading || saving} onClick={reload} className="inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-gray-600 px-4 font-semibold disabled:opacity-50">Reload saved CRM configuration</button>
-            <button type="button" disabled={readOnly || saved || !draft.selected.length} onClick={() => void saveDraft()} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-red-600 px-4 font-semibold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"><Save size={18} aria-hidden="true" /> {saving ? 'Saving…' : 'Save CRM draft'}</button>
+            <button type="button" disabled={readOnly || saved || !draft.selected.length} onClick={() => void saveDraft()} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-red-600 px-4 font-semibold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"><Save size={18} aria-hidden="true" /> {saving ? 'Saving…' : 'Save programming configuration'}</button>
             <button type="button" disabled={!draft.selected.length} onClick={downloadDraft} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-gray-600 px-4 font-semibold hover:bg-gray-700 disabled:cursor-not-allowed disabled:opacity-50"><Download size={18} aria-hidden="true" /> Export for verification</button>
             <button type="button" disabled={readOnly} onClick={() => change(approvedProgrammingDraft())} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg text-sm font-semibold text-gray-300 hover:bg-gray-700"><RotateCcw size={16} aria-hidden="true" /> Restore approved defaults</button>
           </section>
