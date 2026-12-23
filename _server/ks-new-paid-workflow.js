@@ -1,4 +1,5 @@
 // Simulation-only orchestration. There is no live provider, database or mail adapter.
+import {bindNewSubscriptionProgramming} from './ks-programming-assignment-review.js';
 import { createHash } from 'node:crypto';
 import { validatePaidSession } from './ks-payment-validation.js';
 import { validateMappedPackage } from './ks-roomba-plan-mapping.js';
@@ -25,13 +26,15 @@ export function createSimulatedPaidWorkflow({ ledger, provider, crm, delivery, c
   // Do not wire this into checkout/webhooks. These adapters are explicitly simulated.
   if ([ledger, provider, crm, delivery].some(adapter => adapter?.kind !== 'simulation') || typeof credentials !== 'function'
     || typeof now !== 'function') throw new Error('simulation_adapters_required');
-  return async function run({ session, ownerId, entry, currentPackage, existingLineId = null }) {
+  return async function run({ session, ownerId, entry, currentPackage, existingLineId = null, programmingRow }) {
     if (!uuid(ownerId)) throw new Error('invalid_owner');
     const payment = validatePaidSession(session, false, ownerId);
     if (payment.tier !== entry?.tier || payment.connections !== entry.connections) throw new Error('plan_mismatch');
-    const selected = validateMappedPackage(entry, currentPackage);
+    const eligible = validateMappedPackage(entry, currentPackage);
     if (existingLineId !== null) return { state: 'existing_line_requires_review', replay: false };
-    const binding = { sessionId: payment.sessionId, intentId: payment.intentId, ownerId, resellerId: provider.resellerId,
+    const programming = programmingRow === undefined ? null : bindNewSubscriptionProgramming({row:programmingRow,provider:{...eligible,fingerprint:entry.provider.fingerprint},operation:'new_subscription'});
+    const selected = programming ? {...eligible,bouquetIds:programming.bouquetIds} : eligible;
+    const binding = { ...(programming ? {programmingFingerprint:programming.fingerprint,programmingRevision:programming.revision} : {}), sessionId: payment.sessionId, intentId: payment.intentId, ownerId, resellerId: provider.resellerId,
       packageFingerprint: entry.provider.fingerprint, amountCents: payment.cents, currency: 'usd' };
     if (!/^[1-9]\d{0,14}$/.test(binding.resellerId || '')) throw new Error('invalid_reseller');
     const key = `sandbox:new_paid:${payment.sessionId}`;
