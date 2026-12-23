@@ -117,3 +117,15 @@ await check('browser report whitelist discards unexpected credentials and reject
     { checks: raw.checks.map((row, i) => i === 0 ? { ...row, simulatedCreates: 2 } : row) }]) assert.throws(() => parsePaidSimulationReport({ ...raw, ...patch }, expected));
 });
 console.log(`${count} new-paid workflow checks passed. All provider/storage/handoff adapters were simulated in memory; no real charges, lines, records or messages.`);
+
+await check('central programming reaches simulated provider and changed revision blocks replay',async()=>{
+ const catalog=packages.map(p=>({...p,bouquets:[1,13,60,63]}));
+ const mapped=buildPaidPlanMapping({schemaVersion:1,readOnly:true,checkedAt,packages:catalog}).entries[0];
+ const simulation=createPaidSimulation(mapped,catalog[0],'',[1,60,63]);
+ const programmingRow={id:1,revision:1,updated_at:checkedAt,selected:['USA Channels','Movies English','Series English'],additional:[]};
+ const input={...simulation.input,programmingRow};
+ assert.equal((await simulation.execute(input)).state,'ready');
+ assert.deepEqual([...simulation.customers.values()][0].line.bouquetIds,[1,60,63]);
+ await assert.rejects(()=>simulation.execute({...input,programmingRow:{...programmingRow,revision:2}}),/attempt_binding_changed/);
+ assert.equal(simulation.calls.creates,1);
+});
