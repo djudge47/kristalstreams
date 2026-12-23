@@ -13,14 +13,14 @@ export function simulationSession(tier, connections) {
       price: String(plan.cents / 100), duration_days: String(plan.days) } };
 }
 
-export function createPaidSimulation(entry, currentPackage, fault = '') {
+export function createPaidSimulation(entry, currentPackage, fault = '', expectedBouquetIds = entry.provider.bouquetIds) {
   const attempts = new Map(), customers = new Map(), handoffs = new Set();
   const calls = { creates: 0, credits: 0, crm: 0, handoffs: 0, reads: 0 };
   let balance = 1000000, failed = false;
   const expiry = new Date(clock); expiry.setUTCMonth(expiry.getUTCMonth() + entry.provider.duration.count);
   const line = { status: 'STATUS_SUCCESS', data: { id: '9999901', username: login.username, password: login.password, member_id: '99999',
     package_id: entry.provider.id, exp_date: String(expiry.getTime() / 1000), max_connections: String(entry.connections),
-    is_trial: '0', enabled: '1', admin_enabled: '1', bouquet: JSON.stringify(entry.provider.bouquetIds) } };
+    is_trial: '0', enabled: '1', admin_enabled: '1', bouquet: JSON.stringify(expectedBouquetIds) } };
   const ledger = { kind: 'simulation',
     async reserve(key, digest) {
       if (fault === 'reservation_failure') throw new Error('synthetic reservation failure');
@@ -38,7 +38,7 @@ export function createPaidSimulation(entry, currentPackage, fault = '') {
     async balance() { return fault === 'insufficient_credits' ? 0 : balance; },
     async create(form) {
       calls.creates++;
-      const expected = buildPaidCreationForm({ ...entry.provider, maxConnections: entry.connections }, login);
+      const expected = buildPaidCreationForm({ ...entry.provider, bouquetIds:expectedBouquetIds, maxConnections: entry.connections }, login);
       if (JSON.stringify([...form.entries()]) !== JSON.stringify([...expected.entries()])) throw new Error('unexpected request fields');
       calls.credits += entry.provider.credits; balance -= entry.provider.credits;
       if (fault === 'unexpected_debit') balance--;
