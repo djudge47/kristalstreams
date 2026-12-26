@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
+import ConfirmationRecovery from './ConfirmationRecovery';
 import { unavailableAdminModule } from '../../lib/admin-modules';
 import {
   LayoutDashboard, Users, TicketCheck,
@@ -178,6 +179,7 @@ const AdminLayout: React.FC = () => {
           </button>
         </div>
         <div className="min-w-0 px-3 py-4 sm:p-5 lg:p-6">
+          {import.meta.env.VITE_KS_CONFIRMATION_RECOVERY_UI==='1'&&location.pathname==='/admin/crm'&&<ConfirmationRecovery />}
           <Outlet />
         </div>
       </main>
@@ -186,4 +188,5 @@ const AdminLayout: React.FC = () => {
 };
 
 export default AdminLayout;
+
 

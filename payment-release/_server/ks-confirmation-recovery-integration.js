@@ -79,7 +79,17 @@ export async function runConfirmationRecoveryCandidate({env={},auth,token,connec
   const {rows:[v]}=await client.query('select current_user as role, session_user as session_role, current_database() as db');
   if(v?.role!=='ks_confirmation_recovery_worker'||v.session_role!=='ks_confirmation_recovery_worker'||v.db!=='postgres')throw Error('worker_identity_required');
   const store=createRecoveryGatewayStore({client,identity,revalidate});
-  if(operation==='send')return await createConfirmationRecoveryIntegration({env,store,payments,transport:createRecoveryResendTransport({env,fetchImpl}),now})(sessionId);
+  if(operation==='send'){
+   // Route-level explicit digest is mandatory; never act on a newly approved snapshot by accident.
+   if(!/^[a-f0-9]{64}$/.test(reviewDigest||''))return {status:'requires_review'};
+   const boundStore={...store,read:async ref=>{
+    const v=await store.read(ref);
+    if(v?.recoveryState)return v;
+    if(!v?.record||v.review?.digest!==reviewDigest||recoveryReviewDigest(v.record)!==reviewDigest)return {record:null};
+    return v;
+   }};
+   return await createConfirmationRecoveryIntegration({env,store:boundStore,payments,transport:createRecoveryResendTransport({env,fetchImpl}),now})(sessionId);
+  }
   const {record,recoveryState}=await store.read(sessionId);
   if(!record||recoveryState)return {status:'requires_review'};
   const expectedDigest=recoveryReviewDigest(record);

@@ -82,3 +82,42 @@ PUBLIC-executable auth helpers are in a schema without PUBLIC USAGE. The dedicat
 worker has not been installed in production, so effective role permissions must still
 be checked after a separately approved locked installation. This suite does not
 register a production route, send email, or establish live provider/playback evidence.
+
+### Locked production installation and operator candidate
+
+On Dec 25 the approved database-only installation succeeded in the production project.
+Read-only verification: three RLS-enabled private tables, seven functions, NOLOGIN
+worker, no membership, no application table/function access, no unauthorized grants,
+no configured operator, disabled controls, zero reviews/dispatches. The security
+advisor reports the expected informational no-policy RLS notice for the locked
+private tables. No live customer data was modified and no email was sent.
+
+The operator candidate reuses the existing /api/ks-live-operator endpoint, distinguished
+by X-KS-Confirmation-Recovery: 1. Unmarked requests stay on the existing handler.
+The dedicated panel appears on /admin/crm only for an explicitly configured release.
+No extra Vercel functions, public customer UI, scheduler or automatic retries.
+
+Required production-only server configuration (not yet provisioned):
+- KS_CONFIRMATION_RECOVERY_ENABLED and KS_CONFIRMATION_RECOVERY_ROUTE_ENABLED = true
+- KS_LIVE_RUNTIME_ENABLED and KS_LIVE_EMAIL_ENABLED = true; KS_LIVE_PAYMENTS_ENABLED = false
+- KS_CONFIRMATION_RECOVERY_SESSION_ID pins the one approved checkout reference
+- KS_CONFIRMATION_RECOVERY_UNTIL is an ISO UTC deadline, at most two hours ahead
+- KS_CONFIRMATION_RECOVERY_OPERATOR_ID matches the verified administrator UUID
+- KS_CONFIRMATION_RECOVERY_DB_PASSWORD and KS_CONFIRMATION_RECOVERY_DB_CA_B64
+  configured as private values; existing verified Supabase Auth, live Stripe read,
+  and Resend sending configuration required
+- Worker login and exactly five gateway EXECUTE grants plus private schema USAGE,
+  and matching enabled DB operator control, require separate approval.
+- Only boolean VITE_KS_CONFIRMATION_RECOVERY_UI is published by the gated build;
+  all credentials and order/administrator identifiers stay server-side.
+
+The admin inspects the stored payment and service record, records explicit review
+of original email provider history, then separately confirms a single send. Sending
+rechecks Stripe settlement and unchanged CRM/recipient, binds to the approved digest,
+and consumes a durable claim. A failed or ambiguous send requires reconciliation.
+Provider acceptance is not evidence of inbox delivery.
+
+Route fixture: node payment-release/scripts/test-ks-confirmation-recovery-route.mjs
+(10 cases, stubbed auth/SQL/Stripe/Resend, no real connections or sends). This test
+is added to the release build's credential-stripped fixture sequence. The complete
+repository Vercel build and production TLS worker connection still require verification.
