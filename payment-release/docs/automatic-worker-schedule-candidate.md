@@ -1,26 +1,22 @@
-# Automatic worker schedule candidate
+# Automatic worker schedule candidate (Hobby preview)
 
-Base: 50ee56acecc99f7beba8f616d72ffe7f8d11a86a (tested confirmation-only retry).
-Use existing authenticated GET /api/ks-auto-order every five minutes. No new
-service, endpoint, customer feature, secrets or dependency. Webhook wake is
-unchanged. The route fails closed unless KS_AUTO_SCHEDULE_ENABLED=true and the
-existing automatic production gates pass; the build rejects an enabled schedule
-outside production automatic mode. Existing CRON_SECRET is kept private.
-The existing database control and idempotency rules remain authoritative.
+Base: d5572551199174c55b22c27aeda0f96bc9432311. Replaces the unreleased
+legacy cron definition with Vercel Schedules public beta. The existing
+authenticated GET /api/ks-auto-order runs on a 15-minute UTC cadence,
+at most 2,976 nominal runs per 31 days, leaving headroom under the published
+5,000 runs per team/month Hobby cap. Other team jobs share the quota; timing
+has a Hobby jitter window and path invocations are not guaranteed to retry.
+The existing signed Stripe webhook remains the immediate trigger.
 
-Local fixture checked the exact schedule and existing auth/phase boundaries,
-including absent and false scheduling flag; no DB, Stripe, XUI or mail requests.
-No live deployment or schedule registered. Vercel Hobby legacy cron supports only
-daily schedules and is non-commercial. A plan supporting commercial operation
-and five-minute cron must be confirmed before deployment. Do not upgrade billing
-automatically. Do not deploy this vercel.json to Hobby to test it.
-
-Release sequence, after explicit authorization: deploy with schedule gate unset;
-verify the intended production deployment and disabled worker route; apply the
-reviewed confirmation-retry migration with gates closed; verify exact privileges
-and current automatic control, queue/outbox and policy; activate the schedule
-gate only for the verified release and observe the first tick. Keep paid
-admission closed until full acceptance; never reset historical expired email
-attempts or allow automatic retries of uncertain provider dispatches. Renewals
-remain separately unresolved. Neither a successful build nor a 200 response
-alone proves live fulfillment or inbox delivery.
+The runtime and build gate KS_AUTO_SCHEDULE_ENABLED is unchanged and unset
+in preview; preview is locked, no customer/provider/payment/email operations
+are authorized. Existing CRON_SECRET is private, never expose it. Configure
+separate preview credentials only if a later authenticated fixture requires
+them. Preview static schedules start inactive by default. No production
+activation, billing change, provider dispatch, checkout opening or customer
+email is authorized by this candidate. Verify schedule registration and
+preview lock; do not interpret a deployment build as a successful scheduler
+invocation. Before any live paid operation, confirm hosting eligibility,
+remaining quota, automatic controls, migration, exact privileges and release
+authorization. Do not reset historical expired email attempts or automatically
+retry uncertain provider dispatches; renewals remain a separate validation.
