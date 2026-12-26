@@ -7,6 +7,7 @@ const all=[...receiptFlags,...checkoutFlags,...fulfillmentFlags,'KS_LIVE_EMAIL_E
 export function pilotReleasePhase(env={}){
  const mode=env.KS_LIVE_PILOT_RELEASE_MODE||'locked';
  const active=k=>env[k]==='true';
+ if(active('KS_AUTO_SCHEDULE_ENABLED')&&(mode!=='automatic'||env.VERCEL_ENV!=='production'))throw Error('Automatic schedule requires production automatic phase');
  const publicRequested=env.VITE_KS_PUBLIC_CATALOG_UI==='1'||active('KS_PUBLIC_CATALOG_POLICY_ENABLED')||active('KS_PUBLIC_CHECKOUT_ENABLED');
  if(publicRequested&&(mode!=='automatic'||env.VERCEL_ENV!=='production'||env.VITE_KS_PUBLIC_CATALOG_UI!=='1'||env.VITE_KS_LIVE_PILOT_UI==='1'||env.VITE_KS_CHECKOUT_SCREEN_REVIEW==='1'||!active('KS_PUBLIC_CATALOG_POLICY_ENABLED')||!active('KS_PUBLIC_CHECKOUT_ENABLED')||env.KS_PUBLIC_CATALOG_DAILY_UNITS!=='47000000'))throw Error('Public catalog release flags inconsistent');
  if(mode==='locked'){
