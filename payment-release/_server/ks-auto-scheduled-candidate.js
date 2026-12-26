@@ -15,7 +15,13 @@ function scheduledCore({env={},claimNext,makeScope,readPolicy,review,payments,no
   try{
    claim=await claimNext();
    if(['locked','no_order'].includes(claim?.state))return {state:claim.state};
-   if(claim?.state!=='claimed_no_dispatch'||claim.mayDispatch!==false||!uuid(claim.claimId)||!uuid(claim.ownerId)||!/^cs_live_[A-Za-z0-9]+$/.test(claim.sessionId||'')||!/^pi_[A-Za-z0-9]+$/.test(claim.paymentIntentId||''))return {state:'requires_review'};
+   if(!['claimed_no_dispatch','notification_retry'].includes(claim?.state)||claim.mayDispatch!==false||!uuid(claim.claimId)||!uuid(claim.ownerId)||!/^cs_live_[A-Za-z0-9]+$/.test(claim.sessionId||'')||!/^pi_[A-Za-z0-9]+$/.test(claim.paymentIntentId||''))return {state:'requires_review'};
+   // A completed line may retry only its existing frozen confirmation. Never
+   // enter payment/provisioning review, reserve a line, or dispatch to XUI.
+   if(claim.state==='notification_retry'){
+    if(!production||!enabled()||typeof notify!=='function')return {state:'notification_pending'};
+    try{const n=await notify(claim.sessionId);return {state:n?.status==='sent'?'completed':n?.status==='requires_review'?'requires_review':'notification_pending'};}catch{return {state:'notification_pending'};}
+   }
    if(!enabled())return {state:'requires_review'};
    const r=await review({sessionId:claim.sessionId,ownerId:claim.ownerId});
    if(r.paymentIntentId!==claim.paymentIntentId||r.ownerId!==claim.ownerId||r.sessionId!==claim.sessionId)return {state:'requires_review'};
