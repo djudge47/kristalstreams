@@ -47,10 +47,12 @@
   },
   "installCommand": "npm ci --ignore-scripts --no-audit --no-fund && npm install --save-dev --save-exact --ignore-scripts --no-audit --no-fund @types/node@24.10.1",
   "buildCommand": "node payment-release/scripts/build-storage-candidate.mjs",
-  "crons": [
-    {
+  "schedules": {
+    "automatic-order-retry": {
       "path": "/api/ks-auto-order",
-      "schedule": "*/5 * * * *"
+      "schedule": "*/15 * * * *",
+      "requestMethod": "GET",
+      "timezone": "UTC"
     }
-  ]
+  }
 }
