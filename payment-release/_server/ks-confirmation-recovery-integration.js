@@ -71,7 +71,8 @@ export async function runConfirmationRecoveryCandidate({env={},auth,token,connec
  let client;
  try {
   const revalidate=()=>verifyRecoveryOperator({env,auth,token,now}),identity=await revalidate();
-  const ca=Buffer.from(env.KS_CONFIRMATION_RECOVERY_DB_CA_B64||'','base64').toString('utf8'),password=env.KS_CONFIRMATION_RECOVERY_DB_PASSWORD;
+  // Same fixed Supabase pooler and trusted CA as the existing production worker; never reuse its password.
+  const ca=Buffer.from(env.KS_LIVE_WORKER_DB_CA_B64||'','base64').toString('utf8'),password=env.KS_CONFIRMATION_RECOVERY_DB_PASSWORD;
   if(!ca.includes('-----BEGIN CERTIFICATE-----')||typeof password!=='string'||password.length<32)throw Error('connection_locked');
   client=await connect({host:'aws-0-us-east-2.pooler.supabase.com',port:5432,database:'postgres',user:'ks_confirmation_recovery_worker.jvmaliylbifeboxavrox',password,
    ssl:{ca,rejectUnauthorized:true},connectionTimeoutMillis:15000,query_timeout:10000,application_name:'ks-confirmation-recovery'});

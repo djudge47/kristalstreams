@@ -25,7 +25,24 @@ if(process.env.VERCEL_ENV==='production'&&process.env.KS_EXISTING_CUSTOMER_LINK_
 if(process.env.VERCEL_ENV==='production'&&process.env.KS_PUBLIC_TRIAL_RUNTIME_ENABLED==='true')process.env.VITE_KS_PUBLIC_TRIAL_UI='1';else delete process.env.VITE_KS_PUBLIC_TRIAL_UI;
 // Only a boolean is exposed; the operator, order, credentials and window stay server-side.
 const {recoveryRouteEnabled}=await import('../_server/ks-confirmation-recovery-route.js');
-if(recoveryRouteEnabled(process.env))process.env.VITE_KS_CONFIRMATION_RECOVERY_UI='1';else delete process.env.VITE_KS_CONFIRMATION_RECOVERY_UI;
+if(process.env.VERCEL_ENV==='production'&&process.env.KS_CONFIRMATION_RECOVERY_ROUTE_ENABLED==='true'){
+ if(!recoveryRouteEnabled(process.env))throw Error('Recovery release gate inconsistent');
+ const {default:pg}=await import('pg');
+ const password=process.env.KS_CONFIRMATION_RECOVERY_DB_PASSWORD,ca=Buffer.from(process.env.KS_LIVE_WORKER_DB_CA_B64||'','base64').toString('utf8');
+ if(!/^[a-f0-9]{96}$/.test(password||'')||password===process.env.KS_LIVE_WORKER_DB_PASSWORD||password===process.env.KS_AUTO_WORKER_DB_PASSWORD||!ca.includes('-----BEGIN CERTIFICATE-----'))throw Error('Recovery worker connection configuration invalid');
+ const client=new pg.Client({host:'aws-0-us-east-2.pooler.supabase.com',port:5432,database:'postgres',user:'ks_confirmation_recovery_worker.jvmaliylbifeboxavrox',password,ssl:{ca,rejectUnauthorized:true},connectionTimeoutMillis:15000,query_timeout:10000,application_name:'ks-confirmation-recovery-release'});
+ try{
+  await client.connect();
+  if(client.connection?.stream?.encrypted!==true||client.connection?.stream?.authorized!==true)throw Error();
+  await client.query('begin read only');
+  const {rows:[v]}=await client.query("select current_user as role,session_user as session_role,current_database() as db,current_setting('transaction_read_only') as read_only,has_schema_privilege(current_user,'ks_confirmation_recovery','USAGE') as gateway,has_schema_privilege(current_user,'ks_confirmation_recovery','CREATE') as create_schema,(select count(*)::int from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='ks_confirmation_recovery' and has_function_privilege(current_user,p.oid,'EXECUTE')) as functions,(select count(*)::int from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname in ('ks_confirmation_recovery','public','auth') and c.relkind in ('r','p','v','m','f') and has_schema_privilege(current_user,n.oid,'USAGE') and has_table_privilege(current_user,c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')) as tables");
+  if(v?.role!=='ks_confirmation_recovery_worker'||v.session_role!==v.role||v.db!=='postgres'||v.read_only!=='on'||v.gateway!==true||v.create_schema!==false||v.functions!==5||v.tables!==0)throw Error();
+  await client.query('rollback');
+  process.env.VITE_KS_CONFIRMATION_RECOVERY_UI='1';
+  console.log('PASS: Recovery worker verified TLS, dedicated identity and five restricted gateway grants; no writes or email.');
+ }catch{throw Error('Recovery worker verification failed; no release');}
+ finally{await client.end().catch(()=>{});}
+}else delete process.env.VITE_KS_CONFIRMATION_RECOVERY_UI;
 // The UI enables only for a short-lived, explicit production recovery window.
 const {originalLoginRecoveryEnabled}=await import('../../_server/ks-admin-original-login-recovery.js');
 if(originalLoginRecoveryEnabled(process.env))process.env.VITE_KS_CRM_ORIGINAL_LOGIN_RECOVERY='1';else delete process.env.VITE_KS_CRM_ORIGINAL_LOGIN_RECOVERY;

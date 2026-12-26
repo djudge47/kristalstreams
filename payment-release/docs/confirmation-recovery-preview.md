@@ -103,8 +103,9 @@ Required production-only server configuration (not yet provisioned):
 - KS_CONFIRMATION_RECOVERY_SESSION_ID pins the one approved checkout reference
 - KS_CONFIRMATION_RECOVERY_UNTIL is an ISO UTC deadline, at most two hours ahead
 - KS_CONFIRMATION_RECOVERY_OPERATOR_ID matches the verified administrator UUID
-- KS_CONFIRMATION_RECOVERY_DB_PASSWORD and KS_CONFIRMATION_RECOVERY_DB_CA_B64
-  configured as private values; existing verified Supabase Auth, live Stripe read,
+- KS_CONFIRMATION_RECOVERY_DB_PASSWORD configured as a dedicated private value; reuse
+  the existing verified KS_LIVE_WORKER_DB_CA_B64 trust anchor for the same fixed pooler
+  (never reuse the other worker password). Existing verified Supabase Auth, live Stripe read,
   and Resend sending configuration required
 - Worker login and exactly five gateway EXECUTE grants plus private schema USAGE,
   and matching enabled DB operator control, require separate approval.
@@ -118,6 +119,18 @@ and consumes a durable claim. A failed or ambiguous send requires reconciliation
 Provider acceptance is not evidence of inbox delivery.
 
 Route fixture: node payment-release/scripts/test-ks-confirmation-recovery-route.mjs
-(10 cases, stubbed auth/SQL/Stripe/Resend, no real connections or sends). This test
+(11 cases, stubbed auth/SQL/Stripe/Resend, no real connections or sends). This test
 is added to the release build's credential-stripped fixture sequence. The complete
 repository Vercel build and production TLS worker connection still require verification.
+
+### Restricted production scope
+
+The follow-up scope-lock migration binds all five gateway entrypoints independently
+to the single control-row checkout reference and an unexpired database deadline.
+The worker is never granted general table access. The production build verifies
+the dedicated worker TLS identity, exact five EXECUTE grants and zero application
+table access in a read-only transaction before building the administrator panel.
+The existing verified pooler CA is reused solely as a trust anchor. The worker has
+a new dedicated password and finite login validity. The database control is kept
+disabled until the production build and release are verified. No email is sent by
+the build or installation.

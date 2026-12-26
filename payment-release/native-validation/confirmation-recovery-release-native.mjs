@@ -55,6 +55,7 @@ try {
  await db.admin.query("insert into public.profiles select $1,'fixture@example.invalid','active',service_expires_at,$2,$3 from public.ks_live_billing_bindings",[owner,ref,intent]);
  await db.admin.query(await readFile(new URL('./fixtures/confirmation-recovery-upstream.sql',import.meta.url),'utf8'));
  await db.admin.query(await readFile(new URL('../sql/ks-confirmation-recovery-integration-candidate.sql',import.meta.url),'utf8'));
+ await db.admin.query(await readFile(new URL('../sql/ks-confirmation-recovery-scope-lock.sql',import.meta.url),'utf8'));
  const pre=(await db.admin.query("select enabled,has_schema_privilege('ks_confirmation_recovery_worker','ks_confirmation_recovery','USAGE') as usage,has_function_privilege('ks_confirmation_recovery_worker','ks_confirmation_recovery.claim_order(uuid,uuid,bigint,text,text)','EXECUTE') as exec from ks_confirmation_recovery.control")).rows[0];
  await check('migration remains locked with no worker permissions',async()=>assert.deepEqual(pre,{enabled:false,usage:false,exec:false}));
  // ENABLE IN DISPOSABLE FIXTURE ONLY.
@@ -64,7 +65,9 @@ try {
  const store=client=>createRecoveryGatewayStore({client,identity:id,revalidate:async()=>id});
  const s1=store(c1),s2=store(c2);
  await check('disabled control denies worker',async()=>await assert.rejects(s1.read(ref),/confirmation_recovery_locked/));
- await db.admin.query('update ks_confirmation_recovery.control set enabled=true,operator_id=$1',[actor]);
+ await db.admin.query("update ks_confirmation_recovery.control set enabled=true,operator_id=$1,target_session_id=$2,enabled_until=now()+interval '1 hour'",[actor,ref]);
+ await check('database pin denies a different order',async()=>await assert.rejects(s1.read('cs_live_OtherFixture'),/confirmation_recovery_locked/));
+ await check('expired database window denies an otherwise authorized session',async()=>{await db.admin.query("update ks_confirmation_recovery.control set enabled_until=now()-interval '1 second'");await assert.rejects(s1.read(ref),/confirmation_recovery_locked/);await db.admin.query("update ks_confirmation_recovery.control set enabled_until=now()+interval '1 hour'");});
  await check('worker cannot read customer or audit tables directly',async()=>{
   await assert.rejects(c1.query('select * from public.iptv_customers'),/permission denied/);
   await assert.rejects(c1.query('select * from ks_confirmation_recovery.dispatches'),/permission denied/);
