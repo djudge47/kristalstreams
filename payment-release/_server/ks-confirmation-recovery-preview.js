@@ -63,9 +63,9 @@ function validReview(review, record, now) {
 // Contract: store.read returns a verified binding + privileged review; claim must atomically
 // revalidate both and durably reserve a unique session before the external side effect.
 // finish stores acceptance; uncertain is terminal for automatic sends. No reset/retry API.
-export function createConfirmationRecoveryPreview({ env = {}, store, payments, transport, now = Date.now } = {}) {
+function createRecovery({ enabled, store, payments, transport, now = Date.now }) {
   return async sessionId => {
-    if (env.VERCEL_ENV !== 'preview' || env.KS_CONFIRMATION_RECOVERY_FIXTURE !== 'true')
+    if (!enabled())
       return { status: 'locked' };
     if (!SESSION.test(sessionId || '')) return { status: 'invalid' };
     let claim;
@@ -90,6 +90,7 @@ export function createConfirmationRecoveryPreview({ env = {}, store, payments, t
         return { status: 'requires_review' };
       claim = await store.claim(sessionId, fresh.review.digest, now());
       if (!claim?.claimed || claim.digest !== fresh.review.digest) return { status: 'requires_review' };
+      if (!enabled()) throw Error('recovery_locked');
       const result = await transport.send({ payload: message(fresh.record),
         idempotencyKey: 'ks-confirmation-recovery/v1/' + sessionId });
       if (typeof result?.id !== 'string' || !/^[A-Za-z0-9_-]{1,200}$/.test(result.id))
@@ -103,4 +104,16 @@ export function createConfirmationRecoveryPreview({ env = {}, store, payments, t
       return { status: 'requires_review' };
     }
   };
+}
+
+export function createConfirmationRecoveryPreview({env={}, ...deps}={}) {
+  return createRecovery({...deps,enabled:()=>env.VERCEL_ENV==='preview' && env.KS_CONFIRMATION_RECOVERY_FIXTURE==='true'});
+}
+// Not registered on any route. A separate release must wire the authenticated operator.
+export function recoveryIntegrationEnabled(env) {
+  return env.VERCEL_ENV==='production' && env.KS_CONFIRMATION_RECOVERY_ENABLED==='true' &&
+    env.KS_LIVE_EMAIL_ENABLED==='true' && env.KS_LIVE_PAYMENTS_ENABLED==='false';
+}
+export function createConfirmationRecoveryIntegration({env={}, ...deps}={}) {
+  return createRecovery({...deps,enabled:()=>recoveryIntegrationEnabled(env)});
 }

@@ -32,3 +32,33 @@ Before a production release, implement and verify a dedicated, least-privilege d
 The actual Resend account/key and invoice status must be reviewed before approval of a live notification.
 A separate operator approval is required for any production adapter/deployment, and again for the specific live email.
 No live provider request, email, Stripe transaction, reseller allocation, or production database write is part of this preview.
+
+## Integration candidate (second pass)
+
+Added `ks-confirmation-recovery-integration-candidate.sql` (private schema, locked control,
+dedicated NOLOGIN role, no operational grants), `ks-confirmation-recovery-integration.js`
+(fixed authenticated gateway + strict Resend transport), and a native PostgreSQL fixture.
+The runtime has no registered route or scheduler and remains locked by default.
+Recovery acceptance is recorded atomically with the existing outbox receipt without changing
+its original first-attempt timestamp; the separate recovery audit preserves the new claim.
+
+Run from repository root after installing the pinned native-validation dependencies:
+```sh
+cd payment-release/native-validation
+npm ci --no-audit --no-fund
+node confirmation-recovery-native.mjs
+```
+
+Result: 12 native PostgreSQL 15.14 checks, 23 recovery fixture checks, 10 original sender
+regression checks passed. Native test uses synthetic upstream table rows and bounded stubs
+for the existing payment-status, streaming-login and receipt functions; mail transport is
+injected and never reaches Resend. Native reset operations act solely on the disposable
+fixture. This is not evidence of real inbox delivery or a production XUI line.
+
+Before production use: separately approve the locked migration and native rehearsal against
+the complete upstream schema; audit the dedicated role for inherited PUBLIC/table/function
+access and explicitly authorize only the fixed private gateway functions; configure a
+dedicated TLS database connection and trusted operator session; expose a reviewed internal
+operator invocation path only. Keep paid checkout disabled. Review Resend's invoice and
+the original order's provider history, then authorize a single recipient-bound send. No
+live send or deployment is authorized by this candidate.
