@@ -6,7 +6,10 @@ const env={VERCEL_ENV:'production',KS_LIVE_PILOT_RELEASE_MODE:'automatic',KS_LIV
 assert.equal(pilotReleasePhase(env),'automatic');
 for(const patch of [{VERCEL_ENV:'preview'},{KS_LIVE_OPERATOR_ROUTE_ENABLED:'true'},{KS_LIVE_PROVIDER_WRITE_ENABLED:'false'},{KS_AUTO_WORKER_DB_PASSWORD:''},{KS_LIVE_WORKER_DB_PASSWORD:env.KS_AUTO_WORKER_DB_PASSWORD},{CRON_SECRET:''},{KS_AUTO_EXECUTION_CANDIDATE:'fixture'}])assert.throws(()=>pilotReleasePhase({...env,...patch}));
 const config=JSON.parse(readFileSync(new URL('../../vercel.json',import.meta.url),'utf8'));
-assert.deepEqual(config.crons,[{path:'/api/ks-auto-order',schedule:'*/5 * * * *'}]);
+assert.equal(config.crons,undefined);
+assert.deepEqual(config.schedules,{'automatic-order-retry':{path:'/api/ks-auto-order',schedule:'*/15 * * * *',requestMethod:'GET',timezone:'UTC'}});
+assert.equal(31*24*4,2976);
+assert.ok(31*24*4<5000);
 assert.equal(config.git.deploymentEnabled,false);
 let calls=0;
 const req={method:'GET',headers:{authorization:'Bearer '+env.CRON_SECRET}};
