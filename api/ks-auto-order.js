@@ -7,7 +7,7 @@ export function createAutoOrderHandler({env=process.env,run=createProductionAuto
  return async(req,res)=>{
   res.setHeader('Cache-Control','private, no-store, max-age=0');
   const reply=(n,v)=>res.status(n).json(v);
-  if(!automaticProductionEnabled(env))return reply(503,{state:'locked'});
+  if(env.KS_AUTO_SCHEDULE_ENABLED!=='true'||!automaticProductionEnabled(env))return reply(503,{state:'locked'});
   if(req.method!=='GET')return reply(405,{state:'method_denied'});
   const secret=env.CRON_SECRET,auth=req.headers?.authorization;
   if(typeof secret!=='string'||secret.length<16||secret.length>1024||/\s/.test(secret)||typeof auth!=='string'||auth.length>1031||!timingSafeEqual(hash(auth),hash('Bearer '+secret)))return reply(401,{state:'denied'});
