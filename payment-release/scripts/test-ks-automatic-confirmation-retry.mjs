@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {createProductionAutomaticTick} from '../_server/ks-auto-scheduled-candidate.js';
+const env={VERCEL_ENV:'production',KS_LIVE_WORKER_ENABLED:'true',KS_LIVE_EXECUTION_STORE_ENABLED:'true',KS_LIVE_PROVIDER_READ_ENABLED:'true',KS_LIVE_PROVIDER_WRITE_ENABLED:'true',KS_LIVE_PAYMENTS_ENABLED:'false',KS_LIVE_RECEIPT_ONLY_ENABLED:'true',KS_LIVE_RUNTIME_ENABLED:'true',KS_LIVE_PILOT_RELEASE_MODE:'automatic',KS_LIVE_OPERATOR_ROUTE_ENABLED:'false'};
+const claim={state:'notification_retry',mayDispatch:false,claimId:'00000000-0000-4000-8000-000000000001',ownerId:'00000000-0000-4000-8000-000000000002',sessionId:'cs_live_Fixture',paymentIntentId:'pi_Fixture'};
+let calls=0,forbidden=0;
+const no=()=>{forbidden++;throw Error('provisioning forbidden')};
+const run=(c=claim,n=async()=>({status:'sent'}),e=env)=>createProductionAutomaticTick({env:e,approvalKey:Buffer.alloc(32),claimNext:async()=>c,makeScope:no,readPolicy:no,review:no,payments:{retrieve:no},notify:async sid=>{assert.equal(sid,claim.sessionId);calls++;return n()}})();
+assert.deepEqual(await run(),{state:'completed'});
+assert.equal(calls,1);
+assert.deepEqual(await run(claim,async()=>{throw Error('simulated outage')}),{state:'notification_pending'});
+assert.deepEqual(await run(claim,async()=>({status:'requires_review'})),{state:'requires_review'});
+assert.deepEqual(await run({...claim,mayDispatch:true}),{state:'requires_review'});
+assert.deepEqual(await run({...claim,sessionId:'cs_test_Fixture'}),{state:'requires_review'});
+assert.deepEqual(await run(claim,undefined,{...env,KS_LIVE_RUNTIME_ENABLED:'false'}),{state:'locked'});
+assert.deepEqual(await run({state:'no_order'}),{state:'no_order'});
+assert.equal(calls,3);assert.equal(forbidden,0);
+console.log('PASS: 7 worker retry checks; no charge, provider call, or real mail.');
