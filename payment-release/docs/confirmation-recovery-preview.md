@@ -62,3 +62,23 @@ dedicated TLS database connection and trusted operator session; expose a reviewe
 operator invocation path only. Keep paid checkout disabled. Review Resend's invoice and
 the original order's provider history, then authorize a single recipient-bound send. No
 live send or deployment is authorized by this candidate.
+
+### Release-native validation
+
+The release-native suite replaces the bounded upstream function stubs with the four
+read-only captured production function definitions and actual outbox guard trigger.
+The data remains entirely synthetic in a disposable PostgreSQL instance.
+
+```sh
+cd payment-release/native-validation
+node confirmation-recovery-release-native.mjs
+```
+
+Result: 13 additional checks passed (58 total across all four suites), including
+concurrent claim exclusion, immutable original outbox history, actual verified payment
+and streaming-line predicates, revoked authorization, and uncertain transport handling.
+Production catalog inspection found no PUBLIC table grants in public/auth; the four
+PUBLIC-executable auth helpers are in a schema without PUBLIC USAGE. The dedicated
+worker has not been installed in production, so effective role permissions must still
+be checked after a separately approved locked installation. This suite does not
+register a production route, send email, or establish live provider/playback evidence.
