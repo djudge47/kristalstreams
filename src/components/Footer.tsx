@@ -9,9 +9,9 @@ const Footer: React.FC = memo(() => {
 
   const socialLinks = [
     { platform: 'facebook', url: 'https://www.facebook.com/kristalstreams' },
-    { platform: 'twitter', url: 'https://x.com/kristalstreams' },
-    { platform: 'instagram', url: 'https://www.instagram.com/kristalstreams' },
-    { platform: 'youtube', url: 'https://www.youtube.com/@kristalstreams' },
+    { platform: 'twitter', url: null },
+    { platform: 'instagram', url: null },
+    { platform: 'youtube', url: null },
   ];
 
   const getSocialIcon = (platform: string) => {
@@ -44,7 +44,7 @@ const Footer: React.FC = memo(() => {
               Your premier destination for unlimited entertainment with 21,000+ channels, movies, and shows streaming in crystal-clear HD and 4K quality worldwide.
             </p>
             <div className="flex space-x-4">
-              {socialLinks.map((social) => (
+              {socialLinks.map((social) => social.url ? (
                 <a
                   key={social.platform}
                   href={social.url}
@@ -55,6 +55,10 @@ const Footer: React.FC = memo(() => {
                 >
                   {getSocialIcon(social.platform)}
                 </a>
+              ) : (
+                <span key={social.platform} className="text-gray-500 cursor-default" role="img" aria-label={`${social.platform} — coming soon`} title={`${social.platform} — coming soon`}>
+                  {getSocialIcon(social.platform)}
+                </span>
               ))}
             </div>
           </div>

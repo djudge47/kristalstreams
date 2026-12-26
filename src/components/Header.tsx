@@ -54,9 +54,9 @@ const Header: React.FC<{ inFlow?: boolean }> = memo(({ inFlow = false }) => {
   const socialLinks = (
     <div className="flex items-center space-x-4">
       <a href="https://www.facebook.com/kristalstreams" target="_blank" rel="noopener noreferrer" className="text-gray-400 hover:text-primary transition-colors duration-200" aria-label="Facebook"><Facebook size={18} /></a>
-      <a href="https://x.com/kristalstreams" target="_blank" rel="noopener noreferrer" className="text-gray-400 hover:text-primary transition-colors duration-200" aria-label="Twitter"><Twitter size={18} /></a>
-      <a href="https://www.instagram.com/kristalstreams" target="_blank" rel="noopener noreferrer" className="text-gray-400 hover:text-primary transition-colors duration-200" aria-label="Instagram"><Instagram size={18} /></a>
-      <a href="https://www.youtube.com/@kristalstreams" target="_blank" rel="noopener noreferrer" className="text-gray-400 hover:text-primary transition-colors duration-200" aria-label="YouTube"><Youtube size={18} /></a>
+      <span className="text-gray-500 cursor-default" role="img" aria-label="Twitter — coming soon" title="Twitter — coming soon"><Twitter size={18} aria-hidden="true" /></span>
+      <span className="text-gray-500 cursor-default" role="img" aria-label="Instagram — coming soon" title="Instagram — coming soon"><Instagram size={18} aria-hidden="true" /></span>
+      <span className="text-gray-500 cursor-default" role="img" aria-label="YouTube — coming soon" title="YouTube — coming soon"><Youtube size={18} aria-hidden="true" /></span>
     </div>
   );
 
